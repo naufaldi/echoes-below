@@ -3,6 +3,7 @@ import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import {Instances, geo, mat, noRaycast, rand, type Part, type Vec3} from './rooms/kit';
 import {KitProp, KitRepeats, type ModelPlacement} from './SceneOnePrivatePreview';
+import {sceneOneFinished} from './SceneOnePreviewLook';
 
 type Height = (x: number, z: number) => number;
 type PineSpot = [number, number, number];
@@ -33,6 +34,8 @@ const shelfBrush = [
 const stone = mat('#49463e',.95);
 const forestTrunk = mat('#4b4030');
 const plaster = mat('#262521',.94);
+const passageTiles: Part[] = [-5.96,-6.34,-6.72,-7.10,-7.48].flatMap((z,row) =>
+  [-.56,0,.56].map((x,column): Part=>[x,.059,z,.541,.021,.36,.013*(column-1)*(row%2?-1:1)]));
 const glowGlass = new THREE.MeshBasicMaterial({color:'#ffb354',toneMapped:false});
 const ember = new THREE.MeshBasicMaterial({color:'#ff6b22',toneMapped:false});
 const flameCore = new THREE.MeshBasicMaterial({color:'#ffdf85',toneMapped:false});
@@ -108,17 +111,30 @@ const lanternPost = mat('#42392f',.6,.26);
 const torchCup = new THREE.CylinderGeometry(.105,.063,.12,8);
 const torchCollar = new THREE.CylinderGeometry(.095,.092,.032,8);
 
+function SconceMount({side}: {side: number}) {
+  const fallback = <>
+    <mesh geometry={geo.box} material={lanternPost} position={[side*.112,-.16,0]} scale={[.079,.34,.13]} raycast={noRaycast}/>
+    <mesh geometry={geo.box} material={lanternPost} position={[0,-.18,0]} scale={[.063,.36,.063]} rotation={[0,0,side*.39]} raycast={noRaycast}/>
+    <mesh geometry={torchCup} material={lanternPost} raycast={noRaycast}/>
+    <mesh geometry={torchCollar} material={lanternPost} position={[0,.055,0]} raycast={noRaycast}/>
+  </>;
+  // The exported cup projects along local +X, rotated slightly toward +Z.
+  const yaw = .23 + (side > 0 ? Math.PI : 0);
+  return sceneOneFinished
+    ? <KitProp name="relay-sconce" position={[side*.073,-.31,0]} extent={[.31,.39,.23]}
+        yaw={yaw} fallback={fallback}/>
+    : fallback;
+}
+
 function Passage({reduced}: {reduced: boolean}) {
   return <group name="relay-stone-passage">
     <mesh geometry={tunnel} material={tunnelMaterial} raycast={noRaycast}/>
     <mesh geometry={geo.box} material={plaster} position={[0,.006,-6.75]} scale={[1.69,.085,2.16]} raycast={noRaycast}/>
+    {sceneOneFinished&&<Instances parts={passageTiles} color="#3a342b" jitter={.28} roughness={.88} shadow={false}/>}
     <mesh geometry={geo.box} material={mat('#171914')} position={[0,.96,-7.84]} scale={[1.8,1.94,.18]} raycast={noRaycast}/>
     {[[-.62,1.04,-6.73],[.64,.89,-7.31]].map(([x,y,z],i) =>
       <group key={x} name="relay-passage-sconce" position={[x,y,z]}>
-        <mesh geometry={geo.box} material={lanternPost} position={[Math.sign(x)*.112,-.16,0]} scale={[.079,.34,.13]} raycast={noRaycast}/>
-        <mesh geometry={geo.box} material={lanternPost} position={[0,-.18,0]} scale={[.063,.36,.063]} rotation={[0,0,Math.sign(x)*.39]} raycast={noRaycast}/>
-        <mesh geometry={torchCup} material={lanternPost} raycast={noRaycast}/>
-        <mesh geometry={torchCollar} material={lanternPost} position={[0,.055,0]} raycast={noRaycast}/>
+        <SconceMount side={Math.sign(x)}/>
         <ApproachFlame position={[0,.053,0]} size={.3-i*.035} reduced={reduced}/>
         <pointLight position={[0,.16,.035]} color={i?'#ff9e49':'#ffae5a'} intensity={i?1.15:2.2} distance={2.1} decay={2}/>
       </group>)}
@@ -162,16 +178,25 @@ export function RelayDressing({height,pineSpots,reduced}: {height: Height; pineS
       // Rotate its cleft faces along the contours, then seat the visible
       // lip using the rotated footprint, not the elevation at its pivot.
       const angle = Math.PI/2 + yaw*.37;
-      const front = width*h*(.81*Math.abs(Math.cos(angle))+.40*Math.abs(Math.sin(angle)));
+      const cos=Math.abs(Math.cos(angle)), sin=Math.abs(Math.sin(angle));
+      const lateral=h*(.40*cos+.81*sin);
+      const frontCourse=sceneOneFinished&&z>-7.55;
+      const seatedWidth=frontCourse?Math.min(width,(Math.abs(x)-1.09)/lateral):width;
+      const front = seatedWidth*h*(.81*cos+.40*sin);
       const lip = Math.min(height(x,z+front*.87),height(x-.32,z+front*.71),height(x+.32,z+front*.71))-.24;
-      return {position:[x,Math.abs(x)<1.4?Math.max(2.05,lip):lip,z],height:h,yaw:angle,width};
+      const spansPassage=sceneOneFinished&&z<=-7.55&&Math.abs(x)-seatedWidth*lateral<1.12&&z+front>-7.98;
+      const floor=spansPassage?Math.max(2.19,lip):Math.abs(x)<1.4?Math.max(2.05,lip):lip;
+      return {position:[x,floor,z],height:h,yaw:angle,width:seatedWidth};
     });
     const rocks: ModelPlacement[] = [...shelfBoulders,...foregroundRocks].map(([x,z,h,yaw]) => ({
       position:[x,Math.min(height(x,z)-h*.44,height(x,z+.26)-.06),z],height:h,yaw,width:.86+rand(x*7+z)*.32,
     }));
-    const brush: ModelPlacement[] = shelfBrush.map(([x,z,h],i) => ({
-      position:[x,height(x,z)-.08,z],height:h,yaw:i*2.39,
-    }));
+    const brush: ModelPlacement[] = shelfBrush.flatMap(([x,z,h],i) => {
+      const y=height(x,z);
+      const variations=[height(x-.25,z),height(x+.25,z),height(x,z-.25),height(x,z+.25)];
+      if(sceneOneFinished&&variations.some(side=>Math.abs(side-y)>.28))return [];
+      return [{position:[x,y-(sceneOneFinished?.14:.08),z],height:h,yaw:i*2.39}];
+    });
     const stoneFallback: Part[] = [...cliffs,...rocks].map(({position:[x,y,z],height:h,yaw}) =>
       [x,y+h*.49,z,h*.59,h*.51,h*.43,yaw]);
     return {hero,forest,cliffs,rocks,brush,stoneFallback};

@@ -3,7 +3,7 @@ import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import type {KitPropProps} from './SceneOnePrivatePreview';
 import {mudGrain, puddleNormal} from './SceneOneSurfaces';
-import {sceneOnePolished} from './SceneOnePreviewLook';
+import {sceneOneFinished,sceneOnePolished} from './SceneOnePreviewLook';
 import {Prop,Instances,Flame,WallTorch,chain,mat,decal,geo,noRaycast,rand,smooth,type Part} from './rooms/kit';
 
 // Each Chapter I room owns its layout. Server anchors map to world (x,0,-y); the curated
@@ -27,7 +27,9 @@ function landscapeHeight(x: number, z: number) {
  if (!sceneOnePolished) return valley;
  // A concealed cut inside the relay shell keeps the short visual tunnel
  // clear. It starts behind the unchanged treads and rises back into bedrock.
- const mouth = (1-smooth(Math.abs(x),.78,1.34))*smooth(-z,5.73,6.45)*(1-smooth(-z,7.65,8.25));
+ const mouth = sceneOneFinished
+  ? (1-smooth(Math.abs(x),1.15,1.54))*smooth(-z,5.73,6.12)*(1-smooth(-z,7.87,8.36))
+  : (1-smooth(Math.abs(x),.78,1.34))*smooth(-z,5.73,6.45)*(1-smooth(-z,7.65,8.25));
  const shoulders = 1.12*smooth(Math.abs(x),1.18,2.65)*smooth(-z,5.85,7)
   *(1-smooth(-z,7.55,8.9))*(1-smooth(Math.abs(x),7.8,9.4));
  return (valley+shoulders)*(1-mouth) - .08*mouth;
@@ -173,7 +175,7 @@ function SupplyCartDressing({wood}: {wood: THREE.Material}) {
 
 function Rain({reduced}:{reduced:boolean}){
  const lines=useMemo(()=>{const n=650,p=new Float32Array(n*12);for(let i=0;i<n;i++){const x=-16+rand(i)*32,y=rand(i+999)*12,z=-14+rand(i+555)*27;for(const [k,o] of [[0,0],[1,12]]){const b=(i*2+k)*6;p.set([x,y+o,z,x+.07,y+o-.6,z+.05],b);}}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#b5c4cc',transparent:true,opacity:.4}));l.raycast=noRaycast;l.frustumCulled=false;return l;},[]);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:sceneOneFinished?'#a6b7c6':'#b5c4cc',transparent:true,opacity:sceneOneFinished?.27:.4}));l.raycast=noRaycast;l.frustumCulled=false;return l;},[]);
  useEffect(()=>()=>{lines.geometry.dispose();(lines.material as THREE.Material).dispose();},[lines]);
  useFrame(({clock})=>{lines.position.y=reduced?-4:-((clock.elapsedTime*11)%12);});
  return <primitive object={lines}/>;
@@ -214,15 +216,16 @@ function BrokenApproach({reduced}:{reduced:boolean}){
     fallback={<mesh position={[2.6,.12,2.1]} rotation={[0,.3,Math.PI/2]} material={tarp}><cylinderGeometry args={[.16,.16,1.2,8]}/></mesh>}/>
    <OptionalKitProp name="signpost" position={[2.3,0,-4.4]} extent={[.95,1.5,.38]} yaw={-.35} fallback={
     <group position={[2.3,0,-4.4]} rotation={[0,-.35,0]}><mesh position={[0,.75,0]} material={wood} castShadow><boxGeometry args={[.1,1.5,.1]}/></mesh><mesh position={[.28,1.3,0]} material={wood}><boxGeometry args={[.75,.24,.05]}/></mesh></group>}/>
-   <Instances parts={approachSteps} color="#6c6c62" flat/>
+   {!sceneOneFinished&&<Instances parts={approachSteps} color="#6c6c62" flat/>}
    {/* The conditioned skin sits on the original two treads. The raw flight is not served. */}
    <OptionalKitProp name="stone-stairs-two-treads" position={[0,-.016,-5.1625]} extent={[2.3,.08,.925]}
-    fallback={null}/>
+    fallback={sceneOneFinished?<Instances parts={approachSteps} color="#6c685b" flat/>:null}/>
   </group>
-  <group><Instances parts={rutEdges} geometry={geo.disc} color="#61503b" shadow={false} material={decal("#61503b",.4)}/><Instances parts={ruts} geometry={geo.disc} color="#463b2d" jitter={.15} shadow={false}/><Instances parts={wetBanks} geometry={puddleGeometry} color="#4f5340" shadow={false} material={decal("#4f5340",.6)}/><Instances parts={puddles} geometry={puddleGeometry} color="#68736e" shadow={false} material={kitWater}/><Instances parts={kitEnabled?kitPrints:bootprints} geometry={geo.disc} color={kitEnabled?"#30241a":LandscapePreview?"#35291e":"#3d3429"} shadow={false}/><Instances parts={kitEnabled?kitHeels:bootHeels} geometry={geo.disc} color={kitEnabled?"#30241a":LandscapePreview?"#35291e":"#3d3429"} shadow={false}/>{kitEnabled&&<>
+  {!sceneOneFinished&&<group><Instances parts={rutEdges} geometry={geo.disc} color="#61503b" shadow={false} material={decal("#61503b",.4)}/><Instances parts={ruts} geometry={geo.disc} color="#463b2d" jitter={.15} shadow={false}/><Instances parts={wetBanks} geometry={puddleGeometry} color="#4f5340" shadow={false} material={decal("#4f5340",.6)}/><Instances parts={puddles} geometry={puddleGeometry} color="#68736e" shadow={false} material={kitWater}/><Instances parts={kitEnabled?kitPrints:bootprints} geometry={geo.disc} color={kitEnabled?"#30241a":LandscapePreview?"#35291e":"#3d3429"} shadow={false}/><Instances parts={kitEnabled?kitHeels:bootHeels} geometry={geo.disc} color={kitEnabled?"#30241a":LandscapePreview?"#35291e":"#3d3429"} shadow={false}/>{kitEnabled&&<>
    <Instances parts={wetPathGlints} geometry={geo.disc} color="#a59977" material={waterGlint} shadow={false}/>
    <Instances parts={soleDetails} geometry={geo.disc} color="#745c46" material={treadMark} shadow={false}/>
-  </>}<Rain reduced={reduced}/></group>
+  </>}</group>}
+  <Rain reduced={reduced}/>
  </>;
 }
 
@@ -369,5 +372,5 @@ function ApproachPreview({reduced}: {reduced: boolean}) {
 }
 
 export default function ChapterOneRoom({scene,gateOpen=false,reduced=false}:{scene:string;gateOpen?:boolean;reduced?:boolean}){
- return <>{scene==='approach'?<ApproachPreview reduced={reduced}/>:scene==='hall'?<CounterweightHall reduced={reduced}/>:scene==='cookfire'?<GoblinCookfire reduced={reduced}/>:scene==='prison'?<PrisonAlcove gateOpen={gateOpen} reduced={reduced}/>:scene==='bell'?<BellChamber reduced={reduced}/>:<Aftermath reduced={reduced}/>}<Chest/></>;
+ return <>{scene==='approach'?<ApproachPreview reduced={reduced}/>:scene==='hall'?<CounterweightHall reduced={reduced}/>:scene==='cookfire'?<GoblinCookfire reduced={reduced}/>:scene==='prison'?<PrisonAlcove gateOpen={gateOpen} reduced={reduced}/>:scene==='bell'?<BellChamber reduced={reduced}/>:<Aftermath reduced={reduced}/>}{(scene!=='approach'||!sceneOneFinished)&&<Chest/>}</>;
 }

@@ -4,3 +4,6 @@ const query = import.meta.env.DEV && typeof window !== 'undefined' && location.h
 export const sceneOnePolished = !!query
   && query.get('scene1Landscape') === '1' && query.get('scene1Kit') === '1'
   && query.get('scene1Look') !== 'checkpoint';
+
+// Preserve the verified polish as a second comparison checkpoint.
+export const sceneOneFinished = sceneOnePolished && query?.get('scene1Look') !== 'polish';

@@ -1,10 +1,12 @@
 import {useMemo} from 'react';
 import * as THREE from 'three';
 import {Flame, Instances, Prop, geo, mat, noRaycast, rand, type Part} from './rooms/kit';
-import {KitProp} from './SceneOnePrivatePreview';
+import {KitProp,KitRepeats,type ModelPlacement} from './SceneOnePrivatePreview';
 import {fireReflection, valleyMist} from './SceneOneSurfaces';
 import {ApproachFlame, LanternFallback, RelayDressing} from './SceneOneRelayDressing';
-import {sceneOnePolished} from './SceneOnePreviewLook';
+import {sceneOneFinished,sceneOnePolished} from './SceneOnePreviewLook';
+import {SceneOneGroundDressing} from './SceneOneGroundDressing';
+import {SceneOneCache} from './SceneOneCache';
 
 type TerrainHeight = (x: number, z: number) => number;
 type Point = [number, number];
@@ -108,6 +110,21 @@ const ridges = ridgeBands.map((band, layer) => {
   };
 });
 
+function treeBelt(height: TerrainHeight) {
+  const pines: Part[] = [], trunks: Part[] = [];
+  for(let i=0;i<78;i++){
+    const row=Math.floor(i/13), column=i%13;
+    const x=-18.4+column*1.08+(rand(i+414)-.5)*1.4;
+    const z=-5.75-row*2.03+(rand(i+86)-.5)*1.7;
+    if(x>-10.3&&z>-10.9)continue;
+    const y=height(x,z)-.08, h=1.37+rand(i+233)*1.9, width=.83+rand(i+825)*.3;
+    trunks.push([x,y+h*.22,z,h*.026,h*.48,h*.026,i*2.4]);
+    pines.push([x,y+h*.22,z,h*width,h,h*width,i*2.4]);
+  }
+  return {pines,trunks};
+}
+
+const farCanopy = new THREE.MeshStandardMaterial({color:'#46564a',roughness:1,side:THREE.DoubleSide});
 const mistMaterial = new THREE.MeshBasicMaterial({
   map: valleyMist(), color: '#b0bcc4', fog: false, transparent: true,
   opacity: .14, depthWrite: false, side: THREE.DoubleSide,
@@ -179,8 +196,15 @@ const ledgeSpots: Point[] = [[-6.1,3.6],[-5.3,5.5],[-4.8,6.4],[-3.5,7.7],[2.7,7.
 export default function SceneOneLandscapePreview({height, reduced, kit, pineSpots}: {
   height: TerrainHeight; reduced: boolean; kit: boolean; pineSpots: [number,number,number][];
 }) {
-  const {ledges, moss, grass, shrubs, grit, scree} = useMemo(() => {
+  const valleyTrees=useMemo(()=>sceneOneFinished?treeBelt(height):null,[height]);
+  const {ledges, moss, grass, shrubs, shrubModels, grit, scree, bluff} = useMemo(() => {
     const ledges: Part[] = [], moss: Part[] = [], grass: Part[] = [], shrubs: Part[] = [], grit: Part[] = [], scree: Part[] = [];
+    const shrubModels: ModelPlacement[] = [];
+    const bluff: ModelPlacement[] = Array.from({length:9},(_,i)=>{
+      const x=-5.8+1.4*i, z=8.27+.52*Math.sin(x*.45);
+      const h=1.48+rand(i+821)*.67;
+      return {position:[x,height(x,z+.33)-h*.91,z],height:h,yaw:Math.PI/2+(rand(i+125)-.5)*.5,width:.97+rand(i+80)*.37};
+    });
     for (const [i,[x,z]] of ledgeSpots.entries()) {
       const y = height(x,z);
       ledges.push([x,y-.12,z,.56+rand(i+9)*.5,.6+rand(i+4)*.44,.55+rand(i+1)*.3,i*.7,.15,-.3]);
@@ -194,6 +218,7 @@ export default function SceneOneLandscapePreview({height, reduced, kit, pineSpot
         const s = .55 + rand(k+3)*.77;
         grass.push([x,height(x,z),z,s,s,s,k*2.4]);
       }
+      shrubModels.push({position:[cx,height(cx,cz)-.034,cz],height:.26+rand(i+245)*.21,yaw:i*2.399});
       for(let j=0; j<5; j++){
         const angle=j*2.4, r=.13+rand(i+j)*.16;
         const x=cx+Math.cos(angle)*r, z=cz+Math.sin(angle)*r;
@@ -211,7 +236,7 @@ export default function SceneOneLandscapePreview({height, reduced, kit, pineSpot
       const side=i%2?1:-1, x=side*(3.3+rand(i+390)*3), z=-5.5-rand(i+735)*3.8, s=.13+rand(i+10)*.37;
       scree.push([x,height(x,z)+s*.26,z,s*1.24,s,s*.86,i,.3,.2]);
     }
-    return {ledges,moss,grass,shrubs,grit,scree};
+    return {ledges,moss,grass,shrubs,shrubModels,grit,scree,bluff};
   },[height]);
   const ring = <Instances parts={campStones} geometry={geo.rock} color={kit?"#74685a":"#86756a"} flat shadow={false}/>;
   const campfireFallback = <>{ring}{kit&&<Instances parts={firewood} color="#634731" shadow={false}/>}
@@ -229,6 +254,10 @@ export default function SceneOneLandscapePreview({height, reduced, kit, pineSpot
       <mesh geometry={ridge.mesh} material={kit?ridge.texturedStone:ridge.stone} raycast={noRaycast}/>
       <Instances parts={kit?ridge.conifers:ridge.pines} geometry={kit?ridgeConifer:geo.cone} color="#536570" material={ridge.forest} shadow={false}/>
     </group>)}
+    {valleyTrees&&<group name="approach-valley-tree-belt">
+      <Instances parts={valleyTrees.trunks} geometry={geo.cyl} color="#554d3d" jitter={.23} shadow={false}/>
+      <Instances parts={valleyTrees.pines} geometry={ridgeConifer} color="#46564a" material={farCanopy} shadow={false}/>
+    </group>}
     {kit&&<group name="broken-approach-valley-mist">
       <mesh geometry={mistCard} material={mistMaterial} position={[-15,-4.5,-17]} scale={[19,3,1]}
         rotation={[0,.48,0]} raycast={noRaycast}/>
@@ -236,6 +265,14 @@ export default function SceneOneLandscapePreview({height, reduced, kit, pineSpot
         rotation={[0,.53,0]} raycast={noRaycast}/>
     </group>}
     {sceneOnePolished&&<RelayDressing height={height} pineSpots={pineSpots} reduced={reduced}/>}
+    {sceneOneFinished&&<>
+      <SceneOneGroundDressing height={height}/>
+      <SceneOneCache/>
+      <group name="approach-fractured-verge">
+        <KitRepeats name="cliff-module" placements={bluff}
+          fallback={<Instances parts={ledges.slice(1,10)} geometry={geo.rock} color="#6e6e64" flat shadow={false}/>}/>
+      </group>
+    </>}
     {!sceneOnePolished&&<Instances parts={kit?ledges.filter((_,i)=>i!==0&&i!==8):ledges} geometry={geo.rock} color="#6e6e64" flat shadow={false}/>}
     {kit&&<KitProp name="boulder" position={[-6.1,height(-6.1,3.6)-.12,3.6]} extent={[1.62,1.15,1.25]} yaw={.16}
       fallback={<Instances parts={[ledges[0]]} geometry={geo.rock} color="#6e6e64" flat shadow={false}/>}/>}
@@ -245,8 +282,11 @@ export default function SceneOneLandscapePreview({height, reduced, kit, pineSpot
     <Instances parts={sceneOnePolished?[]:kit?scree.slice(1):scree} geometry={geo.rock} color="#777466" flat shadow={false}/>
     {kit&&<KitProp name="stone-rubble" position={[scree[0][0],height(scree[0][0],scree[0][2]),scree[0][2]]} extent={[.85,.35,.7]}
       fallback={<Instances parts={[scree[0]]} geometry={geo.rock} color="#777466" flat shadow={false}/>}/>}
-    <Instances parts={grit} geometry={geo.rock} color="#787161" flat shadow={false}/>
-    <Instances parts={shrubs} geometry={geo.rock} color="#874d34" flat shadow={false}/>
+    {!sceneOneFinished&&<Instances parts={grit} geometry={geo.rock} color="#787161" flat shadow={false}/>}
+    {sceneOneFinished
+      ? <group name="approach-grounded-scrub"><KitRepeats name="rust-shrub" placements={shrubModels}
+          fallback={<Instances parts={shrubs} geometry={geo.rock} color="#874d34" flat shadow={false}/>}/></group>
+      : <Instances parts={shrubs} geometry={geo.rock} color="#874d34" flat shadow={false}/>}
     <Instances parts={grass} geometry={grassBlade} color="#7a7940" material={grassMaterial} shadow={false}/>
     {kit&&<>
       <KitProp name="grass-tuft" position={[-4.9,height(-4.9,2.25),2.25]} extent={[.72,.43,.69]} yaw={.38} fallback={null}/>
@@ -260,8 +300,10 @@ export default function SceneOneLandscapePreview({height, reduced, kit, pineSpot
         :<Flame position={[0,.58,0]} size={.73} reduced={reduced}/>}/>
     {kit?<KitProp name="tarp-shelter" position={[3.5,.01,1.21]} extent={sceneOnePolished?[1.88,1.78,1.83]:[1.30,1.53,1.65]} yaw={sceneOnePolished?.4:0} fallback={shelter}/>:cloth}
     <KitProp name="woven-ground-mat" position={[3.53,0,1.28]} extent={[.65,.10,1.23]} yaw={.08} fallback={groundMat}/>
-    <mesh geometry={geo.box} position={[0,.062,-4.86]} scale={[2.27,.007,.105]} material={blueTread} raycast={noRaycast}/>
-    <mesh geometry={geo.box} position={[0,.043,-5.31]} scale={[2.07,.007,.095]} material={blueTread} raycast={noRaycast}/>
+    {!sceneOneFinished&&<>
+      <mesh geometry={geo.box} position={[0,.062,-4.86]} scale={[2.27,.007,.105]} material={blueTread} raycast={noRaycast}/>
+      <mesh geometry={geo.box} position={[0,.043,-5.31]} scale={[2.07,.007,.095]} material={blueTread} raycast={noRaycast}/>
+    </>}
     {sceneOnePolished ? [-1.20,1.20].map(x=>
       <group name="relay-wall-lantern" key={x} position={[x,1.0,-5.13]}>
         <KitProp name="wall-lantern" extent={[.37,.62,.40]} yaw={x<0?.12:-.12} fallback={<LanternFallback/>}/>
@@ -277,7 +319,10 @@ export default function SceneOneLandscapePreview({height, reduced, kit, pineSpot
       {reflections.map(([x,z,sx,sz,yaw])=><mesh key={x} geometry={reflectionPlane} material={reflection}
         position={[x,.024,z]} rotation={[0,yaw,0]} scale={[sx,1,sz]} raycast={noRaycast}/>)}
     </group>}
-    <Prop file="Arch_QwWdOcNIMh.glb" position={[-3.7,height(-3.7,-8.45)-.28,-8.45]} height={1.6} rotation={.1}/>
+    {sceneOneFinished?<group name="approach-ruined-crest">
+      <KitProp name="stone-arch" position={[-3.7,height(-3.7,-8.68)-.22,-8.68]} extent={[1.72,1.8,.84]} yaw={-.13}
+        fallback={<Prop file="Arch_QwWdOcNIMh.glb" position={[-3.7,height(-3.7,-8.45)-.28,-8.45]} height={1.6} rotation={.1}/>}/>
+    </group>:<Prop file="Arch_QwWdOcNIMh.glb" position={[-3.7,height(-3.7,-8.45)-.28,-8.45]} height={1.6} rotation={.1}/>}
     <KitProp name="ruined-column" position={[3.15,height(3.15,-8.25)-.2,-8.25]} extent={[.48,1.38,.48]} yaw={-.18}
       fallback={<Prop file="Column_6y1EFzpRI9.glb" position={[3.15,height(3.15,-8.25)-.2,-8.25]} height={1.38}/>}/>
     {!sceneOnePolished&&<Instances parts={[[-4.55,height(-4.55,-11)+.22,-11,1.8,.64,.56,.31],[2.4,height(2.4,-11)+.2,-11,1.22,.6,.48,-.34]]} color="#777363" material={wetStone} shadow={false}/>}

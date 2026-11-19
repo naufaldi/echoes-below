@@ -156,6 +156,20 @@
       "sha256": "e3b91472c5fe5a86016dae7262c81f92b2899282e681cfa980a4a94d0fd2d444",
       "triangles": 7919,
       "served": true
+    },
+    {
+      "file": "forgotten-chest.glb",
+      "bytes": 4746048,
+      "sha256": "1e8efda622724072a6b4ca7e1442a6b2e3fdebbc95b54d5622c65785bcee573e",
+      "triangles": 8000,
+      "served": true
+    },
+    {
+      "file": "relay-sconce.glb",
+      "bytes": 3880216,
+      "sha256": "69154060e76f87e35cb8975e88e7546fccd72ace6bba3e8750f1bd3866df87d8",
+      "triangles": 7999,
+      "served": true
     }
   ]
 }
