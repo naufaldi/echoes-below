@@ -1,6 +1,9 @@
-import {useEffect,useMemo} from 'react';
+import {lazy,Suspense,useEffect,useMemo,type ReactNode} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
+import type {KitPropProps} from './SceneOnePrivatePreview';
+import {mudGrain, puddleNormal} from './SceneOneSurfaces';
+import {sceneOnePolished} from './SceneOnePreviewLook';
 import {Prop,Instances,Flame,WallTorch,chain,mat,decal,geo,noRaycast,rand,smooth,type Part} from './rooms/kit';
 
 // Each Chapter I room owns its layout. Server anchors map to world (x,0,-y); the curated
@@ -16,23 +19,158 @@ export function groundHeight(x:number,z:number){
  const hill=smooth(-z,5.8,8.8)*(5.2+n)+smooth(-z,9,17)*3,west=smooth(-x,9.5,18)*(2+n*.6),east=smooth(x,10.5,16)*(3+n*.5),drop=smooth(z,edge,edge+1.3)*9;
  return hill+west-east-drop+n*.3*Math.max(smooth(Math.abs(x),8,10),smooth(-z,5.4,6.6),smooth(z,7.4,8.4));
 }
-function Hillside(){
- const geometry=useMemo(()=>{const g=new THREE.PlaneGeometry(72,64,72,64).rotateX(-Math.PI/2);const p=g.attributes.position,colors:number[]=[],c=new THREE.Color(),grass=new THREE.Color('#566343'),mud=new THREE.Color('#5d4b37'),rock=new THREE.Color('#5f605a');
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),y=groundHeight(x,z);p.setY(i,y);const steep=Math.abs(groundHeight(x+.6,z)-y)+Math.abs(groundHeight(x,z+.6)-y);
-   c.copy(grass).multiplyScalar(.86+rand(i)*.22).lerp(mud,smooth(1.9-trackDistance(x,z),0,1)*.85).lerp(rock,smooth(steep,.35,1));colors.push(c.r,c.g,c.b);}
-  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();return g;},[]);
+// Open the exterior west valley beyond the path and tactical footprint.
+function landscapeHeight(x: number, z: number) {
+ const height = groundHeight(x,z);
+ const westernValley = smooth(-x,7,13) * smooth(-z,5.6,8.5);
+ const valley = height - westernValley * (12 + Math.max(0,height));
+ if (!sceneOnePolished) return valley;
+ // A concealed cut inside the relay shell keeps the short visual tunnel
+ // clear. It starts behind the unchanged treads and rises back into bedrock.
+ const mouth = (1-smooth(Math.abs(x),.78,1.34))*smooth(-z,5.73,6.45)*(1-smooth(-z,7.65,8.25));
+ const shoulders = 1.12*smooth(Math.abs(x),1.18,2.65)*smooth(-z,5.85,7)
+  *(1-smooth(-z,7.55,8.9))*(1-smooth(Math.abs(x),7.8,9.4));
+ return (valley+shoulders)*(1-mouth) - .08*mouth;
+}
+function followLandscape(parts: Part[]): Part[] {
+ return parts.map(([x,y,z,...shape]) => [x,y+landscapeHeight(x,z)-groundHeight(x,z),z,...shape]);
+}
+function Hillside({detailed=false, textured=false}: {detailed?: boolean; textured?: boolean}){
+ const geometry=useMemo(()=>{const g=new THREE.PlaneGeometry(72,64,sceneOnePolished?144:72,sceneOnePolished?128:64).rotateX(-Math.PI/2);const p=g.attributes.position,colors:number[]=[],c=new THREE.Color(),grass=new THREE.Color(sceneOnePolished?'#6b643e':detailed?'#626047':'#566343'),mud=new THREE.Color(sceneOnePolished?'#895c3f':detailed?'#765842':'#5d4b37'),rock=new THREE.Color(sceneOnePolished?'#59594e':detailed?'#62615a':'#5f605a');
+  const height=detailed?landscapeHeight:groundHeight;
+  const bedrock=new THREE.Color('#534b3d');
+  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),y=height(x,z);p.setY(i,y);const steep=Math.abs(height(x+.6,z)-y)+Math.abs(height(x,z+.6)-y);
+   const grit=detailed?.035*Math.sin(2.8*x+6*z)+.045*Math.sin(x*5.1-z*3):0;
+   const strata=sceneOnePolished?.07*Math.sin(y*5.5+x*.74)+.06*Math.cos(x*1.91+z*.56):0;
+   c.copy(grass).multiplyScalar(.86+rand(i)*.22+grit+strata).lerp(mud,smooth((sceneOnePolished?3.25:1.9)-trackDistance(x,z),0,sceneOnePolished?2.4:1)*.85).lerp(rock,smooth(steep,.35,1));
+   if(sceneOnePolished&&z<-5.65){
+    const exposed=smooth(steep,.18,.8)*smooth(-z,5.65,7.55)*(1-smooth(-z,8.2,10.5));
+    const layers=.55+.19*Math.sin(y*9.7+x*.7)+.11*Math.sin(y*17-x*1.4);
+    c.lerp(bedrock,exposed*layers);
+   }
+   colors.push(c.r,c.g,c.b);}
+  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  if (textured) {
+   const uv=g.attributes.uv;
+   for(let i=0;i<uv.count;i++) uv.setXY(i,p.getX(i)/3.35,(p.getZ(i)+(sceneOnePolished?p.getY(i)*.57:0))/3.35);
+  }
+  g.computeVertexNormals();return g;},[detailed,textured]);
+ const map=useMemo(()=>textured?mudGrain():null,[textured]);
  useEffect(()=>()=>geometry.dispose(),[geometry]);
- return <mesh geometry={geometry} receiveShadow raycast={noRaycast}><meshStandardMaterial vertexColors roughness={1} flatShading/></mesh>;
+ useEffect(()=>()=>map?.dispose(),[map]);
+ return <mesh name="broken-approach-ground" geometry={geometry} receiveShadow raycast={noRaycast}>
+  <meshStandardMaterial vertexColors map={map} bumpMap={map} bumpScale={sceneOnePolished?.025:.012} roughness={sceneOnePolished?.87:1} flatShading={!sceneOnePolished}/>
+ </mesh>;
 }
 const pines:[number,number,number][]=[[-7.4,-2,1.1],[-8.6,1.6,1.3],[-7.2,4.8,1],[-9.8,-4.8,1.2],[-11.2,3.8,1.4],[-6.4,-7.6,1.1],[-3.4,-9.8,1.2],[4.6,-8.8,1.3],[7.4,-6.6,1.1],[9.6,-3.4,1.2],[11.8,-7.4,1.4],[-12.6,-.8,1.3],[-4.8,-12.6,1.5],[1.4,-13,1.3],[8.2,-11.8,1.4],[-9.4,8.4,1.1]];
 const trunks:Part[]=pines.map(([x,z,s])=>[x,groundHeight(x,z)+.8*s,z,.2*s,1.6*s,.2*s]);
 const needles:Part[]=pines.flatMap(([x,z,s],i)=>[1.7,2.5,3.2].map((h,k)=>[x,groundHeight(x,z)+h*s,z,(1.5-k*.35)*s,1.6*s,(1.5-k*.35)*s,i+k] as Part));
 const hillRocks:Part[]=Array.from({length:48},(_,i)=>{const a=rand(i)*Math.PI*2,r=7.2+rand(i+40)*9,x=Math.cos(a)*r,z=Math.sin(a)*r*.9-2,s=.25+rand(i+80)*.75;return [x,groundHeight(x,z)+s*.3,z,s*1.3,s,s*1.1,i,rand(i+9),0] as Part;}).filter(([x,,z])=>!(Math.abs(x)<7.5&&z>-6.5&&z<9)&&!(x>3&&z>3));
-const ruts:Part[]=track.slice(1).flatMap(([bx,bz],i)=>{const [ax,az]=track[i],len=Math.hypot(bx-ax,bz-az),ry=Math.atan2(bx-ax,bz-az),nx=Math.cos(ry)*.42,nz=-Math.sin(ry)*.42;return [-1,1].map(s=>[(ax+bx)/2+nx*s,.006,(az+bz)/2+nz*s,.13,.01,len,ry] as Part);});
-const puddleMaterial=new THREE.MeshStandardMaterial({color:'#8a9ba3',roughness:.1,metalness:.35,polygonOffset:true,polygonOffsetFactor:-2});
+const landscapeTrunks=followLandscape(trunks),landscapeNeedles=followLandscape(needles),landscapeRocks=followLandscape(hillRocks);
+const heroPineIndex=0;
+const heroPineTrunk=landscapeTrunks.slice(heroPineIndex,heroPineIndex+1);
+const heroPineNeedles=landscapeNeedles.slice(heroPineIndex*3,heroPineIndex*3+3);
+const otherLandscapeTrunks=landscapeTrunks.filter((_,i)=>i!==heroPineIndex);
+const otherLandscapeNeedles=landscapeNeedles.filter((_,i)=>Math.floor(i/3)!==heroPineIndex);
+// Local art-direction preview: procedural dressing only; all gameplay anchors stay unchanged.
+// Broken, tapered rut stamps replace the continuous black rails. Ground detail never raycasts.
+const ruts:Part[]=track.slice(1).flatMap(([bx,bz],i)=>{const [ax,az]=track[i],len=Math.hypot(bx-ax,bz-az),ry=Math.atan2(bx-ax,bz-az),nx=Math.cos(ry)*.42,nz=-Math.sin(ry)*.42,n=Math.ceil(len/.38);return Array.from({length:n},(_,j)=>{const t=(j+.5)/n;return [-1,1].map(side=>[ax+(bx-ax)*t+nx*side,.008,az+(bz-az)*t+nz*side,.075+rand(i*70+j)*.055,1,.21+rand(j+17)*.09,ry] as Part);}).flat();});
+const rutEdges:Part[]=ruts.map(([x,y,z,sx,sy,sz,ry])=>[x,y-.002,z,sx*2.1,sy,sz*1.2,ry]);
+const bootprints:Part[]=Array.from({length:14},(_,i)=>{const t=i/13,x=-1.55+1.4*t+(i%2?.12:-.12),z=-.8-3.1*t;return [x,.014,z,.075,1,.13,-.35+(i%2?.12:-.12)] as Part;});
+const bootHeels:Part[]=bootprints.map(([x,y,z,,,sz,ry])=>[x+.045,y,z+sz*.95,.055,1,.045,ry]);
+const puddleMaterial=new THREE.MeshStandardMaterial({color:'#68736e',roughness:.25,metalness:.12,transparent:true,opacity:.76,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2});
+// Uneven puddle lobes and dark damp banks, never new solid obstacles.
+const puddleShape=new THREE.Shape();for(let i=0;i<24;i++){const a=i/24*Math.PI*2,r=.83+rand(i+312)*.17,x=Math.cos(a)*r,y=Math.sin(a)*r;i?puddleShape.lineTo(x,y):puddleShape.moveTo(x,y);}puddleShape.closePath();
+const puddleGeometry=new THREE.ShapeGeometry(puddleShape).rotateX(-Math.PI/2);
 const approachSteps:Part[]=[[0,.02,-4.95,2.3,.08,.5],[0,.01,-5.4,2.1,.06,.45]];
 const puddles:Part[]=[[-1.5,.012,3.4,.9,1,.5,.3],[-2.6,.012,-.6,.6,1,.4,1],[-.9,.012,-3,.7,1,.45,2],[.8,.012,6.2,1.1,1,.6,.8],[3.6,.012,3.8,.5,1,.35,1.4]];
 const relayRuin:Part[]=[[-2.4,groundHeight(-2.4,-10.4)+1.2,-10.4,3.2,2.4,.7,.1],[1.6,groundHeight(1.6,-10.8)+.8,-10.8,2.2,1.6,.7,-.15],[-.4,groundHeight(-.4,-10.6)+.25,-9.8,1.4,.5,1,.4]];
+const wetBanks:Part[]=puddles.map(([x,y,z,sx,sy,sz,ry])=>[x,y-.006,z,sx*1.18,sy,sz*1.18,ry]);
+// All new solid hill dressing remains behind the tactical footprint, leaving the portal open.
+const portalBank:Part[]=[[-3.7,1.1,-7.1,1.8,1.8,1.2,.2],[3.7,1.1,-7.1,1.8,1.8,1.2,-.2],[-2.3,2.3,-7.7,1.5,1.7,1.4,.4],[2.3,2.3,-7.7,1.5,1.7,1.4,-.4],[0,3.4,-8.1,1.9,1.1,1.5,.1]];
+function RelayVoid({fitted=false}: {fitted?: boolean}) {
+ return fitted
+  ? <mesh position={[0,.001,-.49]} geometry={fittedRelayVoid} raycast={noRaycast}><meshBasicMaterial color="#090c0c"/></mesh>
+  : <mesh position={[0,1.3,-6.05]}><planeGeometry args={[1.9,2.6]}/><meshBasicMaterial color="#090c0c"/></mesh>;
+}
+const fittedRelayVoid = (() => {
+ const shape = new THREE.Shape();
+ shape.moveTo(-.76,0);
+ shape.lineTo(-.76,1.21);
+ shape.bezierCurveTo(-.76,1.78,-.43,2.08,0,2.08);
+ shape.bezierCurveTo(.43,2.08,.76,1.78,.76,1.21);
+ shape.lineTo(.76,0);
+ shape.closePath();
+ return new THREE.ShapeGeometry(shape);
+})();
+const cartSlats:Part[]=Array.from({length:6},(_,i)=>[-.75+i*.3,.69,0,.25,.08,1]);
+const cartRails:Part[]=[[-.8,.91,.47,.1,.46,.1],[.8,.91,.47,.1,.46,.1],[-.8,.91,-.47,.1,.46,.1],[.8,.81,-.47,.1,.3,.1],[0,.84,-.5,1.7,.13,.08],[0,1.04,.5,1.75,.14,.08]];
+function PreviewWheel(){return <group><mesh rotation={[Math.PI/2,0,0]} geometry={geo.cyl} scale={[.1,.13,.1]} material={mat('#796246')} raycast={noRaycast}/>{[0,Math.PI/3,2*Math.PI/3].map(a=><mesh key={a} rotation={[0,0,a]} geometry={geo.box} scale={[.68,.055,.055]} material={mat('#796246')} raycast={noRaycast}/>)}</group>;}
+const PrivateCartPreview = import.meta.env.DEV && typeof window !== 'undefined' && location.hostname === '127.0.0.1'
+ && new URLSearchParams(location.search).get('scene1Tripo') === '1'
+ ? lazy(() => import('./SceneOnePrivatePreview')) : null;
+
+const LandscapePreview = import.meta.env.DEV && typeof window !== 'undefined' && location.hostname === '127.0.0.1'
+ && new URLSearchParams(location.search).get('scene1Landscape') === '1'
+ ? lazy(() => import('./SceneOneLandscapePreview')) : null;
+
+const kitEnabled = import.meta.env.DEV && typeof window !== 'undefined' && location.hostname === '127.0.0.1'
+ && new URLSearchParams(location.search).get('scene1Kit') === '1' && !!LandscapePreview;
+const KitAssets = kitEnabled ? lazy(() => import('./SceneOnePrivatePreview').then(m => ({default:m.PreviewAssets}))) : null;
+const KitModel = kitEnabled ? lazy(() => import('./SceneOnePrivatePreview').then(m => ({default:m.KitProp}))) : null;
+
+function OptionalKitProp(props: KitPropProps) {
+ return KitModel
+  ? <Suspense fallback={props.fallback}><KitModel {...props}/></Suspense>
+  : props.fallback;
+}
+
+// A readable alternating trail offset from the ruts and the party's starting line.
+const kitPrints: Part[] = Array.from({length:13},(_,i) => {
+ const t=i/12;
+ return [-1.18+1.48*t+(i%2?.12:-.12),.016,-.8-3.02*t,.102,1,.145,-.44+(i%2?.15:-.15)];
+});
+const kitHeels: Part[] = kitPrints.map(([x,y,z,sx,sy,,yaw]) => [x+.036,y,z+.14,sx*.69,sy,.056,yaw]);
+const wetPathGlints: Part[] = [
+ [-1.25,.018,3.25,.44,1,.12,.16],[-.65,.018,-2.9,.29,1,.08,-.21],
+ [-.16,.019,-3.62,.22,1,.095,.17],[.18,.019,-4.14,.27,1,.086,.18],
+];
+const waterGlint = decal('#a59977',.21);
+const kitWater = kitEnabled ? new THREE.MeshStandardMaterial({
+ color:'#6c7774',roughness:.21,metalness:.13,normalMap:puddleNormal(),
+ transparent:true,opacity:.82,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,
+}) : puddleMaterial;
+const soleDetails: Part[] = kitPrints.flatMap(([x,y,z,,, ,yaw=0],i) =>
+ [-.047,.018].map((offset,j)=>[x+Math.sin(yaw)*offset,y+.002,z+Math.cos(yaw)*offset,.061,1,.014,yaw+(i%2?.12:-.12)+j*.09] as Part));
+const treadMark = decal('#745c46',.62);
+function placeSupplyCart(cart: ReactNode, wheel: ReactNode) {
+ return <>
+  <group position={[-3.7,0,-.1]} rotation={[0,.6,.09]}>{cart}</group>
+  <group position={[-2.75,.07,.95]} rotation={[-Math.PI/2,0,.4]}>{wheel}</group>
+ </>;
+}
+
+function SupplyCartDressing({wood}: {wood: THREE.Material}) {
+ const cart = <>
+  <Instances parts={cartSlats} color="#806447" shadow={false}/>
+  <Instances parts={cartRails} color="#6b5139" shadow={false}/>
+  <group position={[.7,.4,.62]}><PreviewWheel/></group>
+  <mesh position={[0,.6,0]} castShadow material={wood}><boxGeometry args={[1.8,.15,1.1]}/></mesh>
+  <mesh position={[0,.86,.5]} material={wood}><boxGeometry args={[1.8,.5,.1]}/></mesh>
+  <mesh position={[.7,.4,.62]} rotation={[0,0,Math.PI/2]} castShadow>
+   <torusGeometry args={[.4,.08,5,10]}/><meshStandardMaterial color="#8b7553"/>
+  </mesh>
+ </>;
+ const wheel = <>
+  <PreviewWheel/>
+  <mesh><torusGeometry args={[.4,.08,5,10]}/><meshStandardMaterial color="#8b7553"/></mesh>
+ </>;
+ const fallback = placeSupplyCart(cart, wheel);
+ return PrivateCartPreview
+  ? <Suspense fallback={fallback}><PrivateCartPreview cart={cart} wheel={wheel} place={placeSupplyCart}/></Suspense>
+  : fallback;
+}
+
 function Rain({reduced}:{reduced:boolean}){
  const lines=useMemo(()=>{const n=650,p=new Float32Array(n*12);for(let i=0;i<n;i++){const x=-16+rand(i)*32,y=rand(i+999)*12,z=-14+rand(i+555)*27;for(const [k,o] of [[0,0],[1,12]]){const b=(i*2+k)*6;p.set([x,y+o,z,x+.07,y+o-.6,z+.05],b);}}
   const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#b5c4cc',transparent:true,opacity:.4}));l.raycast=noRaycast;l.frustumCulled=false;return l;},[]);
@@ -43,27 +181,48 @@ function Rain({reduced}:{reduced:boolean}){
 function BrokenApproach({reduced}:{reduced:boolean}){
  const tarp=mat('#6a6247'),wood=mat('#5f4a33');
  return <>
-  <Hillside/>
+  <Hillside detailed={!!LandscapePreview} textured={kitEnabled}/>
+  {LandscapePreview&&<Suspense fallback={null}><LandscapePreview height={landscapeHeight} reduced={reduced} kit={kitEnabled} pineSpots={pines}/></Suspense>}
   <group userData={{blocksLabels:true}}>
-   <Instances parts={trunks} geometry={geo.cyl} color="#574b37"/><Instances parts={needles} geometry={geo.cone} color="#36503a" flat/>
-   <Instances parts={hillRocks} geometry={geo.rock} color="#6a6b62" flat/><Instances parts={relayRuin} color="#727166" flat/>
+   {!sceneOnePolished&&<>
+   <Instances parts={kitEnabled?otherLandscapeTrunks:LandscapePreview?landscapeTrunks:trunks} geometry={geo.cyl} color="#574b37"/>
+   <Instances parts={kitEnabled?otherLandscapeNeedles:LandscapePreview?landscapeNeedles:needles} geometry={geo.cone} color="#36503a" flat/>
+   {kitEnabled&&<OptionalKitProp name="pine" position={[-7.4,landscapeHeight(-7.4,-2),-2]} extent={[3.0,4.65,2.85]} yaw={.54}
+    fallback={<><Instances parts={heroPineTrunk} geometry={geo.cyl} color="#574b37"/>
+     <Instances parts={heroPineNeedles} geometry={geo.cone} color="#36503a" flat/></>}/>}
+   <Instances parts={portalBank} geometry={geo.rock} color="#626758" flat/><Instances parts={LandscapePreview?landscapeRocks:hillRocks} geometry={geo.rock} color="#6a6b62" flat/><Instances parts={relayRuin} color="#727166" flat/>
+   </>}
    {/* The relay entrance: a stone portal cut into the foot of the hill, steps sinking into the dark. */}
-   <Prop file="Arch_QwWdOcNIMh.glb" position={[0,0,-5.9]} height={3.4}/>
-   {[-1,1].map(s=><Prop key={s} file="Wall_Modular_itasw0GWNf.glb" position={[s*2.75,0,-5.5]} height={2.3} rotation={s*.32}/>)}
-   <Prop file="Column_wLubNpOTX4.glb" position={[-2.4,groundHeight(-2.4,-11.2)-.3,-11.2]} height={3.6}/><Prop file="Column_6y1EFzpRI9.glb" position={[1.2,groundHeight(1.2,-11.4)-.3,-11.4]} height={2.2}/>
+   <OptionalKitProp name="stone-arch" position={[0,0,-5.9]} extent={[3.05,3.4,1.32]} fittedDetail={sceneOnePolished?null:<RelayVoid fitted/>}
+    fallback={<><Prop file="Arch_QwWdOcNIMh.glb" position={[0,0,-5.9]} height={3.4}/>{!sceneOnePolished&&<RelayVoid/>}</>}/>
+   {[-1,1].map(s=><OptionalKitProp key={s} name="broken-wall" position={[s*2.75,0,-5.5]} extent={sceneOnePolished?[2.65,1.31,1.12]:[2.45,2.3,.9]} yaw={s*.32}
+    fallback={<Prop file="Wall_Modular_itasw0GWNf.glb" position={[s*2.75,0,-5.5]} height={2.3} rotation={s*.32}/>}/>)}
+   <OptionalKitProp name="ruined-column" position={[-2.4,groundHeight(-2.4,-11.2)-.3,-11.2]} extent={[1.16,3.6,1.16]}
+    fallback={<Prop file="Column_wLubNpOTX4.glb" position={[-2.4,groundHeight(-2.4,-11.2)-.3,-11.2]} height={3.6}/>}/>
+   <OptionalKitProp name="ruined-column" position={[1.2,groundHeight(1.2,-11.4)-.3,-11.4]} extent={[.74,2.2,.74]} yaw={-.24}
+    fallback={<Prop file="Column_6y1EFzpRI9.glb" position={[1.2,groundHeight(1.2,-11.4)-.3,-11.4]} height={2.2}/>}/>
    {/* Broken supply cart beside the tracks: one wheel lies in the mud. */}
-   <group position={[-3.7,0,-.1]} rotation={[0,.6,.09]}><mesh position={[0,.6,0]} castShadow material={wood}><boxGeometry args={[1.8,.15,1.1]}/></mesh><mesh position={[0,.86,.5]} material={wood}><boxGeometry args={[1.8,.5,.1]}/></mesh><mesh position={[.7,.4,.62]} rotation={[0,0,Math.PI/2]} castShadow><torusGeometry args={[.4,.08,5,10]}/><meshStandardMaterial color="#8b7553"/></mesh></group>
-   <mesh position={[-2.75,.07,.95]} rotation={[-Math.PI/2,0,.4]}><torusGeometry args={[.4,.08,5,10]}/><meshStandardMaterial color="#8b7553"/></mesh>
-   <Prop file="Crate_SfJtdV8GDr.glb" position={[-4.6,0,1]} height={.55} rotation={.5}/><Prop file="Barrel_ONdghDBByN.glb" position={[3.4,0,-.7]} height={.9}/>
+   <SupplyCartDressing wood={wood}/>
+   <OptionalKitProp name="crate" position={[-4.6,0,1]} extent={[.66,.55,.66]} yaw={.5}
+    fallback={<Prop file="Crate_SfJtdV8GDr.glb" position={[-4.6,0,1]} height={.55} rotation={.5}/>}/>
+   <OptionalKitProp name="barrel" position={[3.4,0,-.7]} extent={[.69,.9,.69]}
+    fallback={<Prop file="Barrel_ONdghDBByN.glb" position={[3.4,0,-.7]} height={.9}/>}/>
    {/* Sheltered camp: a lean-to east of the fire, sloping away so neither camera loses the party behind it. */}
-   {[.5,1.9].map(z=><mesh key={z} position={[3,.75,z]} material={wood} castShadow><cylinderGeometry args={[.05,.06,1.5,6]}/></mesh>)}
-   <mesh position={[3.45,.8,1.2]} rotation={[0,0,-1]} material={tarp} castShadow><boxGeometry args={[1.7,.04,1.7]}/></mesh>
-   <mesh position={[2.6,.12,2.1]} rotation={[0,.3,Math.PI/2]} material={tarp}><cylinderGeometry args={[.16,.16,1.2,8]}/></mesh>
-   <group position={[2.3,0,-4.4]} rotation={[0,-.35,0]}><mesh position={[0,.75,0]} material={wood} castShadow><boxGeometry args={[.1,1.5,.1]}/></mesh><mesh position={[.28,1.3,0]} rotation={[0,0,-.1]} material={wood}><boxGeometry args={[.75,.24,.05]}/></mesh></group>
+   {!kitEnabled&&[.5,1.9].map(z=><mesh key={z} position={[3,.75,z]} material={wood} castShadow><cylinderGeometry args={[.05,.06,1.5,6]}/></mesh>)}
+   {!LandscapePreview&&<mesh position={[3.45,.8,1.2]} rotation={[0,0,-1]} material={tarp} castShadow><boxGeometry args={[1.7,.04,1.7]}/></mesh>}
+   <OptionalKitProp name="bedroll" position={[2.6,0,2.1]} extent={[1.06,.42,.51]} yaw={.3}
+    fallback={<mesh position={[2.6,.12,2.1]} rotation={[0,.3,Math.PI/2]} material={tarp}><cylinderGeometry args={[.16,.16,1.2,8]}/></mesh>}/>
+   <OptionalKitProp name="signpost" position={[2.3,0,-4.4]} extent={[.95,1.5,.38]} yaw={-.35} fallback={
+    <group position={[2.3,0,-4.4]} rotation={[0,-.35,0]}><mesh position={[0,.75,0]} material={wood} castShadow><boxGeometry args={[.1,1.5,.1]}/></mesh><mesh position={[.28,1.3,0]} material={wood}><boxGeometry args={[.75,.24,.05]}/></mesh></group>}/>
    <Instances parts={approachSteps} color="#6c6c62" flat/>
-   <mesh position={[0,1.3,-6.05]}><planeGeometry args={[1.9,2.6]}/><meshBasicMaterial color="#090c0c"/></mesh>
+   {/* The conditioned skin sits on the original two treads. The raw flight is not served. */}
+   <OptionalKitProp name="stone-stairs-two-treads" position={[0,-.016,-5.1625]} extent={[2.3,.08,.925]}
+    fallback={null}/>
   </group>
-  <group><Instances parts={ruts} color="#3e3226" jitter={0} shadow={false}/><Instances parts={puddles} geometry={geo.disc} color="#7d8c94" shadow={false} material={puddleMaterial}/><Rain reduced={reduced}/></group>
+  <group><Instances parts={rutEdges} geometry={geo.disc} color="#61503b" shadow={false} material={decal("#61503b",.4)}/><Instances parts={ruts} geometry={geo.disc} color="#463b2d" jitter={.15} shadow={false}/><Instances parts={wetBanks} geometry={puddleGeometry} color="#4f5340" shadow={false} material={decal("#4f5340",.6)}/><Instances parts={puddles} geometry={puddleGeometry} color="#68736e" shadow={false} material={kitWater}/><Instances parts={kitEnabled?kitPrints:bootprints} geometry={geo.disc} color={kitEnabled?"#30241a":LandscapePreview?"#35291e":"#3d3429"} shadow={false}/><Instances parts={kitEnabled?kitHeels:bootHeels} geometry={geo.disc} color={kitEnabled?"#30241a":LandscapePreview?"#35291e":"#3d3429"} shadow={false}/>{kitEnabled&&<>
+   <Instances parts={wetPathGlints} geometry={geo.disc} color="#a59977" material={waterGlint} shadow={false}/>
+   <Instances parts={soleDetails} geometry={geo.disc} color="#745c46" material={treadMark} shadow={false}/>
+  </>}<Rain reduced={reduced}/></group>
  </>;
 }
 
@@ -202,6 +361,13 @@ function Aftermath({reduced}:{reduced:boolean}){
  </>;
 }
 
+function ApproachPreview({reduced}: {reduced: boolean}) {
+ const approach = <BrokenApproach reduced={reduced}/>;
+ return KitAssets
+  ? <Suspense fallback={approach}><KitAssets batch>{approach}</KitAssets></Suspense>
+  : approach;
+}
+
 export default function ChapterOneRoom({scene,gateOpen=false,reduced=false}:{scene:string;gateOpen?:boolean;reduced?:boolean}){
- return <>{scene==='approach'?<BrokenApproach reduced={reduced}/>:scene==='hall'?<CounterweightHall reduced={reduced}/>:scene==='cookfire'?<GoblinCookfire reduced={reduced}/>:scene==='prison'?<PrisonAlcove gateOpen={gateOpen} reduced={reduced}/>:scene==='bell'?<BellChamber reduced={reduced}/>:<Aftermath reduced={reduced}/>}<Chest/></>;
+ return <>{scene==='approach'?<ApproachPreview reduced={reduced}/>:scene==='hall'?<CounterweightHall reduced={reduced}/>:scene==='cookfire'?<GoblinCookfire reduced={reduced}/>:scene==='prison'?<PrisonAlcove gateOpen={gateOpen} reduced={reduced}/>:scene==='bell'?<BellChamber reduced={reduced}/>:<Aftermath reduced={reduced}/>}<Chest/></>;
 }

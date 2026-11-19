@@ -1,3 +1,4 @@
+import {sceneOnePolished} from './SceneOnePreviewLook';
 import {renderCharacterAsset,isRoguePreview,registerRangedSocket,registerPreviewAnimation} from './rogue-preview';
 import {setFrameTime} from './frame-time';
 import InkGarden from './InkGarden';
@@ -58,8 +59,13 @@ function CharacterModel({actor,selected,onSelect,reduced,labelMode='actor',attac
   </group>;
 }
 function Character(props:Parameters<typeof CharacterModel>[0]){return <IsolatedAsset url={renderCharacterAsset(props.actor)} id={props.actor.id} name={props.actor.name} position={[props.actor.position[0],actorHeight(props.actor)+.2,-props.actor.position[1]]}><CharacterModel {...props}/></IsolatedAsset>;}
-function Marker({entity,selected,onSelect}:{entity:Entity,selected:boolean,onSelect:()=>void}){const ring=useRef<THREE.Mesh>(null);useFrame(({clock})=>{if(ring.current)ring.current.rotation.z=clock.elapsedTime*.15;});return <group position={[entity.position[0],0,-entity.position[1]]} onClick={e=>{e.stopPropagation();onSelect();}}>
- {entity.kind==='npc'||entity.id==='index-console'||entity.id.startsWith('infirmary-')||entity.id.startsWith('ink-')?null:entity.kind==='camp'?<><mesh position={[0,.2,0]}><coneGeometry args={[.6,.45,7]}/><meshStandardMaterial color="#735744"/></mesh><Torch position={[0,0,0]}/></>:entity.kind==='trap'?<mesh position={[0,.03,0]}><boxGeometry args={[1.2,.08,1.2]}/><meshStandardMaterial color="#89917a" metalness={.4}/></mesh>:entity.kind==='seal'?<mesh position={[0,.65,0]} rotation={[Math.PI/4,0,Math.PI/4]}><octahedronGeometry args={[.35]}/><meshStandardMaterial color="#87ead3" emissive="#3db499" emissiveIntensity={1.5}/></mesh>:entity.kind==='clue'?<mesh position={[0,.3,0]} castShadow><boxGeometry args={[.75,.6,.55]}/><meshStandardMaterial color="#746047"/></mesh>:entity.kind==='door'||entity.kind==='exit'?<mesh rotation={[-Math.PI/2,0,0]} position={[0,.03,0]}><circleGeometry args={[.5,5]}/><meshBasicMaterial color="#bca26c" transparent opacity={.35}/></mesh>:<mesh position={[0,.5,0]}><cylinderGeometry args={[.22,.3,1,7]}/><meshStandardMaterial color="#6b8067"/></mesh>}
+function Marker({entity,selected,onSelect,dressed}:{entity:Entity,selected:boolean,onSelect:()=>void,dressed:boolean}){const ring=useRef<THREE.Mesh>(null);useFrame(({clock})=>{if(ring.current)ring.current.rotation.z=clock.elapsedTime*.15;});return <group position={[entity.position[0],0,-entity.position[1]]} onClick={e=>{e.stopPropagation();onSelect();}}>
+ {dressed && entity.id==='tracks' ? <mesh position={[0,.3,0]}><boxGeometry args={[.75,.6,.55]}/><meshBasicMaterial visible={false}/></mesh>
+ : dressed && entity.id==='camp' ? <>
+   <mesh position={[0,.2,0]}><coneGeometry args={[.6,.45,7]}/><meshBasicMaterial visible={false}/></mesh>
+   <mesh position={[0,.71,0]}><cylinderGeometry args={[.11,.11,1.27,6]}/><meshBasicMaterial visible={false}/></mesh>
+ </>
+ : entity.kind==='npc'||entity.id==='index-console'||entity.id.startsWith('infirmary-')||entity.id.startsWith('ink-')?null:entity.kind==='camp'?<><mesh position={[0,.2,0]}><coneGeometry args={[.6,.45,7]}/><meshStandardMaterial color="#735744"/></mesh><Torch position={[0,0,0]}/></>:entity.kind==='trap'?<mesh position={[0,.03,0]}><boxGeometry args={[1.2,.08,1.2]}/><meshStandardMaterial color="#89917a" metalness={.4}/></mesh>:entity.kind==='seal'?<mesh position={[0,.65,0]} rotation={[Math.PI/4,0,Math.PI/4]}><octahedronGeometry args={[.35]}/><meshStandardMaterial color="#87ead3" emissive="#3db499" emissiveIntensity={1.5}/></mesh>:entity.kind==='clue'?<mesh position={[0,.3,0]} castShadow><boxGeometry args={[.75,.6,.55]}/><meshStandardMaterial color="#746047"/></mesh>:entity.kind==='door'||entity.kind==='exit'?<mesh rotation={[-Math.PI/2,0,0]} position={[0,.03,0]}><circleGeometry args={[.5,5]}/><meshBasicMaterial color="#bca26c" transparent opacity={.35}/></mesh>:<mesh position={[0,.5,0]}><cylinderGeometry args={[.22,.3,1,7]}/><meshStandardMaterial color="#6b8067"/></mesh>}
  <mesh ref={ring} rotation={[-Math.PI/2,0,0]} position={[0,.04,0]}><ringGeometry args={[.68,.7,32]}/><meshBasicMaterial color={selected?'#f7d691':'#aca07c'} transparent opacity={selected?1:.35}/></mesh>
  <WorldLabel id={'entity:'+entity.id} text={entity.name} priority={selected?100:20} position={[0,(entity.elevation??0)+(entity.kind==='npc'?2.2:entity.kind==='camp'?1.9:1.1),0]} onSelect={onSelect}/>
  </group>;}
@@ -83,7 +89,7 @@ function Scene({onAction,save,selected,onSelect,reduced,heroClass,heroRace,heroA
  {save?.scene.id==='cookfire'&&save.scene.entities.some(e=>e.id==='guards')&&save.enemies.length===0&&<Character actor={{...demoActor('guard-extra','goblin',[2.4,2.3]),side:'enemy'}} face={face.get('npc:guards')} selected={false} onSelect={()=>onSelect('guards')} reduced={reduced} labelMode="entity"/>}
  {save?.enemies.map(a=>{const animation=latestAnimation(save?.logs??[],a);return <Character key={(save?.scene.id??'creation')+a.id} actor={{...a,name:actorDisplayName(a,save?.enemies??[])}} attackId={animation?.id} attackCue={animation?.cue} face={face.get(a.id)} selected={a.id===selected||save?.turn?.actorId===a.id} onSelect={()=>onSelect(a.id)} reduced={reduced} showHp={save?.mode==='combat'}/>;})}
 
- {save?.mode!=='combat'&&save?.scene.entities.map(e=><Marker key={save.scene.id+e.id} entity={e} selected={e.id===selected} onSelect={()=>onSelect(e.id)}/>)}
+ {save?.mode!=='combat'&&save?.scene.entities.map(e=><Marker key={save.scene.id+e.id} entity={e} dressed={sceneOnePolished&&sceneId==='approach'} selected={e.id===selected} onSelect={()=>onSelect(e.id)}/>)}
  {save&&roll&&<WorldDie key={'die:'+roll.key} roll={roll} save={save} reduced={reduced}/>}
  {save&&cue&&<CombatCues key={'cue:'+cue.key} cue={cue} save={save} reduced={reduced}/>}
  <ContactShadows opacity={.3} scale={20} blur={2} far={5} resolution={256} color="#050d0b"/>

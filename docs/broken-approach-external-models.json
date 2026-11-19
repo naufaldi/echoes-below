@@ -1,0 +1,161 @@
+{
+  "scene": "Broken Approach",
+  "scope": "Optional loopback development art preview",
+  "directory": "../echoes-below-scene1-private/",
+  "assets": [
+    {
+      "file": "cart.glb",
+      "bytes": 4371140,
+      "sha256": "00c2cd5cda65cbca44fb68f31fe47a7cff5855a47d71440b222c8904d5f410d5",
+      "triangles": 28000,
+      "served": true
+    },
+    {
+      "file": "wheel.glb",
+      "bytes": 3828832,
+      "sha256": "cb17cb6a2dcce8d550bb2178c6563a4173c3268fb83f93a587bfe830a2bc9ec0",
+      "triangles": 10000,
+      "served": true
+    },
+    {
+      "file": "stone-arch.glb",
+      "bytes": 4453372,
+      "sha256": "84204a31686ec7b2968ce5b2fe2d9e52de58e3b710055f86cc114594a7be8a5a",
+      "triangles": 17820,
+      "served": true
+    },
+    {
+      "file": "broken-wall.glb",
+      "bytes": 4098688,
+      "sha256": "8c972c66455dc5c26cc74a72f558ef37d875f44d291f170fdc03a83d27a2f13f",
+      "triangles": 17820,
+      "served": true
+    },
+    {
+      "file": "stone-stairs-two-treads.glb",
+      "bytes": 4270152,
+      "sha256": "34e5f14f682a6a66701eaefb7ce3681cb380ed3b6c505d6357dbe87a441f479a",
+      "triangles": 4452,
+      "served": true
+    },
+    {
+      "file": "tarp-shelter.glb",
+      "bytes": 3217172,
+      "sha256": "b874a8ee8d9aa80e3f0b6c66eb47f342ed02e71f224e71c3d977504bd055a186",
+      "triangles": 17820,
+      "served": true
+    },
+    {
+      "file": "ruined-column.glb",
+      "bytes": 3765364,
+      "sha256": "bf46b9141bc5d5735426d701fe1cf9426f7c7b95e40b0219c669e2e530fb1b61",
+      "triangles": 7919,
+      "served": true
+    },
+    {
+      "file": "wall-lantern.glb",
+      "bytes": 3792152,
+      "sha256": "a08d23c67e381d1d00677c7d66b7ac6e54d90767ab0cdb916e99ea96e00eaccb",
+      "triangles": 7920,
+      "served": true
+    },
+    {
+      "file": "bedroll.glb",
+      "bytes": 3893828,
+      "sha256": "064a81cce82a737ec6cbfa67bad63f94857d3e88abdd2cd462c02e6a3994b110",
+      "triangles": 7920,
+      "served": true
+    },
+    {
+      "file": "campfire-base.glb",
+      "bytes": 3761296,
+      "sha256": "62f4e67fe75a8fe36c2adffe67e049ae0f8f3f31df02ea84469eac02de191bb7",
+      "triangles": 7920,
+      "served": true
+    },
+    {
+      "file": "woven-ground-mat.glb",
+      "bytes": 4083228,
+      "sha256": "9b7513f898476828f6ec3d14dc3a996180ab7876e3dd336ba288fd59e07a04a7",
+      "triangles": 7920,
+      "served": true
+    },
+    {
+      "file": "pine.glb",
+      "bytes": 3068616,
+      "sha256": "8cd4ceecfa0719327080bcfbdf624aaeac711a26bdfde85e7f815e2a48f56ec3",
+      "triangles": 7920,
+      "served": true
+    },
+    {
+      "file": "cliff-module.glb",
+      "bytes": 4087968,
+      "sha256": "4817e6dd0971c960aae82b147d816dd06da953b5606fc28ed67b409406f40548",
+      "triangles": 17820,
+      "served": true
+    },
+    {
+      "file": "boulder.glb",
+      "bytes": 3448312,
+      "sha256": "ce05be253171bab76a7123dab1be7ea8a02e3c31e1f5fb4f7b5232084af8b119",
+      "triangles": 7919,
+      "served": true
+    },
+    {
+      "file": "hanging-ivy.glb",
+      "bytes": 3449704,
+      "sha256": "d969c4ae899ed7e1c68c63abc6fa947ac454a7e5cf9ec74ca7f32d72b9e8ac0f",
+      "triangles": 7919,
+      "served": true
+    },
+    {
+      "file": "stone-rubble.glb",
+      "bytes": 3679740,
+      "sha256": "0c3f55e51e88acf1bc6a3ed1afce4b3395e5f2b3d9f6f076720f8ea3f1b323ab",
+      "triangles": 7918,
+      "served": true
+    },
+    {
+      "file": "crate.glb",
+      "bytes": 3932740,
+      "sha256": "698042bf922bd6fcc038240dece0b1465a673d39258e98328530ce84754f3d14",
+      "triangles": 7920,
+      "served": true
+    },
+    {
+      "file": "barrel.glb",
+      "bytes": 3898188,
+      "sha256": "b511cc8ee277a68900fdb3c0d1ba710a3dc04604e85b153749ec746049546a67",
+      "triangles": 7920,
+      "served": true
+    },
+    {
+      "file": "signpost.glb",
+      "bytes": 4353024,
+      "sha256": "94a478500a57f086bf57e387199791d4e61b8a7d6a5bc07d1c331c7fde1517c2",
+      "triangles": 7920,
+      "served": true
+    },
+    {
+      "file": "broken-plank.glb",
+      "bytes": 3549036,
+      "sha256": "9a3e46a91ccb7a72f9db4de96fcf022d4f69f15900e28c6012c7ea26b9ff5867",
+      "triangles": 7920,
+      "served": true
+    },
+    {
+      "file": "grass-tuft.glb",
+      "bytes": 2986892,
+      "sha256": "50a0f97b4b33aebdf605761512c3702dcfac17d2cf99deb23ef030b076910294",
+      "triangles": 7919,
+      "served": true
+    },
+    {
+      "file": "rust-shrub.glb",
+      "bytes": 3269200,
+      "sha256": "e3b91472c5fe5a86016dae7262c81f92b2899282e681cfa980a4a94d0fd2d444",
+      "triangles": 7919,
+      "served": true
+    }
+  ]
+}
