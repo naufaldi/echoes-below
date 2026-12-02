@@ -1,8 +1,8 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import type {Dialogue,PublicSave} from '../shared/types';
 import type {BarkEvent} from '../shared/companion-barks';
 import {PortraitImage} from './Portrait';
-import {portraitSubjectFor} from './portrait-look';
+import {portraitSubjectFor,privateStoryPortraitUrl} from './portrait-look';
 import NarrativePassage,{EventLines,MechTag,useOSReducedMotion,useReveal} from './NarrativePassage';
 import {PAGE_CHARS,combatLines,opensWithDescription,paginate,plateColour,readingDelay,storyPages} from './story-pages';
 import {pageBudget} from './reading-settings';
@@ -12,10 +12,16 @@ type Cast=Pick<PublicSave,'party'|'enemies'>&{scene:Pick<PublicSave['scene'],'en
 /** The class glyphs the party panel uses; the portrait shows one until its snapshot is ready. */
 const EMBLEMS:Record<string,string>={guardian:'♜',scout:'➶',adept:'✧',cleric:'☀'};
 
+function PreviewPortrait({url,fallback}:{url:string;fallback:ReactNode}){
+ const [failed,setFailed]=useState(false);
+ return failed?<>{fallback}</>:<img src={url} alt="" draggable={false} onError={()=>setFailed(true)} style={{width:'100%',height:'100%',objectFit:'cover',borderRadius:'inherit',display:'block'}}/>;
+}
+
 /** A speaker's portrait: the rendered or painted portrait (#65), the class emblem until it is ready, or an initial for a voice with no model. */
 export function SpeakerPortrait({speakerId,name,cast,small}:{speakerId:string;name:string;cast:Cast;small?:boolean}){
- const subject=portraitSubjectFor(speakerId,cast);
- return <div className={'story-portrait portrait '+(subject?.classId??'')+(small?' small':'')} aria-hidden="true">{subject?<PortraitImage subject={subject} fallback={EMBLEMS[subject.classId]??name.charAt(0)}/>:name.charAt(0)}</div>;
+ const subject=portraitSubjectFor(speakerId,cast),privateUrl=privateStoryPortraitUrl(subject);
+ const normal=subject?<PortraitImage subject={subject} fallback={EMBLEMS[subject.classId]??name.charAt(0)}/>:name.charAt(0);
+ return <div className={'story-portrait portrait '+(subject?.classId??'')+(small?' small':'')} aria-hidden="true">{privateUrl?<PreviewPortrait key={privateUrl} url={privateUrl} fallback={normal}/>:normal}</div>;
 }
 export function NamePlate({speakerId,name,cast}:{speakerId:string;name:string;cast:Cast}){
  const colour=plateColour(speakerId,cast);

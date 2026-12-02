@@ -6,14 +6,18 @@ import type {Actor} from '../shared/types.js';
 /** Explicit local preview only. The production asset map and save format stay unchanged. */
 export function isRoguePreview(actor:Pick<Actor,'classId'|'raceId'>){return import.meta.env?.DEV&&typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('elfRoguePreview')==='1'&&actor.classId==='scout'&&actor.raceId==='elf';}
 export function renderCharacterAsset(actor:Pick<Actor,'classId'|'assetId'|'raceId'>){return isRoguePreview(actor)?'/__elf-rogue-preview.glb':characterAsset(actor);}
-const sockets=new Map<string,{object:Object3D;release:number;origin:()=>Vector3|undefined}>();
+const sockets=new Map<string,{object:Object3D;release:number;origin:()=>Vector3|undefined;acidOrigin?:()=>Vector3;acidRelease:number;venomOrigin?:()=>Vector3;venomRelease:number}>();
 export function registerRangedSocket(id:string,object:Object3D){
- let release=0;object.traverse(n=>{if(Number.isFinite(n.userData.rangedReleaseSeconds))release=Math.max(0,n.userData.rangedReleaseSeconds);});
+ let release=0;object.traverse(n=>{if(!['Acid_Release','Venom_Release'].includes(n.name)&&Number.isFinite(n.userData.rangedReleaseSeconds))release=Math.max(0,n.userData.rangedReleaseSeconds);});
  const socket=object.getObjectByName('Arrow_Release');
- const entry={object,release,origin:()=>{if(!socket)return undefined;object.updateWorldMatrix(true,true);return socket.getWorldPosition(new Vector3());}};sockets.set(id,entry);
+ const acid=object.getObjectByName('Acid_Release'),venom=object.getObjectByName('Venom_Release');
+ const world=(node:Object3D)=>{object.updateWorldMatrix(true,true);return node.getWorldPosition(new Vector3());};
+ const acidRelease=Number.isFinite(acid?.userData.rangedReleaseSeconds)?Math.max(0,acid!.userData.rangedReleaseSeconds):0;
+ const venomRelease=Number.isFinite(venom?.userData.rangedReleaseSeconds)?Math.max(0,venom!.userData.rangedReleaseSeconds):0;
+ const entry={object,release,acidRelease,venomRelease,venomOrigin:venom?()=>world(venom):undefined,origin:()=>socket?world(socket):undefined,acidOrigin:acid?()=>world(acid):undefined};sockets.set(id,entry);
  return()=>{if(sockets.get(id)===entry)sockets.delete(id);};
 }
-export function rangedPresentation(id:string){const s=sockets.get(id);return{releaseSeconds:s?.release??0,origin:()=>s?.origin()};}
+export function rangedPresentation(id:string,style:'arrow'|'acid'|'venom'='arrow'){const s=sockets.get(id);return style==='venom'?{releaseSeconds:s?.venomRelease??0,origin:()=>s?.venomOrigin?.()}:style==='acid'?{releaseSeconds:s?.acidRelease??0,origin:()=>s?.acidOrigin?.()}:{releaseSeconds:s?.release??0,origin:()=>s?.origin()};}
 
 // Deterministic visual QA for the local review page only; not used by game outcomes.
 const previewAnimations=new Map<string,{actions:Record<string,import('three').AnimationAction|null>;mixer:import('three').AnimationMixer}>();
