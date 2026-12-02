@@ -35,10 +35,10 @@ function headBounds(model:THREE.Object3D,head:THREE.Object3D){
 }
 const findHead=(root:THREE.Object3D)=>{let head:THREE.Object3D|undefined;root.traverse(n=>{if(!head&&/^head$/i.test(n.name))head=n;});return head;};
 /** Poses the dressed model (first frame of the expression's clip, else Idle), then aims the camera so the head fills ~45% of the frame with the eyes ~40% from the top. */
-function stageModel(studio:Studio,gltf:{scene:THREE.Object3D;animations:THREE.AnimationClip[]},job:PortraitJob){
+function stageModel(studio:Studio,gltf:{scene:THREE.Object3D;animations:THREE.AnimationClip[]},job:PortraitJob,asset:SnapshotAsset){
  const {subject}=job,names=gltf.animations.map(c=>c.name);const pose=expressionClip(names,job.expression)??(job.expression==='neutral'?animationClip(names,'idle',subject):undefined);
- const model=dressCharacter(gltf.scene,subject);model.traverse(n=>{n.frustumCulled=false;if((n as THREE.Mesh).isMesh){(n as THREE.Mesh).castShadow=false;(n as THREE.Mesh).receiveShadow=false;}});
- const holder=new THREE.Group();holder.scale.set(raceBreadth(subject.raceId),1,1);holder.add(model);studio.stage.add(holder);
+ const model=dressCharacter(gltf.scene,subject,asset.preserveAsset);model.traverse(n=>{n.frustumCulled=false;if((n as THREE.Mesh).isMesh){(n as THREE.Mesh).castShadow=false;(n as THREE.Mesh).receiveShadow=false;}});
+ const holder=new THREE.Group();holder.scale.set(asset.asset==='/__elf-rogue-preview.glb'?1:raceBreadth(subject.raceId),1,1);holder.add(model);studio.stage.add(holder);
  const mixer=new THREE.AnimationMixer(model);const clip=gltf.animations.find(c=>c.name===pose);if(clip){mixer.clipAction(clip).play();mixer.update(0);}
  holder.updateMatrixWorld(true);const bounds=new THREE.Box3();model.traverseVisible(n=>{const mesh=n as THREE.SkinnedMesh;if(!mesh.isMesh)return;if(mesh.isSkinnedMesh)(mesh as {boundingBox:THREE.Box3|null}).boundingBox=null;bounds.expandByObject(mesh,false);});const height=Math.max(.001,bounds.max.y-bounds.min.y);
  // Head size comes from what moves with the head bone, capped at 40% of the model so a tall hat or a blob-shaped creature cannot push the face out of frame. Eyes sit about halfway up that head. Without a head bone, the top of the model stands in.
@@ -61,18 +61,19 @@ const idle=(fn:()=>void,budget=0)=>{let id=0;const run=(deadline?:IdleDeadline)=
 /** Renders into the studio target with the renderer's own state saved and restored around it. */
 function drawStudio(gl:THREE.WebGLRenderer,studio:Studio,draw:()=>void){const previous=gl.getRenderTarget(),autoClear=gl.autoClear,clearColor=gl.getClearColor(new THREE.Color()),clearAlpha=gl.getClearAlpha();gl.autoClear=true;gl.setClearColor(0x000000,0);try{draw();}finally{gl.setRenderTarget(previous);gl.autoClear=autoClear;gl.setClearColor(clearColor,clearAlpha);}}
 type Phase='wait'|'compiled'|'ready'|'shot';
-function Snapshot({job,studio,paused}:{job:PortraitJob;studio:Studio;paused:boolean}){
- const gltf=useGLTF(job.look.asset);const {gl}=useThree();const state=useRef<{phase:Phase;stage?:ReturnType<typeof stageModel>;prepareMs:number;compileMs:number;warmMs:number}>({phase:'wait',prepareMs:0,compileMs:0,warmMs:0});
+type SnapshotAsset=Pick<PortraitJob['look'],'asset'|'preserveAsset'>;
+function Snapshot({job,asset,studio,paused}:{job:PortraitJob;asset:SnapshotAsset;studio:Studio;paused:boolean}){
+ const gltf=useGLTF(asset.asset);const {gl}=useThree();const state=useRef<{phase:Phase;stage?:ReturnType<typeof stageModel>;prepareMs:number;compileMs:number;warmMs:number}>({phase:'wait',prepareMs:0,compileMs:0,warmMs:0});
  useEffect(()=>{let cancelled=false,cancel=()=>{};const s=state.current;cancel=idle(()=>{if(cancelled)return;
   const names=gltf.animations.map(c=>c.name);if(job.expression!=='neutral'&&!expressionClip(names,job.expression)){followNeutral(job);return;}
-  const t0=performance.now();s.stage=stageModel(studio,gltf,job);const t1=performance.now();s.prepareMs=t1-t0;
+  const t0=performance.now();s.stage=stageModel(studio,gltf,job,asset);const t1=performance.now();s.prepareMs=t1-t0;
   // Programs depend on the bound target (render targets take linear output), so compile against the studio target, in parallel where the browser allows.
   let compiling:Promise<unknown>=Promise.resolve();drawStudio(gl,studio,()=>{gl.setRenderTarget(studio.source);compiling=gl.compileAsync(studio.scene,studio.camera);});
   void compiling.catch(()=>undefined).then(()=>{if(cancelled)return;s.compileMs=performance.now()-t1;s.phase='compiled';
    // A first draw of a fresh clone sets up its skeleton texture, material uniforms and any texture not yet on the GPU. Do it in idle time so the snapshot frame only draws.
    cancel=idle(()=>{if(cancelled)return;const t2=performance.now();drawStudio(gl,studio,()=>{gl.setRenderTarget(studio.source);gl.clear();gl.render(studio.scene,studio.camera);studio.output.render(gl,studio.target,studio.source,0,false);});s.warmMs=performance.now()-t2;s.phase='ready';},8);
   });
- },4);return()=>{cancelled=true;cancel();if(s.phase!=='shot'){s.stage?.dispose();s.stage=undefined;}};},[gltf,job,studio,gl]);
+ },4);return()=>{cancelled=true;cancel();if(s.phase!=='shot'){s.stage?.dispose();s.stage=undefined;}};},[gltf,job,asset,studio,gl]);
  useFrame(()=>{const s=state.current;if(s.phase!=='ready'||paused||document.hidden)return;s.phase='shot';
   const mode=readback,t0=performance.now();let pending:Promise<unknown>=Promise.resolve();
   drawStudio(gl,studio,()=>{gl.setRenderTarget(studio.source);gl.clear();gl.render(studio.scene,studio.camera);studio.output.render(gl,studio.target,studio.source,0,false);
@@ -82,14 +83,16 @@ function Snapshot({job,studio,paused}:{job:PortraitJob;studio:Studio;paused:bool
  });
  return null;
 }
-class SnapshotBoundary extends Component<{job:PortraitJob;children:ReactNode},{failed:boolean}>{
+class SnapshotBoundary extends Component<{job:PortraitJob;children:ReactNode;fallback?:ReactNode},{failed:boolean}>{
  state={failed:false};static getDerivedStateFromError(){return {failed:true};}
- componentDidCatch(){finishPortrait(this.props.job.key,null);}
- render(){return this.state.failed?null:this.props.children;}
+ componentDidCatch(){if(!this.props.fallback)finishPortrait(this.props.job.key,null);}
+ render(){return this.state.failed?(this.props.fallback??null):this.props.children;}
 }
 /** Takes portrait snapshots offscreen in the world's own renderer: one queued look at a time, after idle-time preparation, never while `paused` (the world pauses it for rolls, cues and combat, so turn playback frames are never touched). Mount once inside the Canvas. */
 export default function PortraitStudio({paused=false}:{paused?:boolean}){
  const job=useSyncExternalStore(subscribePortraits,nextPortraitJob);const studio=useMemo(createStudio,[]);
  useEffect(()=>()=>{studio.source.dispose();studio.target.dispose();studio.output.dispose();},[studio]);
- return job?<SnapshotBoundary key={job.key} job={job}><Suspense fallback={null}><Snapshot job={job} studio={studio} paused={paused}/></Suspense></SnapshotBoundary>:null;
+ if(!job)return null;
+ const fallback=job.look.fallback;
+ return <SnapshotBoundary key={job.key} job={job} fallback={fallback?<SnapshotBoundary job={job}><Suspense fallback={null}><Snapshot job={job} asset={fallback} studio={studio} paused={paused}/></Suspense></SnapshotBoundary>:undefined}><Suspense fallback={null}><Snapshot job={job} asset={job.look} studio={studio} paused={paused}/></Suspense></SnapshotBoundary>;
 }

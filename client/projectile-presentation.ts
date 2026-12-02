@@ -1,0 +1,15 @@
+import type {Actor} from '../shared/types.js';
+
+export const PROJECTILE_FLIGHT_SECONDS=.38;
+export function projectileStyle(kind:'ranged'|'spell',source:Pick<Actor,'enemyRole'>,hasPrivateVenomSocket=false){
+ return kind==='spell'?'spell':source.enemyRole==='slime_spitter'?'acid':source.enemyRole==='venom_stalker'&&hasPrivateVenomSocket?'venom':'arrow';
+}
+export function acidFloaterDelay(style:'acid'|'venom'|'arrow'|'spell'|undefined,reduced:boolean,releaseSeconds:number){
+ return (style==='acid'||style==='venom')&&!reduced?(releaseSeconds+PROJECTILE_FLIGHT_SECONDS)*1000:0;
+}
+
+/** A saved miss flies beside the target. This never changes target or damage. */
+export function acidMissEnd(start:[number,number,number],end:[number,number,number]):[number,number,number]{
+ const dx=end[0]-start[0],dz=end[2]-start[2],len=Math.hypot(dx,dz);
+ return len>.001?[end[0]-.62*dz/len,end[1],end[2]+.62*dx/len]:[end[0]+.62,end[1],end[2]];
+}

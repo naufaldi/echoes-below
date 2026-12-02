@@ -30,3 +30,26 @@ test('a Curated fight played back to its closing narration never names a non-com
  assert.ok(closing>0,'the fight closes on a narrator line with no turn, the frame that blanked the page');
  assert.ok(checked>10);
 });
+
+test('Cookfire attack playback keeps Guard HP before the first impact, then reveals nonfatal and fatal damage',()=>{
+ for(const fatal of [false,true]){
+  const dice=(n:number)=>n===20?15:fatal?n:Math.min(n,2);
+  let s=createSave({name:'Guard impact audit',classId:'guardian',backgroundId:'delver',appearanceId:'ember',rulesVersion:CURATED_RULES_VERSION});
+  const act=(id:string)=>{assert.ok(legalActions(s).some(a=>a.id===id),id);s=applyAction(s,id,dice);};
+  for(const id of ['enter','ledge'])act(id);
+  const previousEmpty=publicSave(s);act('fight');
+  const opening=publicSave(s);
+  const initiative=opening.presentation??[];
+  assert.ok(initiative.length);
+  assert.ok(playbackStartSave(previousEmpty,opening,initiative,0).enemies.some(a=>a.id==='guard-1'),'show newly spawned combatant during initiative');
+  for(let i=0;i<12&&s.turn?.actorId!=='hero';i++)act('tactical:auto');
+  const before=publicSave(s);
+  act('tactical:attack:guard-1');
+  const after=publicSave(s),frames=after.presentation??[];
+  assert.equal(frames.length,1,'regression occurs on the first attack frame');
+  const hp=(view:PublicSave,id:string)=>view.enemies.find(x=>x.id===id)?.hp;
+  assert.equal(hp(playbackStartSave(before,after,frames,0),'guard-1'),8,'damage must not change the Guard while the die is in the air');
+  assert.equal(hp(playbackRevealSave(before,after,frames,0,0),'guard-1'),fatal?0:3);
+  assert.equal(hp(playbackRevealSave(before,after,frames,0,0),'guard-2'),hp(before,'guard-2'));
+ }
+});

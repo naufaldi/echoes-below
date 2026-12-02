@@ -34,3 +34,24 @@ test('AI prose cannot trigger a visual action and structured cues survive wordin
  assert.deepEqual(latestAnimation([log,cue,{...cue,id:'ai',source:'ai'}],actor),{id:'cue',cue:'spell'});
  assert.equal(latestAnimation([{...log,speaker:'mira'}],actor),undefined);
 });
+
+import {AnimationClip,AnimationMixer,NumberKeyframeTrack,Object3D} from 'three';
+for(const [classId,action] of [['adept','tactical:missile:guard-1'],['cleric','tactical:bless']] as const)test(`${action} selects and moves a canonical-only cast track`,()=>{
+ let save=createSave({name:'Cast contract QA',classId,backgroundId:'delver',appearanceId:'ember',rulesVersion:CURATED_RULES_VERSION});
+ save.sceneId='cookfire';save=applyAction(save,'fight',n=>n);save.turn!.actorId='hero';save.turnIndex=save.turn!.order.indexOf('hero');
+ save=applyAction(save,action,()=>1);
+ const actor=save.party.find(a=>a.id==='hero')!,cue=latestAnimation([save.logs.at(-1)!],actor);
+ assert.equal(cue?.cue,'spell');
+ const fixture=new AnimationClip('Cast_Spell',1,[new NumberKeyframeTrack('.position[y]',[0,.5,1],[0,1,0])]);
+ assert.equal(animationClip([fixture.name],cue!.cue,actor),fixture.name);
+ const object=new Object3D(),mixer=new AnimationMixer(object);
+ mixer.clipAction(fixture).play();mixer.update(.25);
+ assert.equal(object.position.y,.5);
+});
+
+test('Resonant bolt accepts its authored cast without changing saved ranged or stock fallback',()=>{
+ const adept={classId:'adept',enemyRole:'resonant_adept'} as const, archer={classId:'scout',enemyRole:'bone_archer'} as const;
+ assert.equal(animationClip(['Idle','Cast_Spell'],'ranged',adept),'Cast_Spell');
+ assert.equal(animationClip(['Idle','Spellcast_Shoot','1H_Ranged_Shoot'],'ranged',adept),'1H_Ranged_Shoot');
+ assert.equal(animationClip(['Cast_Spell','Attack_Ranged'],'ranged',archer),'Attack_Ranged');
+});

@@ -9,7 +9,10 @@ function turnFor(save:Pick<PublicSave,'tactical'|'party'|'enemies'>,turn:Turn|un
 /** The visible save while a step's dice are in the air. Its frames are committed outcomes; nothing here rolls or writes game state. */
 export function playbackStartSave(before:PublicSave,after:PublicSave,frames:PresentationFrame[],index:number):PublicSave{
  const frame=frames[index],previous=index?frames[index-1]:null,room=frame.sceneId===before.scene.id?before:after;
- const visible={...room,activeReaction:frame.log.actionKind==='reaction'?frame.actorId:undefined,mode:frame.mode??room.mode,actions:[],party:previous?.party??before.party,enemies:previous?.enemies.length?previous.enemies:frame.enemies,logs:before.logs};
+ // The first frame can already contain the attack's final HP. Keep the same-room opponents
+ // from the pre-action save until reveal, but show new combatants when initiative starts.
+ const enemies=previous?.enemies.length?previous.enemies:!previous&&room===before&&before.enemies.length?before.enemies:frame.enemies;
+ const visible={...room,activeReaction:frame.log.actionKind==='reaction'?frame.actorId:undefined,mode:frame.mode??room.mode,actions:[],party:previous?.party??before.party,enemies,logs:before.logs};
  // A frame without a turn keeps none, unless a combatant speaks it (initiative is rolled before the first turn opens).
  const turn=frame.turn??(combatant(after,frame.actorId)?after.turn:null);
  return {...visible,turn:turnFor(visible,turn,frame.actorId)};
