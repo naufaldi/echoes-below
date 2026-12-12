@@ -4,6 +4,8 @@ import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import type {Journey} from '../shared/journey';
 import StudioProp,{StudioGrove} from './StudioProp';
+import {courierSeat} from './echo-formation';
+import {fitCellDoor,hingeX,sill,uprights} from './prison-grille';
 import {Overlook,Roofline} from './rooms/Briarwatch';
 import {arrange,SetPieces,Halo,Water,Flywheel,brass,timber,iron,oak,lamp,letter,woodTable,archway} from './rooms/SetPieces';
 import {CrossingFloor,Candlelight,Arcade,Balustrade} from './rooms/CrossingFloor';
@@ -404,12 +406,22 @@ function GoblinCookfire({reduced,combat,open,mealShared}:{reduced:boolean;combat
 // ── Prison Alcove: a narrow cell block with three cells along the back ──
 const prisonSlabs:Part[]=Array.from({length:20},(_,row)=>Array.from({length:10},(_,col)=>[-5.4+col*1.2+(row%2?.6:0),-.12,-5.1+row*.62,1.16,.24,.58] as Part)).flat().filter(([x])=>x<5.6);
 const prisonWalls:Part[]=[[-5.9,1.8,.6,.8,3.6,12.6],[0,1.8,-5.6,12.6,3.6,.8],[5.9,.45,.6,.8,.9,12.6],[-2.3,1.5,-3.9,.4,3,3.4],[2.3,1.5,-3.9,.4,3,3.4],[0,-.45,.6,12.6,.4,13]];
-const prisonBars:Part[]=[...bars([-2,-1.6,-1.25,1.25,1.6,2],-2.4,1.3,2.6),...bars([-5.3,-4.9,-4.5,-4.1,-3.7,-3.3,-2.9,-2.5,2.5,2.9,3.3,3.7,4.1,4.5,4.9,5.3],-2.4,1.3,2.6),[0,2.65,-2.4,.06,11.2,.06,0,0,Math.PI/2]],gateBars=bars([-1,-.5,0,.5,1],0,1.2,2.4);
+// Offset the joints in the back courses so no long seam or wall
+// fitting meets the seated courier's head in the close shot.
+const blockDepth=(i:number,row:number)=>.184+rand(i+row*7)*.068;
+for(let row=0;row<7;row++){
+ const n=10+row%2;
+ for(let i=0;i<n;i++){
+  const w=11/n;
+  prisonWalls.push([-5.5+w*(i+.5),.225+row*.45,-5.153,w-.018,.435,blockDepth(i,row)]);
+ }
+}
+const prisonBars:Part[]=[...bars([-2,-1.6,-1.25,1.25,1.6,2],-2.4,1.3,2.6),...bars([-5.3,-4.9,-4.5,-4.1,-3.7,-3.3,-2.9,-2.5,2.5,2.9,3.3,3.7,4.1,4.5,4.9,5.3],-2.4,1.3,2.6),[0,2.65,-2.4,.06,11.2,.06,0,0,Math.PI/2]],gateBars=bars([-1,...uprights,1],0,1.2,2.4);
 const straw:Part[]=[[-1,.006,-4.3,1.3,.01,.8,.3],[-4,.006,-3.4,1,.01,.7,1],[1.4,.006,1.6,.8,.01,.5,2],[-3.6,.006,4,1,.01,.6,.6]];
 const relayCell=arrange(l=>{
  for(let i=0;i<19;i++){
-  const x=(i-9)*.565,h=3.721+.755*Math.sin(i*.31);
-  l.box('#595550',x,h*.5,-5.238,.551,h,.348);
+  const x=(i-9)*.565,h=3.812+.498*Math.sin(i*.31);
+  l.box('#595550',x,(h+3.117)*.5,-5.238,.551,h-3.117,.348);
   l.box('#716352',x,h,-5.238,.592,.192,.552);
  }
  for(let i=0;i<2;i++)archway(l,3.881*(i===0?1:-1),.031,-2.494,2.762,3.162,'#73685b',.654);
@@ -420,12 +432,25 @@ const relayCell=arrange(l=>{
  // The captive sits on the rushes, with boots behind the moving iron leaf.
  for(let i=0;i<91;i++){
   const d=rand(i+7)*.68,a=i*2.398;
-  l.box(i%3?'#a78553':'#866548',Math.cos(a)*d,.004+rand(i)*.009,-3.758+Math.sin(a)*d,.047,.024,.251+rand(i+42)*.322,a);
+  l.box(i%3?'#a78553':'#866548',courierSeat[0]+Math.cos(a)*d,.004+rand(i)*.009,-courierSeat[1]-.042+Math.sin(a)*d,.047,.024,.251+rand(i+42)*.322,a);
  }
- for(const x of [-.219,.268]){
-  l.ring(iron,x,.952,-4.97,.139);
-  l.rod(iron,[x,.951,-4.97],[x*2,.334,-4.85],.029);
+ // The old rings flank a run of tally marks. Scrit brought water.
+ for(const x of [-1.687,1.476]){
+  l.box(iron,x,1.228,-5.022,.146,.207,.056);
+  l.stem('#95683c',x,1.242,-4.979,.042,.098,Math.PI/2);
+  l.put('ring',iron,[x,1.127,-4.953,.116,.116,.116,.18],'metal');
+  for(let i=0;i<5;i++)l.put('ring',iron,[x,.98-.091*i,-4.936,.033,.058,.08,i%2?.588:-.588],'metal');
  }
+ const plane=-5.153+blockDepth(4,2)/2+.002;
+ for(let i=0;i<6;i++){
+  const x=-.963+.045*i+(i>3?.071:0),y=1.01+.032*rand(i+74);
+  l.rod('#d6c7a6',[x,y,plane],[x+.018,y+.139,plane],.006);
+ }
+ l.rod('#d6c7a6',[-.98,1.049,plane],[-.784,1.163,plane],.007);
+ l.stem('#8a442d',.401,.088,-3.493,.105,.169);
+ l.stem('#d39552',.401,.165,-3.493,.112,.022);
+ l.stem('#405357',.401,.174,-3.493,.093,.008);
+ l.put('ring','#b7653a',[.502,.093,-3.493,.048,.055,.131,0]);
  lamp(l,-1.447,.003,-3.745,1.212);
 });
 const frameKit=arrange(l=>{
@@ -448,11 +473,11 @@ function CourierGate({open,reduced}:{open:boolean;reduced:boolean}){
    </StudioProp>
   </group>
   {/* The baked mesh is skewed by .406 radians. Move the origin onto its two right hinges. */}
-  <group position={[1.038,0,.233]} rotation-y={initial.current?1.592:0} ref={door}>
-   <StudioProp slot="prison-gate-leaf" height={2.668} position={[-1.086,.073,-.021]} rotation={-1.977}>
-    <group position={[-1.052,0,0]}>
+  <group position={[hingeX,0,.233]} rotation-y={initial.current?1.592:0} ref={door}>
+   <StudioProp slot="prison-gate-leaf" fit={fitCellDoor} height={2.668} position={[-1.086,.073,-.021]} rotation={-1.977}>
+    <group position={[-hingeX,0,0]}>
      <Instances parts={gateBars} geometry={geo.cyl} color="#69736c" roughness={.5} metalness={.6}/>
-     {[.721,1.96].map(y=><mesh key={y} position={[0,y,0]} material={mat(iron)} castShadow><boxGeometry args={[2.157,.129,.087]}/></mesh>)}
+     {[sill,1.96].map(y=><mesh key={y} position={[0,y,0]} material={mat(iron)} castShadow><boxGeometry args={[2.157,.129,.087]}/></mesh>)}
      <mesh position={[-.913,1.3,.084]} material={mat(brass,.43,.5)}><boxGeometry args={[.27,.354,.128]}/></mesh>
     </group>
    </StudioProp>
@@ -469,7 +494,7 @@ function PrisonAlcove({gateOpen,reduced}:{gateOpen:boolean;reduced:boolean}){
    <Prop file="Chair_zMmKNm8w4a.glb" position={[-3.171,0,.739]} height={1} rotation={2.38}/>
    <CourierGate open={gateOpen} reduced={reduced}/>
    <Sconce x={3.877} y={1.33} z={-4.931} reduced={reduced}/>
-   <pointLight position={[.557,1.873,-3.109]} color="#9bdaea" intensity={7.294} distance={5.7}/>
+   <pointLight position={[.157,1.274,-2.429]} color="#ffe5c5" intensity={4.237} distance={5.7}/>
    <Halo at={[-1.447,.366,-3.745]} size={2.914}/><pointLight position={[-1.307,.638,-3.605]} intensity={3.154} distance={3.7} color="#ffb971"/>
    <pointLight position={[-2.785,1.37,.096]} intensity={4.96} distance={4.5} color="#ffbc6f"/>
    <WallTorch position={[-5.2,0,-.9]} reduced={reduced}/>

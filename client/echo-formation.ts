@@ -37,6 +37,7 @@ export function atBrokenCart(save:PublicSave|null){
   &&save.party.some(a=>a.id==='hero'&&a.position[0]===0&&a.position[1]===(save.tactical?-1.5:-2));
 }
 
+export const courierSeat:Actor['position']=[-.169,3.391];
 export const surveySeat:Actor['position']=[-2.174,5.887];
 // Local blocking for physical sets. The client never feeds these
 // positions into an action, route, target check or tactical path.
@@ -50,7 +51,7 @@ function placeWitnesses(save:PublicSave){
    if(scene.id==='choir-7')return {...e,position:[0,7.4] as Actor['position'],elevation:.512};
    if(scene.id==='roots-4')return {...e,position:surveySeat};
   }
-  if(e.id==='courier')position=free?[-.57,.839]:[.026,3.767];
+  if(e.id==='courier')position=free?[-.57,.839]:courierSeat;
   else if(e.id==='vark')position=[-1.452,3.836];
   else if(e.id==='scrit')position=[-2.054,1.395];
   else return e;
@@ -62,7 +63,7 @@ function placeWitnesses(save:PublicSave){
 function exploration(save:PublicSave){
  if(save.journey&&save.journey.stage!=='road'||save.party.length!==3)return save;
  // The actor who approached has a pair of followers half a step behind.
- // Place those followers on either side of the speaker, clear of the door swing.
+ // Allow space for the gate to swing and the courier to pass.
  const lead=save.party.find(a=>save.party.every(b=>a===b||Math.abs(Math.abs(b.position[0]-a.position[0])-.65)<.001&&b.position[1]<a.position[1]));
  if(!lead)return save;
  let [x,y]=lead.position;
@@ -72,7 +73,14 @@ function exploration(save:PublicSave){
  if(save.scene.id==='aftermath'&&y>-.5)y=-1.197;
  // The camp, where present, sits on the left at the rear of the party.
  if(save.scene.entities.some(e=>e.id==='camp')&&save.scene.id!=='approach'&&x<-1.9&&y<=-1.2){x=-1.108;y=Math.min(-1.942,y);}
- return {...save,party:save.party.map((a):Actor=>({...a,position:a===lead?[x,y]:a.position[0]<lead.position[0]?[x-1.572,y-1.114]:[x+1.763,y-.641]}))};
+ // Keep each actor on the same side when the person making the check
+ // changes. Trading the middle spot sends two bodies down the same line.
+ return {...save,party:save.party.map((a):Actor=>{
+  // Leave a way back to Scrit if Mira can't distract the guards.
+  if(save.scene.id==='cookfire'&&a===lead&&a.id==='mira'&&y>0)return {...a,position:[-.972,.32]};
+  const [side,behind]=a.id==='mira'?[-1.572,1.114]:a.id==='oren'?[1.763,.641]:[0,.948];
+  return {...a,position:[x+side,a===lead?y:y-behind]};
+ })};
 }
 
 export function tableView(save:PublicSave|null,inFlight?:{actorId:string;delta:number}[]):PublicSave|null{

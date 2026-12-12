@@ -22,9 +22,11 @@ export function explorationShot(save:PublicSave|null,selected:string,width:numbe
  const pos=actor?.position??site?.position;
  if(!pos)return;
  const npc=site?.kind==='npc',size=actor?actorHeight(actor):npc?actorHeight({classId:npcModelClass(site)}):key==='chain'?2.81:key==='gate'?2.96:1.08;
+ // Look through the open space in the bars, just above the captive's sling.
+ if(id==='prison'&&key==='courier'&&pos[1]>2)return {target:[pos[0],.573,-pos[1]],eye:[pos[0]+1.036,1.834,-pos[1]+3.024]};
  const seated=key==='encounter'&&id==='roots-4';
  const kneeling=key==='mira'&&pos[0]===-2.44&&id==='approach';
- const aim=(site?.elevation??0)+(actor?.hp===0?.35:seated?.827:kneeling?.759:key==='seal'&&id==='bell'?1.63:key==='courier'&&pos[1]>2?.59:key==='evidence'&&id==='archive-5'?1.131:size*.545);
+ const aim=(site?.elevation??0)+(actor?.hp===0?.35:seated?.827:kneeling?.759:key==='seal'&&id==='bell'?1.63:key==='evidence'&&id==='archive-5'?1.131:size*.545);
  const [x,y]=pos,lead=save.party[0]?.position;
  const direction:Point=actor?(entities.find(e=>e.kind==='npc')?.position??[x,y+1]):lead??[x,y-1];
  // A three-quarter view keeps faces readable and leaves room for a companion.
@@ -39,7 +41,6 @@ export function explorationShot(save:PublicSave|null,selected:string,width:numbe
  if(key==='evidence'&&id==='archive-5')azimuth=.513;
  if(key==='archive-boatman')azimuth=.266;
  if(key==='seal')azimuth=.707;
- if(key==='courier'&&y>2)azimuth=.038;
  let pitch=seated?.342:actor||npc?.29:.578;
  const ratio=width/Math.max(height,1);
  const d=Math.max(seated?5.841:4.596,kneeling?4.82:size*2.886,3.211/Math.max(.357,ratio));
@@ -67,15 +68,13 @@ export function explorationShot(save:PublicSave|null,selected:string,width:numbe
   }
   return weight;
  };
- if(key!=='courier'||y<2){
-  let best=Infinity,turn=azimuth,tilt=pitch;
-  for(const n of [0,-.36,.36,-.69,.69,-1,1,-1.54,1.54,-2.04,2.04])for(const rise of [0,.24,.413]){
-   const a=azimuth+n,p=pitch+rise;
-   if(Math.abs(a)>(site?1.24:2.51)||p>.999)continue;
-   const penalty=cost(a,p);
-   if(penalty<best){best=penalty;turn=a;tilt=p;}
-  }
-  azimuth=turn;pitch=tilt;
+ let best=Infinity,turn=azimuth,tilt=pitch;
+ for(const n of [0,-.36,.36,-.69,.69,-1,1,-1.54,1.54,-2.04,2.04])for(const rise of [0,.24,.413]){
+  const a=azimuth+n,p=pitch+rise;
+  if(Math.abs(a)>(site?1.24:2.51)||p>.999)continue;
+  const penalty=cost(a,p);
+  if(penalty<best){best=penalty;turn=a;tilt=p;}
  }
+ azimuth=turn;pitch=tilt;
  return {target,eye:[target[0]+d*Math.cos(pitch)*Math.sin(azimuth),aim+d*Math.sin(pitch),target[2]+d*Math.cos(pitch)*Math.cos(azimuth)]};
 }
