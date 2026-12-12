@@ -292,13 +292,14 @@ function baseActions(s:Save):ActionOption[]{
   }
   return a;
  }
- switch(s.sceneId){case"approach":
+ switch(s.sceneId){case"approach":{
+  const guest=meetingActions(s);a.push(...guest);
   if(!f.tracks)inspect("tracks","tracks","Inspect tracks",10-chimeHelp(s));
   if(!f.rested&&s.party.every((x)=>x.rations>0)){ const lost=rationLoss(s,s.party.length); a.push(opt("rest","Rest at camp",closes("Consume one ration per character; fully restore health and focus. This takes a while.",lost),"rest","camp",undefined,undefined,undefined,lost.length>0,),); }
-  a.push(opt("enter","Descend into the relay","Leave the camp and enter the counterweight hall.","move","entrance",),);
-  break;
+  a.push(opt("enter","Descend into the relay",closes("Leave the camp and enter the counterweight hall.",guest.length?["the chance to ask Nell about her passenger"]:[]),"move","entrance",undefined,undefined,undefined,!!guest.length));
+  break;}
   case"hall":
-  if(!f.plate&&!f.trapSpent)inspect("inspect","floor","Inspect floor",13);
+  if(!f.plate&&!f.trapSpent)inspect("inspect","floor","Inspect floor",13-chimeHelp(s));
   if(f.plate&&!f.trapSpent)for(const actor of s.party.filter((x)=>x.hp>0))if(!attempted(s,`disarm:${actor.id}`))a.push(opt(`disarm:${actor.id}`,`Disarm plate · ${actor.name}`,"Agility DC 13. Failure triggers 1d6 damage and raises alarm.","disarm","floor",actor.id,13,"agility",true,),);
   a.push(opt("ledge","Take the side ledge","A safe longer route. This takes a long while.","move","ledge",),);
   a.push(opt("cautious","Cross cautiously","This takes a while. When undiscovered, one Insight DC13 check can detect the trap and halt travel.","move","floor",),);
@@ -899,7 +900,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
   case"hall":
   if(kind==="inspect"){
    s.attempts.push(id);
-   if(check(s,dice,a,"insight",13,"inspect","Inspect the floor",{pass:PLATE,fail:"The dusty flagstones give nothing away."})){ f.plate=true; fact(s,"plate",PLATE); }
+   if(check(s,dice,a,"insight",option.check!.dc,"inspect","Inspect the floor",{pass:PLATE,fail:"The dusty flagstones give nothing away."})){ f.plate=true; fact(s,"plate",PLATE); }
   }else if(kind==="chain"){
    s.attempts.push(id);
    if(check(s,dice,a,"insight",10,"inspect","Study the chain",{pass:MAINTENANCE,fail:"The chain’s purpose stays unclear."})){ f.maintenance=true; fact(s,"maintenance",MAINTENANCE); }

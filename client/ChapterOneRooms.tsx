@@ -46,7 +46,7 @@ const hillRocks:Part[]=Array.from({length:48},(_,i)=>{const a=rand(i)*Math.PI*2,
 // Small plants at the tree line and around the camp leave the combat footprint clear.
 const fringe:Part[]=Array.from({length:188},(_,i)=>{
  const radius=6.3+rand(i+41)*5.1,angle=rand(i+200)*Math.PI*2;
- const x=Math.sin(angle)*radius,z=Math.cos(angle)*radius,h=.75+rand(i+21)*1.85;
+ const x=Math.sin(angle)*radius,z=Math.cos(angle)*radius,h=.53+rand(i+21)*.79;
  return [x,groundHeight(x,z)-.03,z,h,h,h,i] as Part;
 }).filter(([x,,z])=>(Math.abs(x)>6||z>5.85||z< -6.4)&&!(Math.abs(x)<2.4&&z<0));
 const undergrowth:Part[]=pines.flatMap(([px,pz],n)=>[0,1,2].map(i=>{
@@ -55,9 +55,25 @@ const undergrowth:Part[]=pines.flatMap(([px,pz],n)=>[0,1,2].map(i=>{
 })).filter(([x,,z])=>Math.abs(x)>6.1||z< -6.7);
 const approachSteps:Part[]=[[0,.02,-4.95,2.3,.08,.5],[0,.01,-5.4,2.1,.06,.45]];
 const relayRuin:Part[]=[[-2.4,groundHeight(-2.4,-10.4)+1.2,-10.4,3.2,2.4,.7,.1],[1.6,groundHeight(1.6,-10.8)+.8,-10.8,2.2,1.6,.7,-.15],[-.4,groundHeight(-.4,-10.6)+.25,-9.8,1.4,.5,1,.4]];
+// Carry the painted stone surface from the underground piers through the lintel.
+const relayPiers:Part[]=[-1,1].flatMap(s=>Array.from({length:6},(_,j)=>[
+ [s*1.553,.245+j*.491,-5.77,.766,.483,1.234] as Part,
+ [s*2.23,.238+j*.451,-5.97,.708,.439,.836,.214*s] as Part,
+]).flat());
 function Rain({reduced}:{reduced:boolean}){
- const lines=useMemo(()=>{const n=650,p=new Float32Array(n*12);for(let i=0;i<n;i++){const x=-16+rand(i)*32,y=rand(i+999)*12,z=-14+rand(i+555)*27;for(const [k,o] of [[0,0],[1,12]]){const b=(i*2+k)*6;p.set([x,y+o,z,x+.07,y+o-.6,z+.05],b);}}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#b8d6ee',transparent:true,opacity:.31}));l.raycast=noRaycast;l.frustumCulled=false;return l;},[]);
+ const lines=useMemo(()=>{
+  const n=845,p=new Float32Array(n*12),colors=new Float32Array(n*16);
+  for(let i=0;i<n;i++){
+   const x=-16+rand(i)*32,y=rand(i+999)*12,z=-14+rand(i+555)*27,len=.18+rand(i+325)*.38;
+   for(let j=0;j<2;j++){
+    const top=y+12*j,index=i*2+j;
+    p.set([x,top,z,x+.135*len,top-len,z+.084*len],index*6);
+    colors.set([.68,.83,1,0,.78,.89,1,.15+rand(i+147)*.32],index*8);
+   }
+  }
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));g.setAttribute('color',new THREE.BufferAttribute(colors,4));
+  const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}));l.raycast=noRaycast;l.frustumCulled=false;return l;
+ },[]);
  useEffect(()=>()=>{lines.geometry.dispose();(lines.material as THREE.Material).dispose();},[lines]);
  useFrame(({clock})=>{lines.position.y=reduced?-4:-((clock.elapsedTime*11)%12);});
  return <primitive object={lines}/>;
@@ -72,9 +88,20 @@ const relayMouth=arrange(l=>{
  }
  l.box('#111c23',0,.22,-9.417,2.531,5.211,.26);
  for(const side of [-1,1]){
-  for(let i=0;i<6;i++){
-   l.box('#84796f',side*1.553,.245+i*.491,-5.77,.766,.488,1.234);
-   l.box('#665d51',side*2.23,.238+i*.451,-5.97,.708,.439,.836,.214*side);
+  for(const y of [.145,2.81]){
+   l.box('#615754',side*1.56,y,-5.77,.891,.197,1.337);
+   l.box('#977d53',side*1.56,y+.071,-5.77,.912,.039,1.358);
+  }
+  for(let i=0;i<23;i++){
+   const x=side*(1.14+rand(i+87)*.88),z=-5.19-rand(95+i)*.72;
+   l.put('stone',i%3?'#485637':'#687749',[x,3.033+rand(i)*.048,z,.211,.084,.181,i]);
+  }
+  for(let j=0;j<3;j++){
+   const base=side*(1.8+j*.07);
+   for(let k=0;k<8+j*3;k++){
+    const x=base+Math.sin(k*.8+j)*.071;
+    l.put('stone',k%2?'#395531':'#647240',[x,2.995-k*.068,-5.073,.097,.079,.061,k,0,Math.sin(k)*.67]);
+   }
   }
   l.box('#a18f74',side*1.563,2.932,-5.78,.951,.166,1.4);
   for(let i=0;i<74;i++){
@@ -116,7 +143,7 @@ function BrokenApproach({reduced}:{reduced:boolean}){
   <TintedKit url="/assets/env/kenney-nature-kit/plant_bushLarge.glb" parts={undergrowth} tint="#98c696" shadow={false}/>
   <SetPieces layout={tracks}/>
   <pointLight position={[.12,.65,-6.552]} intensity={4.68} distance={4.9} color="#64cece"/>
-  <group userData={{blocksLabels:true}}><SetPieces layout={relayMouth}/></group>
+  <group userData={{blocksLabels:true}}><StoneSlabs parts={relayPiers} color="#786c5f" jitter={.31}/><SetPieces layout={relayMouth}/></group>
   {[-1,1].map(s=><Sconce key={s} reduced={reduced} x={s*1.57} y={.77} z={-5.144}/>)}
   <group userData={{blocksLabels:true}}>
    <StudioGrove parts={grove}><Instances parts={trunks} geometry={geo.cyl} color="#574b37"/><Instances parts={needles} geometry={geo.cone} color="#1a4140" flat/></StudioGrove>
@@ -173,6 +200,17 @@ const lowerArches=arrange(l=>{
 });
 const hallStonework=arrange(l=>{
  const bronze='#9e713d',pale='#a59475';
+ // Aqueduct tiers across the shaft break up the far waterline. Keep an
+ // unbroken warm sightline down the middle stair to the next room.
+ for(const s of [-1,1]){
+  for(let i=0;i<4;i++){
+   const x=s*(4.25+4.61*i);
+   archway(l,x,-7.6,-13.56,3.591,9.72,'#344453',1.02);
+   l.box('#374556',x,3.399,-13.56,4.61,1.75,1.16);
+   l.box('#4c5154',x,2.664,-13.56,4.61,.133,1.38);
+   l.box('#263442',x,-1.37,-19.87,4.615,11.51,.96);
+  }
+ }
  for(const x of [-3.9,.104,4.104]){
   archway(l,x,-.515,-7.42,3.093,5.322,'#877867',1.023);
   if(x!==.104)archway(l,x,-7.95,-7.42,3.091,7,'#46535c',1.023);
@@ -227,7 +265,7 @@ function CounterweightHall({reduced}:{reduced:boolean}){
   </group>
   <pointLight position={[.13,3.1,-10.69]} color="#ff9851" intensity={28} distance={7.32}/>
   {[-3.9,4.104].map(x=><group key={x}>
-   <Halo at={[x,.93,-8.87]} size={11.9} color="#44d1de"/>
+   <Halo at={[x,.93,-8.87]} size={8.94} color="#43adba"/>
    <pointLight position={[x,-.77,-6.857]} intensity={25} color="#39cecf" distance={8}/>
   </group>)}
   <pointLight position={[2.44,2.739,.312]} color="#ffb267" intensity={5.51} distance={5.93}/>
@@ -639,13 +677,43 @@ export default function ChapterOneRoom({scene,gateOpen=false,mealShared=false,re
  return <>{scene==='approach'?<BrokenApproach reduced={reduced}/>:scene==='hall'?<CounterweightHall reduced={reduced}/>:scene==='cookfire'?<GoblinCookfire reduced={reduced} combat={combat} open={gateOpen} mealShared={mealShared}/>:scene==='prison'?<PrisonAlcove gateOpen={gateOpen} reduced={reduced}/>:scene==='bell'?<BellChamber reduced={reduced} combat={combat}/>:<BellChamber reduced={reduced} after/>}</>;
 }
 
+// Local to the tilted mouth of the studio bell. Leave one split between the
+// numbered plates, with the loose end still caught on its last rivet.
+const bellRim=arrange(l=>{
+ const numbers=['I','II','III','IV','V','VI','VII'];
+ for(let i=-3;i<=3;i++){
+  const a=.286*i-.13,drop=i===0?-.027:0;
+  function stamp(tone:string,t:number,y:number,r:number,w:number,h:number,d:number,roll=0){
+   const x=.031+Math.sin(a)*r+Math.cos(a)*t,z=Math.cos(a)*r-Math.sin(a)*t;
+   l.put('box',tone,[x,.27+y+drop,z,w,h,d,a,0,roll],'distant');
+  }
+  stamp('#855331',0,0,.813,.232,.131,.095,i===0?-.13:0);
+  stamp('#c98a40',0,.06,.842,.23,.018,.046,i===0?-.13:0);
+  stamp('#dfa550',0,-.061,.842,.229,.016,.044,i===0?-.13:0);
+  stamp('#553323',-.095,0,.86,.019,.019,.017,.785);
+  const n=numbers[i+3];
+  for(let j=0;j<n.length;j++){
+   const x=(j-(n.length-1)/2)*.046;
+   if(n[j]==='V')for(const side of [-1,1])stamp('#f5c476',x+.014*side,0,.862,.014,.079,.012,-.38*side);
+   else stamp('#f5c476',x,0,.862,.016,.073,.012);
+  }
+ }
+});
+const bellChain=chain(0,0,.128,1.056);
 const belfryLoft=arrange(l=>{
- const stone='#7c7470';
+ const stone='#665f60';
  for(const i of [-1,1]){
   archway(l,i*1.76-.46,0,-4.72,2.85,4.91,stone,.88);
   for(let j=0;j<6;j++)l.box(stone,i*3.76,.27+j*.53,-2.92,.76,.524,.81);
   l.box(timber,i*2.16-.54,1.9,-2.97,.29,3.8,.34);
   l.box(brass,i*2.16-.54,.24,-2.97,.35,.34,.417);
+  const x=i*2.16-.54;
+  for(const y of [.111,.392,2.425,2.634,3.239]){
+   l.box('#393039',x,y,-2.97,.367,.091,.439);
+   l.stem(brass,x,y,-2.741,.034,.035,Math.PI/2);
+  }
+  for(let j=0;j<5;j++)l.box(j%2?'#573627':'#382328',x-.107+j*.053,1.421,-2.799,.008,1.03+rand(i+j)*.85,.005,0,0,.013*Math.sin(j));
+  for(const y of [.28,2.82,3.14])l.box('#484652',i*3.76,y,-2.92,.889,.132,.953);
   l.rod(oak,[i*2.16-.54,2.43,-2.96],[i*1.18-.54,3.73,-2.96],.119);
   lamp(l,i*3.76,3.183,-2.92,1.31);
   for(let j=0;j<5;j++)l.box(stone,i*3.76,.23,.5-j*.69,.54,.46,.683);
@@ -654,6 +722,8 @@ const belfryLoft=arrange(l=>{
  l.box(timber,-1.33,3.68,-2.97,3.96,.32,.38,0,0,-.06);
  l.box(timber,1.39,3.66,-3.01,1.26,.32,.38,0,0,.17);
  l.stem(brass,-.77,3.65,-2.77,.102,.51,Math.PI/2);
+ l.box(iron,-.77,3.65,-2.977,.283,.398,.426,0,0,-.06);
+ for(let j=0;j<6;j++)l.box(j%2?oak:'#865237',.608,3.442+j*.039,-2.847+rand(j)*.143,.131+rand(7+j)*.17,.033,.054,0,0,-.271+rand(11+j)*.43);
  l.rod('#b69368',[-.71,3.56,-2.78],[.72,3.13,-2.84],.036);
  // Broken end of the beam. Its underside meets Kes's two animated palms.
  l.rod('#b69368',[.72,3.13,-2.84],[.761,2.797,-2.37],.031);
@@ -661,11 +731,31 @@ const belfryLoft=arrange(l=>{
  l.box(brass,.722,2.801,-2.39,.086,.108,.113,.47);
  l.rod(oak,[1.27,2.799,-2.68],[1.53,3.573,-2.97],.082);
  l.rod('#b69368',[.226,2.796,-2.138],[.127,2.892,-2.373],.018);
- for(let i=0;i<12;i++)l.rod('#8d633e',[.3+i*.17,.28,-3.88],[.3+i*.17,.28,-1.74],.013);
- for(let i=0;i<13;i++)l.rod('#8d633e',[.28,.29,-3.86+i*.17],[2.21,.29,-3.86+i*.17],.014);
- for(let i=0;i<7;i++)l.box('#876538',-1.35+.26*i,.021,-1.88+rand(290+i)*.52,.15,.041,.063,rand(150+i)*5);
+ // Each line of the catch net ends on a rope stretcher. Four short cleats
+ // hold the corners above the wet floor, with the middle hanging lower.
+ for(const x of [-.06,1.38])for(const z of [-3.86,-1.78]){
+  l.box(timber,x,.193,z,.118,.386,.118);l.box(iron,x,.059,z,.159,.079,.159);
+  l.stem('#ad8754',x,.348,z,.092,.064);
+ }
+ for(let i=0;i<=12;i++){
+  const x=-.06+i*.12,z=-3.86+2.08*i/12,edge=i===0||i===12;
+  const y=.17+.174*Math.abs(i-6)/6,w=edge?.037:.015;
+  for(const s of [-1,1]){
+   l.rod(edge?'#765133':'#ac845c',[x,y,-2.82],[x,.344,-2.82+s*1.04],w);
+   l.rod(edge?'#765133':'#946841',[.66,y,z],[.66+s*.72,.344,z],w);
+  }
+ }
+ for(let i=0;i<7;i++){
+  const x=-1.35+.26*i,z=-1.72+rand(290+i)*.38,a=rand(150+i)*5;
+  l.box('#995628',x,.021,z,.15,.041,.086,a);
+  l.box('#f3c66b',x,.044,z,.062,.011,.016,a+.35);
+ }
 });
 const sorting=arrange(l=>{
+ l.box('#533629',-.701,.123,-4.45,7.89,.241,.71);
+ l.box('#6a4132',-.701,3.568,-4.47,7.941,.176,.865);
+ l.box('#9f703d',-.701,3.49,-4.054,7.902,.069,.062);
+ l.box(timber,3.147,1.79,-4.47,.058,3.54,.43);
  for(let col=-6;col<=4;col++){
   const x=col*.701;
   l.box('#372934',x,1.75,-4.8,.71,3.5,.452);
@@ -673,14 +763,27 @@ const sorting=arrange(l=>{
   for(let row=0;row<=6;row++){
    const y=.27+row*.505;
    l.box(oak,x,y,-4.44,.69,.048,.54);
-   l.box(brass,x,y-.04,-4.14,.218,.076,.028);
-   for(let m=0;m<Math.floor(rand(55+col*8+row)*6);m++)letter(l,x,y+.025+m*.053,-4.28,rand(9+col*7+m)-.5,1.22);
+   l.box('#533329',x,y-.046,-4.166,.694,.096,.092);
+   l.box(brass,x,y-.04,-4.11,.218,.076,.028);
+   l.box('#dac591',x,y-.04,-4.092,.146,.039,.011);
+   for(let m=0;m<Math.floor(rand(55+col*8+row)*6);m++)letter(l,x,y+.025+m*.041,-4.28,rand(9+col*7+m)-.5,1.22);
   }
  }
  woodTable(l,-.94,-2.84,3.67,1.16,.63);
  for(const j of [-1,1])l.box(timber,-.94+j*.99,1.23,-2.97,.166,1.64,.22);
- for(let i=0;i<19;i++)letter(l,-2.75+rand(i+1)*2.88,.009+(i%4)*.014,-2.17+rand(i+12)*.91,rand(i+8)*3);
+ for(let i=0;i<11;i++){
+  const x=-2.07+rand(i+1)*2.77,z=-2.17+rand(i+12)*.91;
+  letter(l,x,0,z,rand(i+8)*3);
+  if(i%4===0)letter(l,x+.034,.041,z-.039,rand(i+42)*3);
+ }
+ // The council order lies on the lip of the desk underneath the spill.
+ l.box('#ead6a6',-2.19,.642,-2.348,.703,.019,.389,.073);
+ for(let i=0;i<4;i++)l.box('#714333',-2.134,.653,-2.393+i*.049,.218+rand(89+i)*.22,.006,.009,.073);
+ l.stem('#a02024',-1.966,.656,-2.261,.051,.014);
  l.stem(brass,-2.31,.721,-2.57,.311,.175);l.stem('#b62322',-2.31,.821,-2.57,.271,.046);
+ l.rod('#bb2425',[-2.31,.823,-2.344],[-2.289,.808,-2.244],.039);
+ l.rod('#ad2024',[-2.289,.808,-2.244],[-2.281,.672,-2.237],.023);
+ l.put('stone','#9f191f',[-2.28,.664,-2.245,.096,.019,.052]);
  l.rod(iron,[.62,.65,-2.74],[1.1,1.23,-2.42],.038);
  l.put('stone','#cf3432',[1.1,1.23,-2.42,.107,.107,.107]);
  lamp(l,1.97,0,-1.49,1.14,'#ffcb60',1.66);
@@ -713,18 +816,26 @@ export function WatchCrossing({journey:{location,stage},reduced}:{journey:Journe
   </StudioProp>
   {stage!=='result'&&<SetPieces layout={caught}/>}
   <Flywheel position={[.389,1.09,-2.65]} radius={.395} color="#996136" rate={-.32} reduced={stopped}/>
-  <Candlelight at={[-2.22,0,-.61]} reduced={reduced}/>
+  <Candlelight at={[-2.85,0,-.61]} reduced={reduced}/>
   <pointLight position={[-1.96,2.33,-1.55]} color="#ff9958" intensity={5.12} distance={4.4}/>
   <Halo at={[1.97,1.93,-1.49]} size={1.84}/>
  </>;
  return <>
   <Roofline reduced={reduced}/><Rain reduced={reduced}/><CrossingFloor/><Balustrade/>
   <SetPieces layout={belfryLoft}/>
-  <Instances parts={chain(-.77,-2.91,2.79,3.58)} geometry={geo.link} color="#936334"/>
-  <StudioProp slot="briarwatch-bell" position={[-.77,1.14,-2.91]} height={1.84} rotation={.59}>
-   <mesh position={[-.77,1.97,-2.91]} geometry={geo.bell} scale={1.05} castShadow><meshStandardMaterial color="#c29350" metalness={.42} roughness={.35} side={THREE.DoubleSide}/></mesh>
-   <mesh position={[-.77,1.29,-2.91]} rotation-x={Math.PI/2}><torusGeometry args={[1,.078,7,24]}/><meshStandardMaterial color="#d29242" metalness={.3}/></mesh>
-  </StudioProp>
+  <group position={[-1.151,2.867,-2.656]} rotation={[-.143,0,-.453]}>
+   <Instances parts={bellChain} geometry={geo.link} color="#705033" metalness={.38} roughness={.43}/>
+  </group>
+  <group position={[-.77,1.14,-2.91]} rotation-y={.59}>
+   <StudioProp slot="briarwatch-bell" position={[0,0,0]} height={1.84}>
+    <group rotation-z={.29}>
+     <mesh position={[0,.951,0]} geometry={geo.bell} scale={.9} castShadow><meshStandardMaterial color="#c29350" metalness={.42} roughness={.35} side={THREE.DoubleSide}/></mesh>
+     <mesh position={[0,.316,0]} rotation-x={Math.PI/2}><torusGeometry args={[.821,.078,7,24]}/><meshStandardMaterial color="#d29242" metalness={.3}/></mesh>
+     <mesh position={[0,1.636,0]} geometry={geo.link} material={mat('#956536')}/>
+    </group>
+   </StudioProp>
+   <group rotation-z={.29}><SetPieces layout={bellRim}/></group>
+  </group>
   <Candlelight at={[-1.92,.01,-1.13]} reduced={reduced}/>
   <pointLight position={[-.59,1.61,-1.46]} color="#ffb951" intensity={5.54} distance={5}/>
  </>;

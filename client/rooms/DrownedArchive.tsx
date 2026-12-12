@@ -154,7 +154,7 @@ const lockBeam=Set3D.arrange(l=>{
 function Landing({reduced,drift=0,abandoned=false}:{reduced:boolean;drift?:number;abandoned?:boolean}){
  return <>
   <Set3D.SetPieces layout={mooring}/>
-  <group position={[-1.605,abandoned?-.447:-.013,-2.93-drift]} rotation-y={-.196} rotation-z={abandoned?-.171:0}><CrossingFerry reduced={reduced} departed={false}/></group>
+  <group position={[-1.605,abandoned?-.447:-.013,-2.93-drift]} rotation-y={-.196} rotation-z={abandoned?-.171:0}><CrossingFerry reduced={reduced} departed={false} waterline={abandoned?undefined:WATER+.013}/></group>
   {[-5.165,-.481,2.622,5.167].map(x=><Set3D.Halo key={x} at={[x,1.218,-5.637]} color="#ffab57" size={3.782}/>)}
   <pointLight position={[-2.74,1.855,-6.297]} intensity={13.712} distance={6.362} color="#ffbe75"/>
  </>;
@@ -775,10 +775,33 @@ const slip=Set3D.arrange(l=>{
   l.rod(brass,[x,2.48,z],[x,3.54+r*.75,z],.017);
  }
 });
-const sealPlate=Set3D.arrange(l=>{
- l.box('#827667',-.95,.082,-1.993,1.62,.14,.65,-.04);
- for(let i=0;i<4;i++)for(let n=0;n<3;n++)l.box('#302d2e',-1.47+n*.526,.155,-2.16+i*.112,.28+rand(i*n)*.117,.012,.025);
- l.stem('#b88246',-.26,.164,-1.817,.081,.033);
+// The list rests across the stern benches. Its written face turns towards the
+// quay when Anja rigs it as a sail. The same names transfer to the paper rubbing.
+function passengerList(paper=false){return Set3D.arrange(l=>{
+ const h=paper?.014:.164;
+ l.box(paper?'#e7ce9a':'#8b8374',0,h/2,0,1.574,h,.988);
+ l.box(paper?'#f3ddaf':'#b5aa8c',0,h+.007,0,1.466,.016,.875);
+ for(const s of [-1,1])l.box('#72472f',s*.656,h+.017,0,.015,.009,.803);
+ for(let i=0;i<5;i++)for(let n=-1;n<=1;n++){
+  const w=.19+rand(i*3+n)*.153;
+  l.box('#333039',n*.411-.154+w/2,h+.019,-.29+i*.118,w,.009,.032);
+ }
+ l.box('#78422a',0,h+.019,.31,.697,.009,.043);
+ l.stem('#9a3728',.516,h+.035,.306,.089,.041);
+ l.stem('#d6974c',.516,h+.059,.306,.049,.014);
+});}
+const sealPlate=passengerList(),rubbing=passengerList(true);
+const lashings=Set3D.arrange(l=>{
+ for(const x of [-1.691,-.462]){
+  l.box('#4a3127',x,.504,-.04,.127,.343,1.147);
+  for(const z of [-.6,.524])l.rod('#dbb27b',[x,.866,z],[x,.384,z],.023);
+  l.rod('#dbb27b',[x,.866,-.6],[x,.866,.524],.023);
+ }
+});
+const sternLight=Set3D.arrange(l=>{
+ l.stem(Set3D.timber,-2.088,.693,-.533,.063,.823);
+ for(let i=0;i<4;i++)l.stem('#d1a871',-2.088,.932+i*.043,-.533,.072,.038);
+ Set3D.lamp(l,-2.088,1.105,-.533,.847,'#ffe8a9');
 });
 const mapTable=Set3D.arrange(l=>{
  Set3D.woodTable(l,0,0,2.16,.96,.883);
@@ -800,16 +823,80 @@ const platen=Set3D.arrange(l=>{
  l.stem(brass,0,1.963,0,.127,1.717);
  for(let i=0;i<10;i++)l.stem('#583624',0,1.57+i*.111,0,.151,.037);
  l.rod(timber,[-.72,2.74,-.14],[.72,2.74,.14],.055);
- l.box(timber,0,1.27,0,1.17,.24,.778);
- l.box('#c0a16c',0,1.128,0,1.25,.06,.84);
+ l.box(timber,0,1.443,0,1.17,.24,.778);
+ l.box('#c0a16c',0,1.304,0,1.25,.06,.84);
+ // Support the same sloped plate while the imported press loads.
+ l.box('#875237',-.191,.984,.366,1.22,.218,1.36,0,.098);
+});
+const printLamp=Set3D.arrange(l=>{
+ l.rod(Set3D.iron,[-.83,1.983,-.684],[-.83,1.983,.016],.034);
+ l.rod(Set3D.iron,[-.83,1.983,0],[-1.163,1.983,.266],.034);
+ l.rod(Set3D.brass,[-1.163,1.983,.266],[-1.163,1.844,.266],.018);
+ Set3D.lamp(l,-1.163,1.323,.266,.81,'#ffce81');
+});
+// A street through two rows of houses. Keep the blocks and the ink together
+// in the tilted platen's frame, so the impression can lift off in one piece.
+const streetPlate=Set3D.arrange(l=>{
+ l.box('#ad5735',0,0,0,.929,.028,1.184);
+ l.box('#ed995a',0,.016,0,.886,.009,1.139);
+ for(const s of [-1,1])for(const j of [-1,1])l.stem('#663e32',s*.403,.026,j*.525,.021,.018);
+});
+const streetPlan=Set3D.arrange(l=>{
+ l.box('#efd8aa',0,.009,0,.749,.015,1.012);
+ for(const s of [-1,1])for(let i=0;i<4;i++){
+  const z=(i-1.5)*.22,w=.114+rand(i*7+s)*.108;
+  l.box('#a25839',s*(.297-w/2),.019,z,w,.009,.174);
+  l.box('#633828',s*.308,.019,z,.016,.009,.197);
+ }
+ l.box('#936342',0,.019,0,.019,.009,.887);
+ l.box('#936342',0,.019,0,.592,.009,.016);
+});
+const strike=Set3D.arrange(l=>{
+ for(const s of [-1,1])l.box('#1a1820',0,.029+s*.001,0,.917,.011,.076,s*.963);
 });
 const prints=Set3D.arrange(l=>{
- for(let i=0;i<6;i++){
-  const x=-2.04+i*.403,y=.009+.009*i,z=-1.38+rand(i)*.27;
-  l.box('#d3bc93',x,y,z,.521,.012,.383,.12*i);
-  for(const s of [-1,1])l.box('#1e1923',x,y+.008,z,.378,.009,.034,s*.76+i*.12);
+ for(let i=0;i<5;i++){
+  const x=-2.107+i*.451,y=.009+.007*i,z=-1.393+rand(i)*.374,a=(rand(31+i)-.5)*1.3;
+  l.box('#dec392',x,y,z,.463,.009,.394,a);
+  for(const s of [-1,1])l.box('#231f25',x,y+.006+s*.001,z,.38,.007,.039,s*.744+a);
  }
 });
+const slurry=Set3D.arrange(l=>{
+ for(let i=0;i<18;i++){
+  const a=i*2.4,d=Math.sqrt(i)*.135;
+  l.put('disc',i%3?'#9d937d':'#776f63',[Math.cos(a)*d,.007+i*.001,Math.sin(a)*d*.58,.32,.01,.189,a],'distant');
+ }
+ // The apple traced in the pulp, with a short stem and a single leaf.
+ for(const s of [-1,1])l.put('disc','#493438',[s*.091,.028,0,.159,.01,.246,-s*.319],'distant');
+ l.box('#493438',.01,.028,-.207,.047,.008,.268,.214);
+ l.put('disc','#493438',[.114,.028,-.26,.12,.01,.055,-.311],'distant');
+});
+function SaltPress({journey,reduced}:{journey:Journey;reduced:boolean}){
+ const taken=journey.stage==='result',result=taken?journey.history.at(-1)?.result:undefined;
+ return <>
+  <Set3D.Flywheel reduced={taken||reduced} position={[.344,1.093,-2.19]} radius={.402}/>
+  <StudioProp slot="copper-press" position={[-.91,0,-2.894]} rotation={.32} height={2.774}>
+   <group position={[-.91,0,-2.894]} rotation-y={.32}><Set3D.SetPieces layout={platen}/></group>
+  </StudioProp>
+  <group position={[-.91,0,-2.894]} rotation-y={.32}>
+   <Set3D.SetPieces layout={printLamp}/><Set3D.Halo at={[-1.163,1.537,.266]} color="#ff9d4c" size={1.57}/>
+   {/* At game scale the copper bed has y = 1.132 - .0988z in local metres. */}
+   <group position={[-.267,1.105,.386]} rotation-x={.0984}>
+    {result!=='both'&&<Set3D.SetPieces layout={streetPlate}/>}
+    {!taken&&<group position={[0,.023,0]}>
+     <Set3D.SetPieces layout={streetPlan}/>
+     <group rotation-y={journey.stage==='setback'?-.22:0}><Set3D.SetPieces layout={strike}/></group>
+    </group>}
+   </group>
+  </group>
+  {!taken&&<Set3D.SetPieces layout={prints}/>}
+  {result==='proof'&&<group position={[-.96,.002,-1.048]} rotation-y={1.313}><Set3D.SetPieces layout={streetPlan}/></group>}
+  {result==='both'&&<group position={[-.96,.014,-.979]} rotation-y={1.421}>
+   <Set3D.SetPieces layout={streetPlate}/><group position={[0,.023,0]}><Set3D.SetPieces layout={streetPlan}/></group>
+  </group>}
+  {result==='lost'&&<group position={[-.96,0,-1.048]}><Set3D.SetPieces layout={slurry}/></group>}
+ </>;
+}
 const drawer=Set3D.arrange(l=>{
  const {brass}=Set3D;
  Set3D.woodTable(l,-.86,-2.82,2.49,1.18,.82);
@@ -848,11 +935,18 @@ const raisedHatch=Set3D.arrange(l=>{
  const {timber,oak,brass}=Set3D;
  // One palm on the sill and one under the raised lid.
  for(const s of [-1,1]){
+  l.box(timber,s*.516,.131,.056,.147,.375,1.016);
   l.box(timber,s*.536,.593,.06,.126,.571,1.031);
   l.box(oak,s*.538,.882,.062,.157,.102,1.061);
+  for(const h of [.36,.762]){
+   l.box('#403737',s*.476,h,.451,.142,.093,.048);
+   l.stem(brass,s*.476,h,.478,.028,.027,PI/2);
+  }
   l.rod(brass,[s*.524,.907,-.43],[s*.524,1.526,.371],.038);
   l.rod(oak,[s*.525,.925,-.411],[s*.525,1.598,-.039],.046);
  }
+ l.box('#40291d',0,.242,.394,1.141,.168,.078);
+ l.box(brass,0,.724,.45,.158,.172,.037);
  l.box(oak,0,.901,.371,1.167,.085,.111);
  // The lid is propped to one side so we see the pilot through the hatch.
  l.box(oak,-.51,1.528,.371,.381,.087,.126);
@@ -860,34 +954,56 @@ const raisedHatch=Set3D.arrange(l=>{
  for(let j=0;j<7;j++)l.box(j%2?oak:timber,-.49+j*.164,.574,.397,.161,.554,.076);
  l.ring(brass,0,.748,.459,.085);
 });
-function CrossingFerry({reduced,departed}:{reduced:boolean;departed:boolean}){
+// Shallow, broken arcs sit at the waterline even when the hull rocks.
+const waveArc=new THREE.RingGeometry(.974,1,16,1,-.607,1.214).rotateX(-PI/2);
+const wake:Part[]=[[-.25,0,-.036,1.174,1,3.418,-PI/2],[.631,0,-.063,1.349,1,2.213,-PI/2],
+ [-.303,0,-.116,1.162,1,3.346,PI/2],[-.384,0,-.152,1.335,1,2.209,PI/2],
+ [1.135,0,-.174,1.165,1,1.504,.118],[-1.254,0,-.033,1.248,1,1.756,PI]];
+const afterWake:Part[]=Array.from({length:9},(_,i)=>[0,0,0,.69+i*.202,1,.59+i*.144,i*2.38]);
+function BoatWake({sunk=false,surge=false}:{sunk?:boolean;surge?:boolean}){
+ return <Marks parts={sunk?afterWake:wake} geometry={waveArc} color="#b2f9e6" opacity={surge?.79:.408}/>;
+}
+function CrossingFerry({reduced,departed,list,waterline,surge}:{reduced:boolean;departed:boolean;list?:'bound'|'sail';waterline?:number;surge?:boolean}){
  const vessel=useMemo(()=>new THREE.Group(),[]);
  useFrame(({clock})=>{
   const t=reduced?0:clock.elapsedTime;
-  vessel.position.y=Math.sin(t*1.7)*.038;vessel.rotation.z=Math.sin(t*.83)*.014;
+  vessel.position.y=-.563+Math.sin(t*1.7)*.038;vessel.rotation.z=Math.sin(t*.83)*.014;
  });
- return <group position={[-1.51,-.563,departed?-6.64:-4.43]} rotation-y={.12}><primitive object={vessel}>
+ return <group position={[-1.51,0,departed?-6.64:-4.43]} rotation-y={.12}>
+  {waterline!==undefined&&<group position={[0,waterline+.013,0]} rotation-y={.1}><BoatWake surge={surge}/></group>}
+  <primitive object={vessel}>
   <StudioProp slot="archive-ferry" position={[0,0,0]} rotation={.1} height={1.61}>
    <group scale={1.56}><Boat position={[0,0,0]} ry={1.57} list={.05}>
     {[-1.14,.14].map(z=><mesh key={z} position={[0,.34,z]} scale={[1,.064,.32]} geometry={geo.box} material={mat('#6e5338')}/>)}
     <mesh position={[0,.79,-1.35]} scale={[.08,1.46,.08]} geometry={geo.cyl} material={mat('#514238')}/>
    </Boat></group>
   </StudioProp>
-  <Set3D.Halo at={[-1.88,1.329,0]} size={1.2}/>
+  <group rotation-y={.1}>
+   <Set3D.SetPieces layout={sternLight}/>
+   <Set3D.Halo at={[-2.088,1.324,-.533]} color="#ffb960" size={2.04}/>
+   {list==='bound'&&<>
+    <Set3D.SetPieces layout={lashings}/>
+    <group position={[-1.076,.669,-.04]}><Set3D.SetPieces layout={sealPlate}/></group>
+   </>}
+   {list==='sail'&&<group position={[-1.076,1.311,-.04]} rotation-x={PI/2} scale={[1,1,1.33]}><Set3D.SetPieces layout={sealPlate}/></group>}
+  </group>
  </primitive></group>;
 }
-function ArchiveCrossing({journey:{location,stop,guest,stage,history},reduced}:{journey:Journey;reduced:boolean}){
+function ArchiveCrossing({journey,reduced}:{journey:Journey;reduced:boolean}){
+ const {location,stop,guest,stage,history}=journey;
  const loft=stop==='roost',press=location==='press',sel=guest?.name==='Archivist Sel',dock=!loft&&!press&&!sel;
- const taken=stage==='result',last=history.at(-1)?.result;
+ const taken=stage==='result',last=taken?history.at(-1)?.result:undefined;
+ const sunk=last==='proof'||last==='lost',aboard=location==='barge'&&!taken;
  return <>
-  <Set3D.Water reduced={reduced} y={-.42}/>
+  <Set3D.Water reduced={reduced} y={-.42} color={dock?'#10384a':undefined}/>
   <group position={[0,0,dock?3.135:0]}><CrossingFloor chapter={2} boards={dock||loft}/></group>
   {dock?<><Set3D.SetPieces layout={slip}/>
-   {(!taken||last==='people'||last==='both')&&<CrossingFerry reduced={reduced||location==='barge'&&!taken} departed={taken}/>}
-   {location==='barge'?(!taken&&<><Set3D.SetPieces layout={sealPlate}/>
-    <group position={[-.844,.042,-4.26]} rotation-y={.25} scale={.95}><Set3D.SetPieces layout={raisedHatch}/></group>
-   </>):!guest&&<group position={[-1.13,0,-1.856]} rotation-y={.18}><Set3D.SetPieces layout={mapTable}/></group>}
-   <pointLight position={[-2.57,1.38,-3.67]} color="#70e9d6" intensity={5.47} distance={5.1}/>
+   {sunk?<group position={[-1.51,-.407,-4.43]}><BoatWake sunk/></group>:
+    <CrossingFerry reduced={reduced||aboard} departed={taken} list={aboard?'bound':last==='both'?'sail':undefined} waterline={-.42} surge={stage==='setback'}/>}
+   {last==='proof'&&<group position={[-1.133,.002,-1.674]} rotation-y={.067}><Set3D.SetPieces layout={rubbing}/></group>}
+   {aboard&&<group position={[-.844,.042,-4.26]} rotation-y={.25} scale={.95}><Set3D.SetPieces layout={raisedHatch}/></group>}
+   {!location&&!guest&&<group position={[-1.13,0,-1.856]} rotation-y={.18}><Set3D.SetPieces layout={mapTable}/></group>}
+   <pointLight position={[-3.196,1.272,taken&&!sunk?-6.584:-4.316]} color={sunk?'#70e9d6':'#ffb561'} intensity={5.47} distance={5.1}/>
   </>:loft?<><Arcade chapter={2}/><Set3D.SetPieces layout={roost}/>
    <WritingDesk at={[-2.89,0,-1.6]} yaw={1.35}/>
    {stage!=='sent'&&<Set3D.PostBird at={[-.985,1.35,-3.241]} reduced={reduced}/>}
@@ -895,13 +1011,7 @@ function ArchiveCrossing({journey:{location,stop,guest,stage,history},reduced}:{
   </>:<>
    <Arcade chapter={2}/><Set3D.SetPieces layout={stacks}/>
    <StudioProp slot="archive-cabinet" position={[-3.435,0,-2.543]} rotation={-PI/2+.74} height={1.21}><WritingDesk at={[-3.43,0,-2.52]} yaw={1.28}/></StudioProp>
-   {sel?<><Set3D.SetPieces layout={drawer}/><Set3D.Halo at={[-.831,1.21,-2.112]} color="#6de8ed" size={1.77}/></>:<>
-    <StudioProp slot="copper-press" position={[-.91,0,-2.894]} rotation={.32} height={2.774}>
-     <group position={[-.94,0,-2.861]} rotation-y={.309}><Set3D.SetPieces layout={platen}/></group>
-    </StudioProp>
-    <Set3D.Flywheel reduced={taken||reduced} position={[.344,1.093,-2.19]} radius={.402}/>
-    {!taken&&<Set3D.SetPieces layout={prints}/>}
-   </>}
+   {sel?<><Set3D.SetPieces layout={drawer}/><Set3D.Halo at={[-.831,1.21,-2.112]} color="#6de8ed" size={1.77}/></>:<SaltPress journey={journey} reduced={reduced}/>}
   </>}
   <StudioProp slot="archive-lantern" position={[-2.235,0,-.48]} height={.768} rotation={.42}><Candlelight at={[-2.235,0,-.48]} reduced={reduced}/></StudioProp>
   <pointLight position={[-1.97,.79,-.31]} color="#ffc273" intensity={3.73} distance={3.8}/>

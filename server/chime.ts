@@ -120,7 +120,9 @@ function siteText(cur:Current){
 function crossingText(s:Save,c:ChimeState){
  const index=c.visits.length,cross=CROSSINGS[index];
  const lead=index===0?ORIGINS[s.party[0].backgroundId]:callback(c);
- return [lead,cross.opening].filter(Boolean).join(' ');
+ const pip=index===1?c.promises?.find(p=>p.at==='approach'):undefined;
+ const footnote=pip&&(pip.topic==='bond'?'Pip dips one wing into the water. Somewhere on the far bank, a dog barks.':'A red thread crosses the flooded stair. At the dry end, Pip is patiently untangling his toes.');
+ return [lead,footnote,cross.opening].filter(Boolean).join(' ');
 }
 export function projectChime(s:Save,scene:Scene):Journey|undefined{
  const c=s.chime;if(!c)return;
@@ -128,6 +130,8 @@ export function projectChime(s:Save,scene:Scene):Journey|undefined{
  const chapter=Math.min(6,c.visits.length+(stage==='road'||c.post?.stage||c.meeting?0:1));
  const view:Journey={stage,chapter,...tally(c),...postalHistory(s)};
  if(c.promises?.length)view.meetings=c.promises.map(remembers);
+ const pip=c.promises?.find(p=>p.at==='approach');
+ if(pip)view.paperWing=pip.topic==='bond'?'map':'thread';
  if(stage==='road')return view;
  // Replacing the interactables keeps room puzzles and hidden witnesses out of the detour.
  scene.entities=[];scene.subtitle='The Seventh Chime';

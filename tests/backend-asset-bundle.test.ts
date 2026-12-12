@@ -11,6 +11,10 @@ test('release asset audit rejects an omitted external buffer and changed model b
   cpSync(new URL('../public/assets',import.meta.url),join(folder,'assets'),{recursive:true});
   const run=()=>execFileSync(process.execPath,['scripts/verify-asset-bundle.mjs',folder],{cwd:new URL('../',import.meta.url),stdio:'pipe'});
   assert.match(run().toString(),/Verified \d+ models/);
+  const extra=join(folder,'assets/cast-v1/other.txt');
+  writeFileSync(extra,'unapproved');assert.throws(run,(error:any)=>/unlisted game media: cast-v1/.test(error.stderr.toString()));rmSync(extra);
+  const voice=join(folder,'assets/voices-v1/fx-toll.mp3'),take=readFileSync(voice);
+  writeFileSync(voice,take.subarray(1));assert.throws(run,(error:any)=>/Bundled bytes differ: assets\/voices-v1\/fx-toll.mp3/.test(error.stderr.toString()));writeFileSync(voice,take);
   const bin=join(folder,'assets/expansion/Bookcase_2.bin'),original=readFileSync(bin);rmSync(bin);
   assert.throws(run,(error:any)=>/Missing bundled dependency: assets\/expansion\/Bookcase_2.bin/.test(error.stderr.toString()));
   writeFileSync(bin,original);
@@ -77,6 +81,7 @@ test('#91 model gate rejects a removed manifest entry, an unlisted file, a stale
   restore=edit('kaykit',files=>{files.find(f=>f.file==='Mage.glb').licence='CC-BY-NC-4.0';});fails(/Model licence not allowed: assets\/kaykit\/Mage\.glb \(CC-BY-NC-4\.0\)/);restore();
   // The Quaternius Asset License is allowed for the Bestiary creature only, not for props.
   restore=edit('expansion',files=>{files.find(f=>f.file==='Bed_Twin1.gltf').licence='QAL-1.0';});fails(/Model licence not allowed: assets\/expansion\/Bed_Twin1\.gltf \(QAL-1\.0\)/);restore();
+  restore=edit('expansion',files=>{files.find(f=>f.file==='Bed_Twin1.gltf').licence='Echoes Below game use · Tripo 3D';});fails(/Model licence not allowed: assets\/expansion\/Bed_Twin1\.gltf/);restore();
   restore=edit('quaternius',files=>{files.find(f=>f.file==='Imp-animated.glb').includes[0].licence='CC-BY-NC-4.0';});fails(/Model licence not allowed: assets\/quaternius\/Imp-animated\.glb \(Universal Animation Library \(Standard\)\) \(CC-BY-NC-4\.0\)/);restore();
   assert.match(run().toString(),/\d+ manifest-listed model files/);
  }finally{rmSync(folder,{recursive:true,force:true});}

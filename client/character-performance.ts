@@ -2,7 +2,7 @@ import {animationClip,attackCue} from '../shared/animation-cues.js';
 import type {Actor,AnimationCue,Entity,Scene} from '../shared/types.js';
 import {reactionFor,type TimedCue} from './combat-cue.js';
 
-export type Pose='idle'|'walk'|'signature'|'talk'|'guard'|'dodge'|'hit'|'item'|'letter'|'map'|'taste'|'share'|'press'|'listen'|'captive'|'injured';
+export type Pose='idle'|'walk'|'signature'|'talk'|'guard'|'dodge'|'hit'|'item'|'letter'|'map'|'taste'|'share'|'press'|'listen'|'captive'|'injured'|'pour'|'worried'|'struggle';
 const socialClips={seated:'Sit_Chair_Idle',pour:'Pour',tap:'Tap',reach:'Reach',press:'Press',struggle:'Struggle',worried:'Worried',investigate:'Investigate',tend:'Tend',letter:'Offer',map:'Unroll',captive:'Captive',injured:'Injured',taste:'Taste',share:'Share',listen:'Listen'} as const;
 export type StoryPose=keyof typeof socialClips;
 export type Activity=StoryPose|'braced';
@@ -25,7 +25,7 @@ export function movementFor(actor:Performer,cue?:TimedCue){
 }
 export function performance(actor:Performer,stage:{pose?:Pose|StoryPose;activity?:Activity;combat:boolean;moving:boolean;talking:boolean;move?:Motion}):Motion{
  const {pose,combat,moving,talking,move}=stage;
- if(pose)return pose==='signature'?(actor.enemyRole==='goblin_scout'?'ranged':attackCue(actor.classId)):pose==='idle'?'rest':pose;
+ if(pose)return pose==='signature'?(actor.enemyRole==='goblin_scout'||actor.enemyRole==='bone_archer'?'ranged':attackCue(actor.classId)):pose==='idle'?'rest':pose;
  if(actor.hp<=0)return 'death';
  if(move)return move;
  if(moving)return combat?'walk':'stroll';

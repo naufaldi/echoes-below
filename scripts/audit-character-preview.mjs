@@ -1,9 +1,15 @@
 import {readFileSync,readdirSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {resolve,basename} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 const HERO_CUES={fighter:['Attack_Melee'],rogue:['Attack_Melee','Attack_Ranged'],wizard:['Cast_Spell'],cleric:['Cast_Spell','Attack_Melee']};
-const NPC_CUES={scrit:[],courier:[],ilyra:[],ferryman:[],tavin:[],'warden-ys':[],'conductor-aras':[],'archivist-sel':['Attack_Melee'],'goblin-scout':['Attack_Ranged'],'resonant-adept':['Cast_Spell'],bone_archer:['Attack_Ranged']};
+// Validate the moves each actor can actually perform. A courier's stroll is a
+// travel animation. It is never an acceptable substitute for a combatant's Walk.
+const VARIANTS={'human-fighter':'fighter','dwarf-guard':'fighter','dwarf-fighter':'fighter','halfling-guard':'fighter','oren-watch':'fighter','human-rogue':'rogue','dwarf-scout':'rogue','halfling-scout':'rogue','mira-pathfinder':'rogue','elf-cleric':'cleric','dwarf-cleric':'cleric','halfling-cleric':'cleric','elf-wizard':'wizard','dwarf-wizard':'wizard','halfling-wizard':'wizard'};
+const VISITORS=['anja-barge','bess-mint','harl-vale','ione-foundry','jory-orchard','kes-roofer','night-clerk','ren-switch','sael-choir','vela-press'];
+const SPEAKERS={...Object.fromEntries(VISITORS.map(k=>[k,['Stroll','Struggle']])),scrit:['Stroll','Taste','Share'],courier:['Stroll','Captive','Injured'],ilyra:['Stroll','Listen'],'nell-vale':['Stroll','Offer','Unroll'],elian:['Walk'],sera:['Walk'],ferryman:['Walk'],tavin:['Walk','Sit_Chair_Idle'],'warden-ys':['Walk'],'field-medic':['Walk','Tap','Reach'],glassblower:['Walk','Pour'],'keeper-neris':['Walk']};
+const ENEMIES={'goblin-scout':['Attack_Melee','Attack_Ranged'],'resonant-adept':['Cast_Spell'],'conductor-aras':['Cast_Spell'],'bone-archer':['Attack_Ranged'],bone_archer:['Attack_Ranged']};
 const CREATURE_CUES={'slime-brute':{anchor:'Gel',attack:['Bite_Front']},'slime-spitter':{anchor:'Mouth',attack:['Bite_Front']}};
 const LIMITS={Bite_Front:1.25,Attack_Melee:1,Attack_Ranged:1,Cast_Spell:1,Use_Item:1,Dodge:.8,Hit:.6,Death:1.5};
 function dimensions(bytes){
@@ -12,7 +18,7 @@ function dimensions(bytes){
   for(let i=2;i+8<bytes.length;){if(bytes[i++]!==255)break;const p=bytes[i++];if(p===255){i--;continue;}if(p===218)break;const n=bytes.readUInt16BE(i);if([192,193,194,195].includes(p))return [bytes.readUInt16BE(i+5),bytes.readUInt16BE(i+3)];if(n<2)break;i+=n;}
  }return null;
 }
-function audit(file){
+export function audit(file,{scenery=false}={}){
  const bytes=readFileSync(file),slot=basename(file,'.glb'),fail=[];
  if(bytes.length<20||bytes.toString('ascii',0,4)!=='glTF'||bytes.readUInt32LE(4)!==2||bytes.readUInt32LE(8)!==bytes.length||bytes.toString('ascii',16,20)!=='JSON')throw Error('Invalid GLB 2.0 header');
  const jsonEnd=20+bytes.readUInt32LE(12);const d=JSON.parse(bytes.toString('utf8',20,jsonEnd)),bin=bytes.subarray(jsonEnd+8);
@@ -30,22 +36,30 @@ function audit(file){
  if(!triangles||triangles>20000)fail.push('Triangles outside 1–20,000 (all nodes including gear)');
  if(bytes.length>4*1024*1024)fail.push('File exceeds 4 MiB');
  const joints=d.skins?.[0]?.joints?.length??0;
- if(d.skins?.length!==1||!joints||joints>100||!skinned||skinned>8)fail.push('Expected one rig with 1–100 bones and 1–8 skinned meshes');
- const named=new Set((d.nodes??[]).map(n=>n.name));
- const anchor=CREATURE_CUES[slot]?.anchor??'Head';
- if(![...named].some(n=>n?.toLowerCase()===anchor.toLowerCase()))fail.push('Missing '+anchor+' node');
- if(HERO_CUES[slot]){
-  for(const n of ['Weapon_Main',...(slot==='fighter'?['Shield']:['Weapon_Off'])])if(!named.has(n))fail.push('Missing '+n);
-  if(!materials.some(m=>m.name==='Accent'))fail.push('Missing Accent material');
- }
  const clips=Object.fromEntries((d.animations??[]).map(a=>[a.name,Math.max(0,...a.samplers.map(s=>d.accessors?.[s.input]?.max?.[0]??Infinity))]));
- const role=HERO_CUES[slot]??CREATURE_CUES[slot]?.attack??NPC_CUES[slot]??['Attack_Melee'];
- const required=['Idle','Walk',...(HERO_CUES[slot]?['Hit','Death','Use_Item','Dodge']:role.length?['Hit','Death']:[]),...role];
- for(const clip of required){if(!Object.hasOwn(clips,clip)||!Number.isFinite(clips[clip]))fail.push('Missing/unmeasurable '+clip);else if(clip in LIMITS&&clips[clip]>LIMITS[clip]+.012)fail.push(clip+' exceeds duration');}
+ if(scenery){
+  if(joints||skinned||d.animations?.length)fail.push('Static scenery has a rig or clips');
+ }else{
+  if(d.skins?.length!==1||!joints||joints>100||!skinned||skinned>8)fail.push('Expected one rig with 1–100 bones and 1–8 skinned meshes');
+  const named=new Set((d.nodes??[]).map(n=>n.name));
+  const anchor=CREATURE_CUES[slot]?.anchor??'Head';
+  if(![...named].some(n=>n?.toLowerCase()===anchor.toLowerCase()))fail.push('Missing '+anchor+' node');
+  const hero=Object.hasOwn(HERO_CUES,slot)?slot:Object.hasOwn(VARIANTS,slot)?VARIANTS[slot]:undefined;
+  if(hero){
+   for(const n of ['Weapon_Main',...(hero==='fighter'?['Shield']:['Weapon_Off'])])if(!named.has(n))fail.push('Missing '+n);
+   if(!materials.some(m=>m.name==='Accent'))fail.push('Missing Accent material');
+  }
+  const spider=slot==='venom-stalker'||slot==='cavern-hunter';
+  const role=HERO_CUES[hero]??CREATURE_CUES[slot]?.attack??(Object.hasOwn(ENEMIES,slot)?ENEMIES[slot]:undefined)??(spider?['Spider_Attack']:['Attack_Melee']);
+  const required=Object.hasOwn(SPEAKERS,slot)?['Idle','Talk',...SPEAKERS[slot]]:['Idle','Walk','Hit',spider?'Spider_Death':'Death',...role,...(hero?['Rest','Stroll','Talk','Guard','Guard_Idle','Use_Item','Dodge']:[])];
+  for(const clip of required){if(!Object.hasOwn(clips,clip)||!Number.isFinite(clips[clip]))fail.push('Missing/unmeasurable '+clip);else if(clip in LIMITS&&clips[clip]>LIMITS[clip]+.012)fail.push(clip+' exceeds duration');}
+ }
  if(d.cameras?.length||d.extensions?.KHR_lights_punctual?.lights?.length)fail.push('Unexpected light or camera');
  return {slot,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),triangles,joints,skinned,textures,clips,mechanical:fail.length?'fail':'pass',fail:[...new Set(fail)],release:'not evaluated: provenance, body orientation, clipping, root motion, runtime quality and visual approval'};
 }
-const dir=resolve(process.argv[2]??'.');
-const report=readdirSync(dir).filter(x=>x.endsWith('.glb')).sort().map(name=>{try{return audit(resolve(dir,name));}catch(err){return {slot:basename(name,'.glb'),mechanical:'fail',fail:[String(err.message)]};}});
-console.log(JSON.stringify(report,null,2));
-if(process.argv.includes('--strict')&&(!report.length||report.some(r=>r.mechanical!=='pass')))process.exitCode=1;
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const dir=resolve(process.argv[2]??'.');
+ const report=readdirSync(dir).filter(x=>x.endsWith('.glb')).sort().map(name=>{try{return audit(resolve(dir,name));}catch(err){return {slot:basename(name,'.glb'),mechanical:'fail',fail:[String(err.message)]};}});
+ console.log(JSON.stringify(report,null,2));
+ if(process.argv.includes('--strict')&&(!report.length||report.some(r=>r.mechanical!=='pass')))process.exitCode=1;
+}

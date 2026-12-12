@@ -5,12 +5,12 @@ import type {Actor} from '../shared/types.js';
 
 /** Explicit local preview only. The production asset map and save format stay unchanged. */
 export function isRoguePreview(actor:Pick<Actor,'classId'|'raceId'>){return import.meta.env?.DEV&&typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('elfRoguePreview')==='1'&&actor.classId==='scout'&&actor.raceId==='elf';}
-export function renderCharacterAsset(actor:Pick<Actor,'classId'|'assetId'|'raceId'>){return isRoguePreview(actor)?'/__elf-rogue-preview.glb':characterAsset(actor);}
+export function renderCharacterAsset(actor:Pick<Actor,'classId'|'assetId'|'raceId'>){return import.meta.env?.DEV&&isRoguePreview(actor)?'/__elf-rogue-preview.glb':characterAsset(actor);}
 const sockets=new Map<string,{object:Object3D;release:number;spellOrigin?:()=>Vector3;origin:()=>Vector3|undefined;acidOrigin?:()=>Vector3;acidRelease:number;venomOrigin?:()=>Vector3;venomRelease:number}>();
 export function registerRangedSocket(id:string,object:Object3D){
  let release=0;object.traverse(n=>{if(!['Acid_Release','Venom_Release'].includes(n.name)&&Number.isFinite(n.userData.rangedReleaseSeconds))release=Math.max(0,n.userData.rangedReleaseSeconds);});
  const socket=object.getObjectByName('Arrow_Release')??object.getObjectByName('1H_Crossbow');
- const casting=object.getObjectByName('Spell_Release')??object.getObjectByName('Cast_Release')??object.getObjectByName('Held_R')??object.getObjectByName('2H_Staff');
+ const casting=object.getObjectByName('Spell_Release')??object.getObjectByName('Cast_Release')??object.getObjectByName('Held_R')??object.getObjectByName('2H_Staff')??object.getObjectByName('hand_r');
  const acid=object.getObjectByName('Acid_Release'),venom=object.getObjectByName('Venom_Release');
  const world=(node:Object3D)=>{object.updateWorldMatrix(true,true);return node.getWorldPosition(new Vector3());};
  const acidRelease=Number.isFinite(acid?.userData.rangedReleaseSeconds)?Math.max(0,acid!.userData.rangedReleaseSeconds):0;

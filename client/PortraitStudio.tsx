@@ -9,6 +9,18 @@ import {disposeOutfit,dressCharacter,raceBreadth,wardrobe} from './character-dre
 import {subscribePortraits,nextPortraitJob,finishPortrait,followNeutral,type PortraitJob,type PortraitTiming} from './portrait-store';
 /** CHARACTERS.md §6.1 framing. SIDE −1 puts the camera at the character's right, so a +Z-facing model turns toward the right of the frame, into the story box (§6.2). */
 export const PORTRAIT_SIZE=512;const SIDE=-1,YAW=20*Math.PI/180,PITCH=8*Math.PI/180,FOV=30,HEAD_SHARE=.45,EYE_FROM_TOP=.4,HEAD_MAX=.4,EYES_UP_HEAD=.5;
+// In these rigs the head weights also drive a hat, mandibles or the mantle.
+// Keep the animated centre but frame the face. Distances are fractions of standing height.
+const portraitFit=new Map<string,{y:number;size:number;pitch?:number;z?:number}>([
+ ['wizard.glb',{y:-.109,size:.19,pitch:-5,z:.067}],
+ ['elf-wizard.glb',{y:-.053,size:.207,pitch:-1,z:.055}],
+ ['halfling-wizard.glb',{y:-.048,size:.248,pitch:-1,z:.025}],
+ ['cavern-hunter.glb',{y:.102,size:.335}],
+ ['venom-stalker.glb',{y:.084,size:.264}],
+ ['core-colossus.glb',{y:.048,size:.18}],
+ ['heart-custodian.glb',{y:.147,size:.209}],
+ ['slime-brute.glb',{y:-.156,size:.58}]
+]);
 let readback:'async'|'sync'='async';
 /** Developer comparison only: a synchronous readback includes the GPU wait in the measured time. */
 export const setPortraitReadback=(mode:'async'|'sync')=>{readback=mode;};
@@ -38,16 +50,19 @@ const findHead=(root:THREE.Object3D)=>{let head:THREE.Object3D|undefined;root.tr
 function stageModel(studio:Studio,gltf:{scene:THREE.Object3D;animations:THREE.AnimationClip[]},job:PortraitJob,asset:SnapshotAsset){
  const {subject}=job,names=gltf.animations.map(c=>c.name);const pose=expressionClip(names,job.expression)??(job.expression==='neutral'?['Rest','Idle','Unarmed_Idle'].find(n=>names.includes(n))??animationClip(names,'idle',subject):undefined);
  const model=dressCharacter(gltf.scene,subject,asset.preserveAsset);wardrobe(model)('social');model.traverse(n=>{n.frustumCulled=false;if((n as THREE.Mesh).isMesh){(n as THREE.Mesh).castShadow=false;(n as THREE.Mesh).receiveShadow=false;}});
- const holder=new THREE.Group();holder.scale.set(asset.asset==='/__elf-rogue-preview.glb'?1:raceBreadth(subject.raceId,asset.asset),1,1);holder.add(model);studio.stage.add(holder);
+ const holder=new THREE.Group();holder.scale.set(import.meta.env.DEV&&asset.asset==='/__elf-rogue-preview.glb'?1:raceBreadth(subject.raceId,asset.asset),1,1);holder.add(model);studio.stage.add(holder);
  const mixer=new THREE.AnimationMixer(model);const clip=gltf.animations.find(c=>c.name===pose);if(clip){mixer.clipAction(clip).play();mixer.update(0);}
  holder.updateMatrixWorld(true);const bounds=new THREE.Box3();model.traverseVisible(n=>{const mesh=n as THREE.SkinnedMesh;if(!mesh.isMesh)return;if(mesh.isSkinnedMesh)(mesh as {boundingBox:THREE.Box3|null}).boundingBox=null;bounds.expandByObject(mesh,false);});const height=Math.max(.001,bounds.max.y-bounds.min.y);
  // Head size comes from what moves with the head bone, capped at 40% of the model so a tall hat or a blob-shaped creature cannot push the face out of frame. Eyes sit about halfway up that head. Without a head bone, the top of the model stands in.
  const head=findHead(model),box=head?headBounds(model,head):new THREE.Box3();if(box.isEmpty())box.set(new THREE.Vector3(bounds.min.x,bounds.max.y-height*HEAD_MAX,bounds.min.z),bounds.max.clone());
  const headSize=Math.max(.05*height,Math.min(box.max.y-box.min.y,height*HEAD_MAX)),centre=box.getCenter(new THREE.Vector3()),eye=new THREE.Vector3(centre.x,box.min.y+headSize*EYES_UP_HEAD,centre.z);
+ const fit=asset.preserveAsset?portraitFit.get(asset.asset.slice(asset.asset.lastIndexOf('/')+1)):undefined;
+ const pitch=fit?.pitch===undefined?PITCH:THREE.MathUtils.degToRad(fit.pitch);
+ if(fit){eye.y+=fit.y*height;eye.z+=(fit.z??0)*height;}
  // Keep the eyes at the studio origin so the fixed light rig always lights the face.
  holder.position.sub(eye);holder.updateMatrixWorld(true);
- const view=headSize/HEAD_SHARE,distance=view/2/Math.tan(THREE.MathUtils.degToRad(FOV/2)),camera=studio.camera;
- camera.position.set(SIDE*Math.sin(YAW)*Math.cos(PITCH),Math.sin(PITCH),Math.cos(YAW)*Math.cos(PITCH)).multiplyScalar(distance);camera.near=distance/20;camera.far=distance*20;camera.updateProjectionMatrix();
+ const view=(fit?fit.size*height:headSize)/HEAD_SHARE,distance=view/2/Math.tan(THREE.MathUtils.degToRad(FOV/2)),camera=studio.camera;
+ camera.position.set(SIDE*Math.sin(YAW)*Math.cos(pitch),Math.sin(pitch),Math.cos(YAW)*Math.cos(pitch)).multiplyScalar(distance);camera.near=distance/20;camera.far=distance*20;camera.updateProjectionMatrix();
  camera.lookAt(0,-(.5-EYE_FROM_TOP)*view,0);camera.updateMatrixWorld();
  return {pose,dispose:(ready?:Promise<unknown>)=>{
   mixer.stopAllAction();mixer.uncacheRoot(model);studio.stage.remove(holder);

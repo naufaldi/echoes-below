@@ -23,7 +23,9 @@ export function cueFor(key:string,actorId:string,kind:AnimationCue|undefined,tex
  const targetId=checked?.id??saved?.id??missTargetId??changes.find(c=>c.actorId!==actorId&&c.delta<0)?.actorId;
  const potion=!!prev&&!!actor&&actor.potions<prev.potions;
  const heal=changes.some(c=>c.delta>0);
- const inferred=actor&&(attack||/ attacks /.test(text))?attackCue(actor.classId):actor?.guard&&prev&&!prev.guard?'guard':potion?'item':heal&&/ restores /.test(text)?'spell':undefined;
+ // Echo Rally and Oren's automatic aid can come from a class without a casting pose.
+ const aid=actor?.classId==='guardian'||actor?.classId==='scout'?'recover':'spell';
+ const inferred=actor&&(attack||/ attacks /.test(text))?attackCue(actor.classId):actor?.guard&&prev&&!prev.guard?'guard':potion?'item':heal&&/ restores /.test(text)?aid:undefined;
  const action=kind==='item'&&!potion&&/second wind/i.test(text)?'recover':kind??inferred;
  return {key,actorId,kind:action,changes,missTargetId,targetId};
 }

@@ -1,5 +1,13 @@
 # Echoes Below asset ledger
 
+## The Seventh Chime
+
+The public game loads 59 animated characters and 35 scenery models from [the cast manifest](../public/assets/cast-v1/manifest.json). It uses [the recording manifest](../public/assets/voices-v1/manifest.json) for story voices and additional effects. The owner confirmed rights for these Tripo and ElevenLabs game exports on 12 December 2026. Their use is specific to Echoes Below. No standalone reuse rights are granted here. Original archives, editable sources, voice prompts and recording masters stay outside the published bundle.
+
+`scripts/verify-game-media.mjs` pins each exact manifest. It checks the inventories and SHA-256 digests of the game copies before accepting an export. The model limits are 4 MiB and 20,000 triangles per file and 136 MiB for the collection. Every rig has required clips for its role. The additional recordings have a separate 104 MiB limit, with 1 MiB per take. The original CC0, attribution, environment and audio checks still apply to their respective kits. Pip is folded from original geometry in `client/PaperWren.tsx`.
+
+## Fallback kits and earlier revisions
+
 Verified 2026-09-05 during implementation. Original raw archives are ignored local research; served models are incorporated into this game, not an asset pack for redistribution.
 
 ## Quaternius RPG characters

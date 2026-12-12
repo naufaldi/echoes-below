@@ -1,6 +1,7 @@
 import {readFileSync,readdirSync,statSync,existsSync,writeFileSync,mkdirSync} from 'node:fs';
 import {resolve,relative,dirname,extname,sep} from 'node:path';
 import {createHash} from 'node:crypto';
+import {castLicence,verifyGameMedia} from './verify-game-media.mjs';
 import {fileURLToPath} from 'node:url';
 const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const source=resolve(root,'public'),built=resolve(root,process.argv[2]??'dist/client');
@@ -79,6 +80,7 @@ for(const entry of portraitEntries.values()){
  verifyCopy(resolve(source,'assets/portraits',entry.file));
 }
 if(portraitManifest)verifyCopy(resolve(source,'assets/portraits/manifest.json'));
+const release=verifyGameMedia(source,built,verifyCopy);
 const models=files(resolve(source,'assets')).filter(p=>['.glb','.gltf'].includes(extname(p)));
 const report=[];
 for(const model of models){
@@ -98,9 +100,10 @@ for(const model of models){
 // Model licences, each allowed for a stated reason:
 // - CC0-1.0 in every folder: a public domain dedication with no conditions (KayKit Adventurers, Quaternius RPG Character Pack, Poly Pizza props, Fantasy Props MegaKit).
 // - QAL-1.0 only in assets/quaternius/: the Quaternius Asset License grants use and modification inside a game with no credit required, and bars only reselling or redistributing the assets as assets. Imp-animated.glb ships only as part of this game (docs/ASSETS.md).
-const MODEL_LICENCES={'CC0-1.0':null,'QAL-1.0':'quaternius'},PAPERWORK=/(\/manifest\.json|\.txt|\/audit-[^/]+\.json|^assets\/audit-index\.json)$/,assetsRoot=resolve(built,'assets'),modelManifests=new Map();
+// - The rights-confirmed game exports in cast-v1 only. The pinned manifest and rig audit run above.
+const MODEL_LICENCES={'CC0-1.0':null,'QAL-1.0':'quaternius',[castLicence]:'cast-v1'},PAPERWORK=/(\/manifest\.json|\.txt|\/audit-[^/]+\.json|^assets\/audit-index\.json)$/,assetsRoot=resolve(built,'assets'),modelManifests=new Map();
 const modelLicence=(folder,licence,what)=>{if(!Object.hasOwn(MODEL_LICENCES,licence)||(MODEL_LICENCES[licence]&&folder!==MODEL_LICENCES[licence]))throw Error(`Model licence not allowed: assets/${folder}/${what} (${licence})`);};
-for(const name of files(assetsRoot).map(p=>relative(assetsRoot,p).split(sep).join('/')).filter(name=>!/^(env|audio|portraits|illustrations)\//.test(name)&&!PAPERWORK.test('assets/'+name)&&(name.includes('/')||existsSync(resolve(source,'assets',name))))){
+for(const name of files(assetsRoot).map(p=>relative(assetsRoot,p).split(sep).join('/')).filter(name=>!/^(env|audio|portraits|illustrations|voices-v1)\//.test(name)&&!PAPERWORK.test('assets/'+name)&&(name.includes('/')||existsSync(resolve(source,'assets',name))))){
  const folder=name.includes('/')?name.slice(0,name.lastIndexOf('/')):'',where=folder?`assets/${folder}`:'assets';
  if(!modelManifests.has(folder)){const path=resolve(assetsRoot,folder,'manifest.json');if(!existsSync(path))throw Error(`Model folder ships without a manifest: ${where}/manifest.json`);const listed=JSON.parse(readFileSync(path,'utf8')).files;if(!Array.isArray(listed))throw Error(`Model manifest needs a files list: ${where}/manifest.json`);modelManifests.set(folder,new Map(listed.map(entry=>[entry.file,entry])));}
  if(!modelManifests.get(folder).has(name.slice(folder?folder.length+1:0)))throw Error(`Model file has no manifest entry: assets/${name}`);
@@ -126,5 +129,6 @@ for(const name of ['shared/visual-identity.ts','client/ChapterOneRooms.tsx',...r
  }
 }
 mkdirSync(resolve(root,'data'),{recursive:true});
-writeFileSync(resolve(root,'data/asset-bundle-verification.json'),JSON.stringify({scope:'Bundled bytes, model references and glTF dependencies; not visual pose or shader acceptance',models:report,illustrations:{files:artManifest.files.length,bytes:artBytes},audio:{files:audioEntries.size,bytes:audioBytes},environment:{kits:[...envKits.keys()],files:[...envKits.values()].reduce((n,e)=>n+e.size,0),bytes:envBytes},modelManifests:{folders:[...modelManifests.keys()],files:modelFiles},verifiedFiles:verified.size},null,2)+'\n');
+writeFileSync(resolve(root,'data/asset-bundle-verification.json'),JSON.stringify({scope:'Bundled bytes, model references and glTF dependencies; not visual pose or shader acceptance',models:report,release,illustrations:{files:artManifest.files.length,bytes:artBytes},audio:{files:audioEntries.size,bytes:audioBytes},environment:{kits:[...envKits.keys()],files:[...envKits.values()].reduce((n,e)=>n+e.size,0),bytes:envBytes},modelManifests:{folders:[...modelManifests.keys()],files:modelFiles},verifiedFiles:verified.size},null,2)+'\n');
+console.log(`Release collection verified: ${release.actors} rigged actors, ${release.scenery} scenery models, ${release.lines} spoken takes and ${release.effects} effects.`);
 console.log(`Verified ${models.length} models, ${artManifest.files.length} story illustrations (${(artBytes/1024/1024).toFixed(1)} MB), ${audioEntries.size} licensed audio files (${(audioBytes/1024/1024).toFixed(1)} MB), ${[...envKits.values()].reduce((n,e)=>n+e.size,0)} CC0 environment files (${(envBytes/1024/1024).toFixed(1)} MB), ${modelFiles} manifest-listed model files and ${verified.size} bundled files, including external glTF dependencies.`);

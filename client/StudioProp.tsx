@@ -2,7 +2,7 @@ import {useEffect,useMemo,type ReactNode} from 'react';
 import {useGLTF} from '@react-three/drei';
 import {Box3,Vector3,type Mesh} from 'three';
 import IsolatedAsset from './IsolatedAsset';
-import {localCast} from './character-preview';
+import {modelUrl} from './character-preview';
 import {Instances,type Vec3,type Part} from './rooms/kit';
 
 type Props={slot:string;position:Vec3;height:number;rotation?:number;onModel?:(url:string)=>void;children?:ReactNode};
@@ -20,10 +20,10 @@ function ImportedProp({url,height,position,rotation=0,onModel}:Omit<Props,'slot'
  return <group position={position} rotation-y={rotation} scale={scale} userData={{blocksLabels:true}}><group position={offset}><primitive object={object}/></group></group>;
 }
 
-/** Children are the permanent bundled scene. A missing local model leaves them intact. */
+/** Children are the permanent bundled scene. A missing model leaves them intact. */
 export default function StudioProp({slot,children,...placement}:Props){
- if(!import.meta.env.DEV||!localCast().includes(slot))return <>{children}</>;
- const url='/__echoes_character_review/'+slot+'.glb',fallback=<>{children}</>;
+ const url=modelUrl(slot);if(!url)return <>{children}</>;
+ const fallback=<>{children}</>;
  return <IsolatedAsset id={slot} url={url} name="Scenery" position={placement.position} fallback={fallback} loading={fallback}><ImportedProp url={url} {...placement}/></IsolatedAsset>;
 }
 function Planted({url,parts}:{url:string;parts:Part[]}){
@@ -35,7 +35,6 @@ function Planted({url,parts}:{url:string;parts:Part[]}){
 }
 export function StudioGrove({parts,children}:{parts:Part[];children:ReactNode}){
  const slot='briarwatch-pine';
- if(!import.meta.env.DEV||!localCast().includes(slot))return <>{children}</>;
- const url='/__echoes_character_review/'+slot+'.glb';
+ const url=modelUrl(slot);if(!url)return <>{children}</>;
  return <IsolatedAsset id={slot} url={url} name="Pines" position={[0,0,0]} fallback={children} loading={children}><Planted url={url} parts={parts}/></IsolatedAsset>;
 }

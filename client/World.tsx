@@ -1,4 +1,5 @@
 import {PrepareArrival,PrepareScene,RoomLighting} from './PrepareStages';
+import PaperWren from './PaperWren';
 import {createGuardContactProbe,guardPrivateDeathLift,guardV3PrivateContact,guardV3PrivateContactUrl} from './guard-private-contact';
 import {isRoguePreview,rangedPresentation,registerRangedSocket,registerPreviewAnimation} from './rogue-preview';
 import {useReadingRole} from './ReadingVoice';
@@ -266,11 +267,11 @@ function Scene({epilogue,onAction,save:state,selected,onSelect,reduced,heroClass
  if(!save&&display){
   const {page:{actor},view,onModel}=display;
   return <CastStage display={display} reduced={reduced}>
-   {actor&&<Character key={actor.id} actor={actor} face={[0,-1]} onModel={onModel} selected={false} onSelect={()=>{}} reduced={reduced} labelMode="none" pose={view.pose}/>}
+   {actor&&<Character key={actor.id} actor={actor} face={[0,-1]} onModel={onModel} selected={false} onSelect={()=>{}} reduced={reduced} labelMode="none" pose={view.pose==='idle'&&voice&&display.page.poses.includes('talk')?'talk':view.pose}/>}
   </CastStage>;
  }
  if(!save)return <TitleParty party={party} reduced={reduced}/>;
- if(epilogue&&save.recap)return <EndingStage key={save.recap.endingId} id={save.recap.endingId} party={party} reduced={reduced} Character={Character}/>;
+ if(epilogue&&save.recap)return <EndingStage key={save.recap.endingId} id={save.recap.endingId} party={party} reduced={reduced} paperWing={save.journey?.paperWing} Character={Character}/>;
  if(crossing){
   const lead=(crossing.guide&&(crossing.stage==='site'||crossing.stage==='reply')&&!roll?party.find(a=>a.id===crossing.guide):undefined)??party[0];
   const witness=witnessAt(crossing);
@@ -282,6 +283,8 @@ function Scene({epilogue,onAction,save:state,selected,onSelect,reduced,heroClass
   const speaker=guest?{...demoActor('encounter',guest.modelClassId??'scout',nell.position),name:guest.name,side:'enemy' as const,appearanceId:guest.appearanceId??'ash'}:nell;
   return <CrossingStage closer={!!closer&&!roll} chapterView={chapterView} save={save} journey={crossing} reduced={reduced}>
    <StreetWitness speaking={hasNarrator?!!voice&&voice===crossing.voice?.who&&!crossing.guide:undefined} journey={crossing} reduced={reduced} Character={Character}/>
+   {(guest?.name==='Nell Vale'||crossing.stage==='fork'&&crossing.chapter===2&&crossing.paperWing)&&
+    <PaperWren at={crossing.paperWing==='map'?[-.14,2.15,.035]:[.12,1.73,-.28]} mark={crossing.paperWing} reduced={reduced} turn={-.52} size={.93}/>}
    <group visible={!(closer&&witness&&!roll&&!chapterView)}>
    <group visible={!(tea&&closer&&!roll&&!chapterView)}><Character key={'lead-'+actor.id} actor={actor} selected={false} onSelect={()=>{}} face={witness?[1.23,.12]:[1.52,-1.56]} reduced={reduced} labelMode="none" talking={lead.id===crossing.guide&&(!hasNarrator||voice===lead.name)}/></group>
    <Character key={speaker.id} actor={speaker} pose={post} face={tea?[.137,-2.739]:witness?[-.6,.73]:[-1.07,-1.845]} selected={false} onSelect={()=>{}} reduced={reduced} labelMode="none" talking={hasNarrator?voice===speaker.name:!crossing.guide}/>
@@ -298,6 +301,7 @@ function Scene({epilogue,onAction,save:state,selected,onSelect,reduced,heroClass
  {save?.scene.infirmary&&save.mode!=='combat'&&<InfirmaryMechanism state={save.scene.infirmary} reduced={reduced}/>}
  {save?.scene.bellIndex&&save.mode!=='combat'&&<BellIndexConsole state={save.scene.bellIndex}/>}
  {save?.scene.counterweight&&<CounterweightMechanism state={save.scene.counterweight} reduced={reduced} onSelect={()=>onSelect('chain')}/>}
+ {sceneId==='hall'&&save.journey?.paperWing==='thread'&&save.mode==='explore'&&<PaperWren at={[.66,.99,.21]} size={.865} mark="thread" reduced={reduced} turn={-.54}/>}
  {party.map(a=><Character activity={opening?(a.id==='mira'?'investigate':a.id==='oren'?'tend':undefined):undefined} key={(save?.scene.id??'creation')+a.id} actor={{...a,name:actorDisplayName(a,save?.enemies??[])}} cue={timed} talking={focus===a.id||((a.id==='mira'||a.id==='oren')&&voice===a.name)} face={face.get(a.id)} selected={a.id===selected||save?.turn?.actorId===a.id} onSelect={()=>onSelect(a.id)} reduced={reduced} labelMode="actor" showHp={save?.mode==='combat'}/>)}
  {save?.mode!=='combat'&&save?.scene.entities.filter(e=>e.kind==='npc'&&!(save.enemies.length&&['guards','vark'].includes(e.id))).map(e=><Witness key={save.scene.id+'-npc-'+e.id} entity={e} activity={witnessActivity(e,save.scene)} face={face.get('npc:'+e.id)} talking={focus===e.id||voice===e.name||(e.id==='courier'&&voice==='Courier')||(e.id==='vark'&&voice==='Vark')} selected={selected===e.id} onSelect={()=>onSelect(e.id)} reduced={reduced}/>)}
  {save?.scene.id==='cookfire'&&save.scene.entities.some(e=>e.id==='guards')&&save.enemies.length===0&&<Character activity={save.scene.entities.some(e=>e.id==='passage'&&e.open)?undefined:'braced'} actor={{...demoActor('guard-extra','goblin',[2.738,2.41]),side:'enemy'}} face={face.get('npc:guards')} selected={false} onSelect={()=>onSelect('guards')} reduced={reduced} labelMode="entity"/>}

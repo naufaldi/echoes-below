@@ -3,6 +3,7 @@ import {useThree} from '@react-three/fiber';
 import {Sparkles} from '@react-three/drei';
 import {actorHeight} from '../shared/visual-identity';
 import StudioProp from './StudioProp';
+import PaperWren from './PaperWren';
 import type {Exhibit,Page} from './CastBook';
 
 export interface Display {view:Exhibit;page:Page;onModel:(url:string)=>void}
@@ -26,7 +27,7 @@ export default function CastStage({display,reduced,children}:{display:Display;re
   {!reduced&&<Sparkles count={38} position={[0,1,.1]} scale={[5,2.6,2.4]} color="#ffe3ab" size={2} opacity={.62} speed={.12}/>}
   <group rotation-y={view.angle*Math.PI/180} scale={actor?height/actorHeight(actor):1}>
    {children}
-   {page.prop&&<StudioProp slot={page.prop} rotation={page.prop==='broken-supply-cart'?.83:page.prop==='wayfarer-shelter'?-.52:0} height={height} onModel={onModel} position={[0,0,0]}/>}
+   {page.prop==='paper-wren'?<PaperWren at={[0,1.034,0]} turn={-.554} size={2.36} reduced={reduced} mark="map"/>:page.prop&&<StudioProp slot={page.prop} rotation={page.prop==='broken-supply-cart'?.83:page.prop==='wayfarer-shelter'?-.52:0} height={height} onModel={onModel} position={[0,0,0]}/>}
   </group>
   <group position={[0,-.08,0]}>
    <mesh receiveShadow><cylinderGeometry args={[radius,radius+.045,.15,80]}/><meshStandardMaterial color="#25344a" metalness={.26} roughness={.72}/></mesh>

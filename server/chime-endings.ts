@@ -31,7 +31,10 @@ export function chimeEpilogues(s:Save,c:ChimeState,l:PlaystyleLedger){
   s.flags['depth-7:choice:1']?'Oren volunteers for the first watch. On the stroke of six he puts his coat on, hands the keys to his relief and goes fishing.':'Oren puts a brass plate where the keeper stood. It lists the names he could find and leaves room for the rest.';
  const delivery=c.post?.dispatch==='ballot'&&c.vow!=='post'?' Nell ties the uncounted ballots with a ribbon and hands them back to the people who wrote them.':'';
  const close=l.mira===l.oren?'They sign the letter together.':l.companion==='mira'?'Mira encloses a second copy, just for you.':'Oren carries it to you himself.';
+ const pip=c.promises?.find(p=>p.at==='approach');
+ const delivered=pip?.topic==='bond'?'Pip comes home with a dog the size of a wardrobe. Mira measures him twice, writes a very small apology in the margin of her map and puts the kettle on.':'A red thread runs from the letterbox to your boot. At the other end Pip has tied a perfect bow. For once, you find your way home in the dark.';
  return [{who:hero.name,text:origins[hero.backgroundId]+' '+vocations[hero.classId as ClassId]},
   {who:'Mira',text:mira},{who:'Oren',text:oren},{who:'Nell Vale',text:letters[c.vow!]+delivery},
+  ...(pip?[{who:'Pip, by return post',text:delivered}]:[]),
   {who:'The last letter',text:'A year to the day, a wet envelope slips under your door. In two familiar hands it says, “Another job. Bring boots.” '+close}];
 }
