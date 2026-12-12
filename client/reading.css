@@ -11,8 +11,31 @@
 :root[data-text-size] .actions-panel .member-choices button{font-size:calc(var(--fs-xs) * var(--read-scale))}
 :root[data-text-size] .confirm-pop h2,:root[data-text-size] .modal.confirm h2{font-size:calc(var(--fs-xl) * var(--read-scale))}
 :root[data-text-size] .confirm-pop p,:root[data-text-size] .modal.confirm p{font-size:calc(var(--fs-lg) * var(--read-scale))}
+/* Let spoken lines and the kept-roll calculation grow together. Controls
+   move below the result when there is too little width for a second column. */
+.app:not([data-crossing]) .story-box.turn-playback:has(.roll-badge){
+  height:auto;min-height:calc(142px + var(--story-grow,0px));max-height:clamp(168px,36dvh,340px);padding-bottom:12px;row-gap:9px;
+}
+.app .story-box.turn-playback .story-foot{grid-column:1/-1;flex-wrap:wrap;gap:8px 14px}
+.app .story-box.turn-playback .story-portrait{grid-row:1/2;align-self:start}
+.app .turn-playback .story-tags:has(.roll-badge){flex:1 1 min(248px,100%);flex-wrap:nowrap;line-height:1.5}
+.app .turn-playback .story-controls{margin-left:auto}
+.turn-playback .story-tag{font-variant-numeric:tabular-nums}
+.turn-playback .story-tag .mark-pass{color:var(--accent-strong);font-weight:700}
+.turn-playback .story-tag .mark-miss{color:var(--gold-strong);font-weight:700}
 /* Narrow windows: the error toast clears the taller box. The action drawer docks on the chapter strip and the box is one line while it is open, so the drawer needs nothing here. */
 @media(max-width:999px){
+  .app[data-drawer]:not([data-crossing]) .story-box.turn-playback{
+    height:auto;min-height:calc(152px + var(--story-grow,0px));max-height:clamp(168px,38dvh,354px);row-gap:9px;padding-bottom:10px;
+  }
+  .app[data-drawer]:not([data-crossing]) .story-box .story-bark{top:auto;bottom:calc(100% + 20px);right:0;max-width:100%}
+  .app[data-drawer] .story-box .story-bark .portrait.small{width:32px;height:32px;flex:none}
+  .app[data-drawer] .story-box .story-bark q{font-size:var(--fs-sm);white-space:normal;text-wrap:pretty;line-height:1.4}
+  .app[data-drawer=open] .story-box:not(.turn-playback) .story-bark{display:none}
+  .app[data-drawer] .turn-playback .story-portrait{grid-row:1/2;width:48px;height:48px}
+  .app[data-drawer] .turn-playback.speaking{grid-template-columns:48px minmax(0,1fr);column-gap:12px}
+  .app[data-drawer] .turn-playback .story-foot{grid-column:1/-1;flex-wrap:wrap;gap:8px}
+  .app[data-drawer] .turn-playback .story-controls{margin-left:auto}
   /* A portrait screen needs more lines for the same spoken passage. Grow from the
      bottom with the reserved text, leaving the action drawer and combat compact. */
   .app[data-drawer=closed] .story-box.narration-panel:not(.turn-playback,.combat){

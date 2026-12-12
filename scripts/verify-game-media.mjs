@@ -7,8 +7,8 @@ import {audit} from './audit-character-preview.mjs';
 // requires review of its provenance, content and cost before changing the pins.
 export const castLicence='Echoes Below game use · Tripo 3D';
 const approvals={
- 'cast-v1':{pin:'d5950aba81289ae09b4788dabad7f308dc47d76640878362e134d11bf42f341a',licence:castLicence,limit:136,count:94},
- 'voices-v1':{pin:'c6fac72ed4d2d347d317b866e2c57137b4d25cbd827a6a56ff90d573f337ff6f',licence:'Echoes Below game use · ElevenLabs',limit:72,count:870}
+ 'cast-v1':{pin:'8a3f94ac6bb19d3a10269217e71f1176140036aaca7b253a32c4c05a6ddd8ca8',licence:castLicence,limit:136,count:94},
+ 'voices-v1':{pin:'d5513f73752a0a1c847c9a9e23e177718926cd3212a2b2ed931f4a56f894bfb7',licence:'Echoes Below game use · ElevenLabs',limit:72,count:937}
 };
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const MiB=1024*1024;

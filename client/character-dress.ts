@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import {stockDetail} from './character-preview.js';
+import {dyeTrade,fitTrades} from './costume-kit.js';
+import {sideNpcSlot,stockDetail} from './character-preview.js';
 import {creatureReactions,faceForward} from './creature-motion.js';
 import {fitHeadpiece} from './stock-costume.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
@@ -22,7 +23,8 @@ function dye(material:THREE.Material,colour:string,region:'cloth'|'hood'|'cape'|
  material.customProgramCacheKey=()=>key;
 }
 /** Clones a character model with the actor's props and palette. The world and the portrait studio share this, so a portrait always matches the in-game look. Geometry and textures stay shared with the loaded asset; only materials are cloned. */
-export function dressCharacter(scene:THREE.Object3D,actor:Pick<Actor,'appearanceId'|'classId'>&Partial<Pick<Actor,'id'|'side'|'name'|'raceId'|'enemyRole'>>,preserveAsset=false){
+export function dressCharacter(scene:THREE.Object3D,actor:Pick<Actor,'appearanceId'|'classId'>&Partial<Pick<Actor,'id'|'side'|'name'|'raceId'|'enemyRole'>>&{entityKind?:'npc'},preserveAsset=false){
+ const resident=preserveAsset&&sideNpcSlot(actor)?actor.id:undefined;
  const o=clone(scene),{appearanceId:look,classId:role}=actor,cleric=role==='cleric',post=look==='saffron';
  faceForward(o);
  const tint=look==='moon'?'#b0cbe2':look==='moss'?'#bdd3ac':look==='ash'?'#8a8580':'#eed0b0';
@@ -32,6 +34,7 @@ export function dressCharacter(scene:THREE.Object3D,actor:Pick<Actor,'appearance
   const m=n as THREE.Mesh;
   if(!m.isMesh)return;
   m.castShadow=true;m.receiveShadow=true;
+  if(resident==='side:stolen-play'&&n.name==='Courier_Bandage')m.visible=false;
   if(!preserveAsset){
    if(OPTIONAL.includes(n.name))m.visible=false;
    if(actor.id==='scrit'&&(n.name==='Imp_Chains'||n.name==='Imp_SpikedCollar'))m.visible=false;
@@ -53,6 +56,7 @@ export function dressCharacter(scene:THREE.Object3D,actor:Pick<Actor,'appearance
     material.customProgramCacheKey=()=>'bronze-keeper';
     return material;
    }
+   if(resident&&n.name==='Body')dyeTrade(resident,material);
    if(preserveAsset&&original.name!=='Accent')return material;
    if(actor.id==='scrit'&&n.name==='Imp_Body'&&!preserveAsset){
     material.onBeforeCompile=shader=>{shader.fragmentShader=shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>
@@ -76,6 +80,7 @@ export function dressCharacter(scene:THREE.Object3D,actor:Pick<Actor,'appearance
   });
   m.material=Array.isArray(m.material)?materials:materials[0]!;
  });
+ if(resident)fitTrades(scene,o,resident);
  if(!preserveAsset)fitHeadpiece(o,stockDetail(actor),role);
  return o;
 }

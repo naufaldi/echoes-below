@@ -2,7 +2,8 @@ import {DatabaseSync} from"node:sqlite";
 import {randomUUID,createHash} from"node:crypto";
 import {mkdirSync} from"node:fs";
 import {dirname} from"node:path";
-import {GameError,publicSave,adventureTitle,assertSaveVersion,type Save} from"./game.js";
+import {GameError,publicSave,adventureTitle,assertSaveVersion,sceneTitle,type Save} from"./game.js";
+import {restoreCheckpoint} from './restore-checkpoint.js';
 import type {PublicSave,Preview,Dialogue} from"../shared/types.js";
 export class Storage{
  db:DatabaseSync;
@@ -54,15 +55,9 @@ export class Storage{
  restore(saveId:string,id:string){
   const row=this.db.prepare("SELECT snapshot FROM checkpoints WHERE id=? AND save_id=?").get(id,saveId);
   if(!row)throw new GameError(404,"NOT_FOUND","Checkpoint not found.");
-  const s=JSON.parse(row.snapshot as string)as Save;
-  s.campaignId=s.campaignId??s.id;
-  s.id=randomUUID();
-  s.revision=0;
-  s.checkpointIds=[];
-  s.createdAt=s.updatedAt=new Date().toISOString();
-  s.logs.push({id:randomUUID(),revision:0,speaker:"dm",text:"You return to an earlier moment. The road you left stays where it was.",source:"rules",rolls:[],});
+  const s=restoreCheckpoint(row.snapshot as string,this.read(saveId));
   return this.transaction(()=>{
-   this.checkpoint(s,"Restored checkpoint");
+   this.checkpoint(s,sceneTitle(s.sceneId));
    this.put(s);
    return publicSave(s);
   });

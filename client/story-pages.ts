@@ -17,7 +17,7 @@ export const readingDelay=(text:string,pause:ReadingPause='normal')=>readingPaus
 
 export type Voice='narrator'|'character';
 /** `xp` marks a tag that is only an XP amount, so two on one page sum (#64 U4). */
-export interface TagPart {text:string;mark?:'high'|'low';xp?:number}
+export interface TagPart {text:string;mark?:'high'|'low'|'pass'|'miss';xp?:number}
 export interface StoryLine {key:string;voice:Voice;speakerId:string|null;name:string|null;text:string;tag:TagPart[]|null}
 export interface StoryPage {key:string;voice:Voice;speakerId:string|null;name:string|null;text:string;tags:TagPart[][];readAloud?:true}
 type Cast=Pick<PublicSave,'party'|'enemies'>;
@@ -36,13 +36,31 @@ export const levelTag=(up:NonNullable<GameLog['levelUp']>):TagPart[]=>[{text:`Le
 const unprefixed=(text:string,name:string)=>{for(const p of [`${name}:`,`${name} :`])if(text.startsWith(p))return text.slice(p.length).trimStart();return null;};
 
 /** `MIRA · INSIGHT · 22 vs DC 10 · NATURAL 20 · +35 XP` as parts, so the natural roll can be marked. Public numbers only. `named:false` drops the name when a plate already shows who rolled; `short` (combat, #98) writes damage as `5 dmg`. */
-export function checkTag(check:OutcomeCheck,rolls:Roll[],cast:Cast,{named=true,short=false}:{named?:boolean;short?:boolean}={}):TagPart[]{
+export function checkTag(check:OutcomeCheck,rolls:Roll[],cast:Cast,{named=true,short=false,detail=false}:{named?:boolean;short?:boolean;detail?:boolean}={}):TagPart[]{
  const parts:TagPart[]=[...(named?[{text:speakerLabel({speaker:check.actorId,source:'rules'},cast.party,cast.enemies)}]:[]),{text:check.kind==='attack'?'Attack':check.kind==='save'?`${cap(check.skill)} save`:cap(check.skill)}];
- parts.push({text:`${check.total} vs ${check.kind==='attack'?'AC':'DC'} ${check.dc}`});
+ // The outcome can contradict a simple total comparison (natural 1, natural 20).
+ // Never decide it here. The shorter tag remains available in the combat feed.
+ const target=check.kind==='attack'?'AC':'DC';
+ if(detail){
+  const word=check.kind==='attack'?check.success?'Hit':'Miss':check.success?'Success':'Failed';
+  parts.push({text:word,mark:check.success?'pass':'miss'});
+  const sum=check.modifier&&check.natural+check.modifier===check.total
+   ?check.natural+(check.modifier<0?' − ':' + ')+Math.abs(check.modifier)+' = '+check.total:String(check.total);
+  parts.push({text:sum+' vs '+target+' '+check.dc});
+ }else parts.push({text:check.total+' vs '+target+' '+check.dc});
  if(check.sides===20&&check.natural===20)parts.push({text:check.critical?'Critical':'Natural 20',mark:'high'});
  else if(check.sides===20&&check.natural===1)parts.push({text:'Natural 1',mark:'low'});
- if(check.advantage)parts.push({text:'Advantage'});if(check.disadvantage)parts.push({text:'Disadvantage'});
- const damage=rolls.find(r=>/damage/i.test(r.purpose));if(damage&&check.success)parts.push({text:`${damage.total} ${short?'dmg':'damage'}`});
+ if(check.advantage||check.disadvantage){
+  const mode=check.advantage?'Advantage':'Disadvantage';
+  const roll=detail&&rolls.find(r=>r.sides===check.sides&&r.kept===check.natural&&r.values.length===2);
+  parts.push({text:roll?mode+' ('+roll.values.join(', ')+')':mode});
+ }
+ // A save records the defender's success. Count the damage components the
+ // server actually supplied, with critical dice and modifiers already included.
+ if(check.kind==='save'||check.kind==='attack'&&check.success){
+  const damage=rolls.filter(r=>/(?:^|\s)damage$|^(?:Sneak Attack|Fire Bolt scaling)$/i.test(r.purpose));
+  if(damage.length)parts.push({text:`${damage.reduce((n,r)=>n+r.total,0)} ${short?'dmg':'damage'}`});
+ }
  if(check.xp)parts.push({text:`+${check.xp} XP`});
  return parts;
 }
@@ -67,6 +85,11 @@ export function storyLines(logs:readonly GameLog[],cast:Cast,{rollTags=false,sho
   }
   const n=l.speaker==='dm'&&l.source==='rules'?l.xp??Number(XP_LINE.exec(l.text)?.[1]??0):0;
   if(n){if(n<=xpBudget){xpBudget-=n;continue;}lines.push({key:l.id,voice:'narrator',speakerId:null,name:null,text:'',tag:xpTag(n)});continue;}
+  if(l.questAward&&!rollTags){
+   const {title,rations}=l.questAward;
+   lines.push({key:l.id,voice:'narrator',speakerId:null,name:null,text:'',tag:[{text:'Complete',mark:'pass'},{text:title},...(rations?[{text:'+'+rations+' rations'}]:[])]});
+   continue;
+  }
   if(l.levelUp&&!rollTags){lines.push({key:l.id,voice:'narrator',speakerId:null,name:null,text:'',tag:levelTag(l.levelUp)});continue;}
   const text=l.prose??l.text,tag=rollTags&&l.rolls.length?l.rolls.map(r=>({text:`${cap(r.purpose)} · ${r.total}`})):null;
   const voiced=l.speaker==='dm'&&l.source!=='rules'?cast.party.map(a=>({a,name:speakerLabel({speaker:a.id,source:'rules'},cast.party,cast.enemies)})).find(p=>unprefixed(text,p.name)!==null):undefined;

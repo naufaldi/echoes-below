@@ -2,6 +2,28 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,applyAction,legalActions,publicSave} from '../server/game.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
+test('#166: distraction follows the advertised actor on a success and a miss',()=>{
+ for(const rulesVersion of ['echo-v1',CURATED_RULES_VERSION] as const)for(const actor of ['hero','mira','oren'] as const){
+  const start=createSave({name:'Ash',classId:actor==='hero'?'scout':'guardian',backgroundId:'delver',appearanceId:'ember',rulesVersion,
+   companions:{mira:{classId:actor==='oren'?'cleric':'scout',raceId:'elf',appearanceId:'moon'},oren:{classId:actor==='oren'?'scout':'guardian',raceId:'dwarf',appearanceId:'ember'}}});
+  const cook=['enter','ledge'].reduce((s,id)=>applyAction(s,id,n=>n),start);
+  assert.equal(publicSave(cook).actions.find(a=>a.id==='distract')?.actorId,actor);
+  for(const pass of [false,true]){
+   const next=publicSave(applyAction(cook,'distract',n=>pass?n:1)),logs=next.logs.filter(l=>l.revision===next.revision);
+   const check=logs.find(l=>l.check);
+   assert.equal(check?.check?.actorId,actor);assert.equal(check?.check?.success,pass);
+   assert.equal(check?.speaker,actor);
+   if(pass){
+    assert.match(check!.prose!,actor==='hero'?/^You knock /:actor==='mira'?/^Mira knocks /:/^Oren knocks /);
+    const line=logs.find(l=>l.source==='authored');
+    assert.equal(line?.speaker,actor);assert.equal(line?.text,check?.prose);
+   }else{
+    assert.equal(check?.prose,'The guards do not take the bait.');
+    assert.ok(!logs.some(l=>l.source==='authored'));
+   }
+  }
+ }
+});
 function setup(){let s=createSave({name:'Inquiry QA',classId:'guardian',backgroundId:'delver',appearanceId:'ember',rulesVersion:CURATED_RULES_VERSION});s.sceneId='cookfire';return applyAction(s,'scrit-talk',()=>1);}
 test('Scrit reveals ward knowledge only after the two grounded opening questions',()=>{
  let s=setup();assert.ok(!legalActions(s).some(a=>a.id==='scrit:ward'));

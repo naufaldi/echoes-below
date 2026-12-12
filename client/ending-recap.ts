@@ -22,7 +22,7 @@ export function recapRows(save:EndingSave,recap:CampaignRecap):RecapRow[]{
   {key:'choices',tag:`Choices · ${choices}`,line:'Each one is written in your journal.'},
   {key:'trust',tag:`Trust · Mira ${recap.mira} · Oren ${recap.oren}`,line:recap.mira===recap.oren?'Mira and Oren trusted you alike.':`${name(recap.companion)} trusted you most. ${name(other)} followed anyway.`},
   {key:'stance',tag:`Mercy ${recap.spared} · Force ${recap.fought}`,line:recap.stance==='mercy'?'You chose talk over steel.':'You let steel decide.'},
-  {key:'scrit',tag:'Scrit',line:SCRIT[recap.scrit]},
+  {key:'scrit',tag:'Scrit',line:recap.scrit==='stranger'&&recap.heardScrit?'You remember Scrit’s voice by the fire. “I just want my people to eat.”':SCRIT[recap.scrit]},
   {key:'rooms',tag:`Rooms cleared · ${cleared} of ${total}`,line:'Six depths, from the bell to the first morning.'},
  ];
 }

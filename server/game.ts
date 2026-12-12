@@ -5,7 +5,7 @@ import {courierActions,resolveCourier} from'./courier-inquiry.js';
 import {infirmaryActions,resolveInfirmary,infirmaryPrepared,projectInfirmary,PREPARED_RESCUE,PREPARED_RESCUE_LABEL} from'./infirmary.js';
 import {indexActions,resolveIndex} from'./bell-index.js';
 import {bellIndexState} from'../shared/bell-index.js';
-import {scritActions,resolveScrit,canSpeakToScrit} from'./scrit-inquiry.js';
+import {scritActions,resolveScrit,canSpeakToScrit,cookfireCleared} from'./scrit-inquiry.js';
 import {parleyActions,resolveParley,parleyDC} from'./vark-parley.js';
 import {counterweightActions,resolveCounterweight} from'./counterweight-puzzle.js';
 import {checkInActions,resolveCheckIn} from'./party-checkin.js';
@@ -15,7 +15,7 @@ import {speakerLabel} from'../shared/speaker-label.js';
 import {feetFromMetres} from'../shared/movement.js';
 import {explorationHealingActions,resolveExplorationHealing} from'./exploration-healing.js';
 import {sideActions,sideEntities,resolveSide} from'./side-adventures.js';
-import {questProgress,updateQuests,questActions,declineQuest} from'./quests.js';
+import {questProgress,updateQuests,questActions,declineQuest,openingQuestLoss,expeditionQuestLoss} from'./quests.js';
 import {advancementActions,applyAdvancement} from'./advancement.js';
 import {logisticsFor,logisticsActions,applyLogistics,grantLogisticsLoot} from'./logistics.js';
 import {makeCharacter,restoreClassResources,classResources} from'../shared/curated-rules.js';
@@ -124,7 +124,7 @@ const baseScenes:Record<SceneId,Scene>={
   entities:[
   {id:"seal",name:"Resonance seal",kind:"seal",position:[0,1],description:"Quiet now, but still holding something below.",},
   {id:"deeper-door",name:"Deeper door",kind:"door",position:[0,4],description:"The ledger points onward to the Drowned Archive.",},],},};
-export function log(s:Save,text:string,speaker="dm",rolls:Roll[]=[],source:GameLog["source"]="rules",animation?:GameLog["animation"],actionKind?:GameLog["actionKind"],outcome?:Outcome,extra:Pick<GameLog,"levelUp"|"xp">={},){
+export function log(s:Save,text:string,speaker="dm",rolls:Roll[]=[],source:GameLog["source"]="rules",animation?:GameLog["animation"],actionKind?:GameLog["actionKind"],outcome?:Outcome,extra:Pick<GameLog,"levelUp"|"xp"|"questAward">={},){
  s.logs.push({id:randomUUID(),revision:s.revision+1,speaker,...(animation?{animation}:{}),...(actionKind?{actionKind}:{}),speakerName:speakerLabel({speaker,source},s.party,s.enemies),text,source,rolls,...(outcome?.prose?{prose:outcome.prose}:{}),...(outcome?.check?{check:outcome.check}:{}),...extra,});
  if(s.logs.length>250)s.logs.shift();
  if(s.presentation&&(animation||rolls.length||(/moves|guards|aims|runs|restores/.test(text)&&chimeStage(s)==='road'))){
@@ -154,6 +154,7 @@ function opt(id:string,label:string,description:string,kind="interact",targetId?
  return{id,label,description,kind,...(targetId?{targetId}:{}),...(actorId?{actorId}:{}),...(dc?{check:{dc,attribute:attribute!}}:{}),...(dangerous?{dangerous}:{}),};
 }
 function attempted(s:Save,key:string){ return s.attempts.includes(key); }
+const canHaltInHall=(s:Save)=>!s.flags.plate&&!s.flags.trapSpent&&!s.flags.cautionTried;
 // Branch closers (Track B, B-03): an option that permanently removes a route says so in the confirmation text.
 const listed=(items:string[])=>items.length>1?`${items.slice(0,-1).join(', ')} and ${items.at(-1)}`:items[0]??'';
 export function closes(text:string,lost:string[],when=''){
@@ -177,6 +178,10 @@ export const sceneTitle=(id:SceneId)=>baseScenes[id].title;
 /** A detour shares its parent room's id. Show the actual page in the save list
  * without cloning the entire party, log or set of tactical frames. */
 export function adventureTitle(s:Save){
+ if(s.mode==='complete'){
+  const ending=campaignRecap(s);
+  if(ending)return ending.title;
+ }
  if(!s.chime)return sceneTitle(s.sceneId);
  const scene={...baseScenes[s.sceneId]};
  projectChime(s,scene);
@@ -201,10 +206,11 @@ function approachTarget(s:Save,option:ActionOption){
 export function legalActions(s:Save):ActionOption[]{ return offeredActions(s).map(a=>withOdds(s,a)); }
 function offeredActions(s:Save):ActionOption[]{
  if(chimeStage(s)!=='road')return chimeActions(s);
- const actions=[...baseActions(s),...checkInActions(s),...counterweightActions(s),...parleyActions(s),...scritActions(s),...indexActions(s),...infirmaryActions(s),...courierActions(s),...inkActions(s)];
- return s.tactical?[...actions.filter(a=>a.id!=='rest'&&a.id!=='exp_rest'&&!a.id.startsWith('campheal:')&&a.id!=='potion'),...logisticsActions(s),...advancementActions(s),...questActions(s),...sideActions(s),...explorationHealingActions(s)]:actions;
+ const side=sideActions(s);
+ const actions=[...baseActions(s,side),...checkInActions(s),...counterweightActions(s),...parleyActions(s),...scritActions(s),...indexActions(s),...infirmaryActions(s),...courierActions(s),...inkActions(s)];
+ return s.tactical?[...actions.filter(a=>a.id!=='rest'&&a.id!=='exp_rest'&&!a.id.startsWith('campheal:')&&a.id!=='potion'),...logisticsActions(s),...advancementActions(s),...questActions(s),...side,...explorationHealingActions(s)]:actions;
 }
-function baseActions(s:Save):ActionOption[]{
+function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
  if(s.tactical&&s.mode==="combat")return tacticalActions(s);
  const a:ActionOption[]=[];
  const h=s.party[0]!;
@@ -288,7 +294,8 @@ function baseActions(s:Save):ActionOption[]{
    if(!f[`${prefix}:rest`])a.push(opt('exp_rest','Rest with your companions','Recover health and focus; the sheltered rest is available once.','rest','camp'));
    const letter=offeredLetter(s);
    if(letter)a.push(...chimeActions(s));
-   a.push(opt('exp_next',EXPEDITION.at(-1)!.id===s.sceneId?'Finish the campaign':'Continue the descent',closes('Travel onward. What you chose here goes with you.',letter?['Nell’s delivery at '+letter.title]:[]),'move','encounter',undefined,undefined,undefined,!!letter));
+   const leaving=[...(letter?['Nell’s delivery at '+letter.title]:[]),...expeditionQuestLoss(side)];
+   a.push(opt('exp_next',EXPEDITION.at(-1)!.id===s.sceneId?'Finish the campaign':'Continue the descent',closes('Travel onward. What you chose here goes with you.',leaving),'move','encounter',undefined,undefined,undefined,leaving.length>0));
   }
   return a;
  }
@@ -296,19 +303,21 @@ function baseActions(s:Save):ActionOption[]{
   const guest=meetingActions(s);a.push(...guest);
   if(!f.tracks)inspect("tracks","tracks","Inspect tracks",10-chimeHelp(s));
   if(!f.rested&&s.party.every((x)=>x.rations>0)){ const lost=rationLoss(s,s.party.length); a.push(opt("rest","Rest at camp",closes("Consume one ration per character; fully restore health and focus. This takes a while.",lost),"rest","camp",undefined,undefined,undefined,lost.length>0,),); }
-  a.push(opt("enter","Descend into the relay",closes("Leave the camp and enter the counterweight hall.",guest.length?["the chance to ask Nell about her passenger"]:[]),"move","entrance",undefined,undefined,undefined,!!guest.length));
+  const leaving=[...(guest.length?['the chance to ask Nell about her passenger']:[]),...openingQuestLoss(s)];
+  a.push(opt("enter","Descend into the relay",closes("Leave the camp and enter the counterweight hall.",leaving),"move","entrance",undefined,undefined,undefined,leaving.length>0));
   break;}
-  case"hall":
+  case"hall":{
   if(!f.plate&&!f.trapSpent)inspect("inspect","floor","Inspect floor",13-chimeHelp(s));
   if(f.plate&&!f.trapSpent)for(const actor of s.party.filter((x)=>x.hp>0))if(!attempted(s,`disarm:${actor.id}`))a.push(opt(`disarm:${actor.id}`,`Disarm plate · ${actor.name}`,"Agility DC 13. Failure triggers 1d6 damage and raises alarm.","disarm","floor",actor.id,13,"agility",true,),);
-  a.push(opt("ledge","Take the side ledge","A safe longer route. This takes a long while.","move","ledge",),);
-  a.push(opt("cautious","Cross cautiously","This takes a while. When undiscovered, one Insight DC13 check can detect the trap and halt travel.","move","floor",),);
-  a.push(opt("quick","Cross quickly",f.trapSpent?"The spent mechanism is safe. This is quick.":"This is quick. An active pressure plate may trigger.","move","floor",undefined,undefined,undefined,!f.trapSpent,),);
+  const leaving=openingQuestLoss(s),cautious=canHaltInHall(s)?leaving.map(item=>item+' if you leave the hall'):leaving;
+  a.push(opt("ledge","Take the side ledge",closes("A safe longer route. This takes a long while.",leaving),"move","ledge",undefined,undefined,undefined,leaving.length>0));
+  a.push(opt("cautious","Cross cautiously",closes("This takes a while. When undiscovered, one Insight DC13 check can detect the trap and halt travel.",cautious),"move","floor",undefined,undefined,undefined,cautious.length>0));
+  a.push(opt("quick","Cross quickly",closes(f.trapSpent?"The spent mechanism is safe. This is quick.":"This is quick. An active pressure plate may trigger.",leaving),"move","floor",undefined,undefined,undefined,!f.trapSpent||leaving.length>0));
   if(!f.maintenance)inspect("chain","chain","Study the mechanism",10);
-  break;
+  break;}
   case"cookfire":
   if(s.tactical?canSpeakToScrit(s):!f.passage){ if(!f.fed&&s.party.some((x)=>x.rations>0))a.push(opt("offer","Offer a ration","Give one party ration for peaceful passage. No roll.","offer","scrit",),); if(!f.scritTalk)a.push(opt("scrit-talk","Talk to Scrit","Ask the cook what brought the goblins here. No roll.","talk","scrit",),); }
-  if(f.passage){ const leaving=s.tactical&&canSpeakToScrit(s)?scritLoss(s):[]; a.push(opt("prison","Continue to the prison",closes("Follow the passage beyond the cookfire.",leaving),"move","passage",undefined,undefined,undefined,leaving.length>0,),); break; }
+  if(f.passage){ const leaving=s.tactical&&canSpeakToScrit(s)?[...scritLoss(s),...openingQuestLoss(s)]:[]; a.push(opt("prison","Continue to the prison",closes("Follow the passage beyond the cookfire.",leaving),"move","passage",undefined,undefined,undefined,leaving.length>0,),); break; }
   if(h.hp>0&&f.tracks&&!f.persuadeFailed)a.push(opt("persuade","Mention the captive tracks",closes("Use your evidence to argue for passage. Presence DC13; failure raises alarm.",s.tactical?[]:scritLoss(s),"Success"),"persuade","guards","hero",13,"presence",true,),);
   const decoy=chapterRoller(s,"agility","distract");
   if(decoy&&!f.distractTried)a.push(opt("distract","Distract the guards",closes("Agility DC13. Success gains passage, but no supplies. Failure raises alarm.",scritLoss(s),"Success"),"distract","guards",decoy.id,13,"agility",true,),);
@@ -322,7 +331,7 @@ function baseActions(s:Save):ActionOption[]{
    a.push(opt("force","Break open the gate",closes("Free the courier without a roll. This is quick, but the noise raises the alarm.",f.alarm?[]:["a quiet approach to Vark (an extra sentry joins him, and the alarm can no longer be called off)"]),"force","gate",undefined,undefined,undefined,true,),);
   }
   if(!s.inventory.ledger)a.push(opt("ledger","Read the ledger","Discover where the missing supplies were sent.","inspect","ledger",),);
-  a.push(opt("bell","Enter the bell chamber",f.rescued?"Take the courier’s testimony to Vark.":closes("Leave the courier behind and confront Vark.",["the courier’s testimony and any negotiated seal transfer with Vark"]),"move","bell",undefined,undefined,undefined,!f.rescued,),);
+  a.push(opt("bell","Enter the bell chamber",f.rescued?"Take the courier’s testimony to Vark.":closes("Leave the courier behind and confront Vark.",["the courier’s testimony and any negotiated seal transfer with Vark",...openingQuestLoss(s)]),"move","bell",undefined,undefined,undefined,!f.rescued,),);
   break;
   case"bell":{
    const parley=h.hp>0&&f.rescued&&f.sealKnowledge?["the negotiated seal transfer"]:[];
@@ -395,23 +404,24 @@ export function publicSave(s:Save):PublicSave{
   const passage=scene.entities.find(e=>e.id==='passage');
   if(passage)passage.open=true;
  }
- if(s.tactical&&sceneId==='cookfire'&&s.mode==='explore'&&flags.passage&&canSpeakToScrit(s)){
-  scene.objective='Speak with Scrit or continue to the captive courier.';
-  scene.description=flags.fed?'Scrit tends the shared meal. The guards have granted passage to the prison; the cook is willing to talk before you leave.':'The guards have lowered their spears and handed over the prison key. Scrit waits beside his thin pot of soup.';
- }
- if(sceneId==='cookfire'&&s.mode==='explore'&&flags.fed){
-  const cook=scene.entities.find(e=>e.id==='scrit')!;
-  cook.name='Scrit, camp cook';cook.description='Scrit shares the donated food around the cookfire.';
-  scene.mealShared=true;
-  if(!s.tactical){scene.objective='Continue through the open prison passage.';scene.description='Scrit stirs the shared meal. At a nod from the cook, the guards step aside.';}
+ if(sceneId==='cookfire'&&cookfireCleared(s)){
+  scene.entities=scene.entities.filter(e=>!['scrit','guards'].includes(e.id));
+  scene.description='The guards have fallen. Scrit has fled deeper into the relay. The passage to the prison is clear.';
+  scene.objective='Continue through the open prison passage.';
+ }else if(sceneId==='cookfire'&&s.mode==='explore'&&flags.passage){
+  const peaceful=canSpeakToScrit(s),talk=s.tactical&&peaceful&&(!flags.scritTalk||scritActions(s).length>0);
+  scene.objective=talk?'Speak with Scrit or continue to the captive courier.':'Continue through the open prison passage.';
+  if(flags.fed){
+   const cook=scene.entities.find(e=>e.id==='scrit')!;
+   cook.name='Scrit, camp cook';cook.description='Scrit shares the donated food around the cookfire.';
+   scene.mealShared=true;
+   scene.description=talk?'Scrit tends the shared meal. The guards have granted passage to the prison; the cook is willing to talk before you leave.':'Scrit stirs the shared meal. At a nod from the cook, the guards step aside.';
+  }else scene.description=peaceful?'The guards have lowered their spears and handed over the prison key. Scrit waits beside his thin pot of soup.':'Sparks scatter across the hearth. The guards beat them out while the passage to the prison stands open.';
  }
  if(s.mode==='combat'){
   scene.entities=scene.entities.filter(e=>!['guards','vark'].includes(e.id));
   if(s.chime)scene.objective=flags.retreatRequested?'Gather at the entrance. Each standing companion must reach it.':s.party[0].hp===0?'Let your companions act. They can still get you back on your feet.':s.tactical?'Hold the field. Move on the grid and use your action before ending the turn.':'Bring down the defenders or gather at the exit to retreat.';
  }
- // Existing saves also retain the defeated guards, so this survives reloads without a migration.
- const guardsDefeated=flags.guardsDefeated||(sceneId==='cookfire'&&s.enemies.length>0&&s.enemies.every(e=>e.hp===0));
- if(sceneId==='cookfire'&&guardsDefeated){ scene.entities=scene.entities.filter(e=>!['scrit','guards'].includes(e.id)); scene.description='The guards have fallen. Scrit has fled deeper into the relay. The passage to the prison is clear.'; scene.objective='Continue through the open prison passage.'; }
  const recap=campaignRecap(s),chapters=chapterRecaps(s),journey=projectChime(s,scene);
  if(journey?.stage==='road')placeGuest(s,scene);
  // A failed bargain changes the ferryman's offer. He still waits at the last landing.
@@ -535,7 +545,6 @@ const PLATE="A pressure plate is connected to the wall slits. The side ledge avo
 const HALT="You halt at a hidden pressure plate. The side ledge avoids it.";
 const MAINTENANCE="A relay diagram marks a maintenance entrance into the bell chamber.";
 const GUARDS_YIELD="The guards lower their spears and hand over the gate key.";
-const DISTRACTED="Mira knocks a pot into the fire. You slip past while the guards stamp out the sparks.";
 const JAMMED="The lock jams. You can still break the gate.";
 const COURIER="The rescued courier testifies that Vark is containing a dangerous force, not ringing the bell to summon an army.";
 const SEAL_TRANSFER="Vark studies the courier’s testimony, then nods. Together, you transfer the seal without breaking its ward.";
@@ -915,7 +924,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
    s.ticks+=4;
    trust(s,"mira","warning");
    enterScene(s,"cookfire");
-  }else if(kind==="cautious"&&!f.plate&&!f.trapSpent&&!f.cautionTried){
+  }else if(kind==="cautious"&&canHaltInHall(s)){
    f.cautionTried=true;
    s.ticks+=2;
    if(check(s,dice,leader,"insight",13,"inspect","Cautious crossing",{pass:HALT,fail:trapProse(leader)},)){
@@ -949,10 +958,12 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
   }else if(kind==="distract"){
    f.distractTried=true;
    f.guardsDistracted=false;
-   if(check(s,dice,chapterRoller(s,"agility","distract")!,"agility",13,"distract","Distract the guards",{pass:DISTRACTED,fail:"The guards do not take the bait."})){
+   const decoy=s.party.find(member=>member.id===option.actorId)!;
+   const pass=(decoy.id==="hero"?"You knock":decoy.name+" knocks")+" a pot into the fire. You slip past while the guards stamp out the sparks.";
+   if(check(s,dice,decoy,"agility",13,"distract","Distract the guards",{pass,fail:"The guards do not take the bait."})){
     f.passage=true;
     f.guardsDistracted=true;
-    log(s,DISTRACTED,"mira",[],"authored",);
+    log(s,pass,decoy.id,[],"authored");
    }else f.alarm=true;
   }else if(kind==="scrit-talk"){
    f.scritTalk=true;

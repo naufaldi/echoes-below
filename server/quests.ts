@@ -1,4 +1,5 @@
 import {SIDE_ADVENTURES,sideNextMeeting} from './side-adventures.js';
+import {canSpeakToScrit} from './scrit-inquiry.js';
 import {EXPEDITION} from '../shared/campaign.js';
 import type {QuestProgress} from '../shared/quests.js';
 import type {ActionOption} from '../shared/types.js';
@@ -44,22 +45,44 @@ export function questProgress(s:Save):QuestProgress[]{
   const nextMeeting=adventure?sideNextMeeting(s,adventure):undefined;
   const deadline=nextMeeting?6+EXPEDITION.findIndex(room=>room.id===nextMeeting):Math.min(q.end,...tasks.filter((_,i)=>!steps[i].done).map(task=>task.until??q.end));
   let status:QuestProgress['status']=old?.status==='declined'?'declined':steps.every(task=>task.done)?'completed':(current>deadline||current===deadline&&s.mode==='complete')?'missed':'active';
+  // Some choices close the last opportunity before the party leaves the room.
+  if(status==='active'&&q.id==='relay-mercy'&&s.sceneId==='cookfire'&&(!canSpeakToScrit(s)||!s.flags.fed&&!s.party.some(a=>a.rations>0)))status='missed';
+  if(status==='active'&&q.id==='relay-trail'&&s.sceneId==='approach'&&!s.flags.tracks&&s.party.every(a=>s.attempts.includes('tracks:'+a.id)))status='missed';
   if(old?.status==='completed'||old?.status==='missed')status=old.status;
   return{id:q.id,title:q.title,chapter:q.chapter,kind:q.kind,status,steps,reward:q.kind==='side'?'2 camp rations · awarded once':'Story XP is awarded by discoveries and encounters.'};
  });
+}
+/** Only warn about a public objective that is still open and due in this room. */
+export function openingQuestLoss(s:Save):string[]{
+ if(!s.tactical)return [];
+ const here=position(s),quest=openingQuests.find(q=>q.kind==='side'&&q.start<=here&&here<=q.end);
+ if(!quest)return [];
+ const progress=questProgress(s).find(q=>q.id===quest.id);
+ return progress?.status==='active'&&quest.steps.some((step,i)=>(step.until??quest.end)===here&&!progress.steps[i].done)?['the chance to finish '+progress.title]:[];
+}
+/** A meeting expires on departure. Two possible answers still close just one quest. */
+export function expeditionQuestLoss(meetings:ActionOption[]):string[]{
+ if(!meetings.length)return [];
+ return SIDE_ADVENTURES.filter(a=>meetings.some(option=>option.targetId==='side:'+a.id))
+  .map(a=>'the chance to finish '+QUESTS.find(q=>q.id===a.questId)!.title);
 }
 export function updateQuests(s:Save,previous:Save){
  if(!s.tactical)return;
  const before=questProgress(previous);s.quests=questProgress(s);
  for(const q of s.quests){
   if(q.status!=='completed'||before.find(old=>old.id===q.id)?.status==='completed')continue;
-  if(q.kind==='side'&&!s.flags[`quest-reward:${q.id}`]){s.flags[`quest-reward:${q.id}`]=true;s.party[0].rations+=2;log(s,`Quest complete: ${q.title}. The party secures two camp rations.`);}
-  else if(q.kind==='main')log(s,`Quest complete: ${q.title}.`);
+  const rations=q.kind==='side'?2:0;
+  if(rations){
+   if(s.flags[`quest-reward:${q.id}`])continue;
+   s.flags[`quest-reward:${q.id}`]=true;s.party[0].rations+=rations;
+  }
+  const title=q.title,stop=/[.!?]$/.test(title)?'':'.';
+  log(s,`Quest complete: ${title}${stop}`+(rations?' The party secures two camp rations.':''),'dm',[],'rules',undefined,undefined,undefined,{questAward:{title,rations}});
  }
 }
 export function questActions(s:Save):ActionOption[]{
  if(!s.tactical||s.mode!=='explore'||s.companionStoryId)return[];
- return questProgress(s).filter(q=>q.kind==='side'&&q.status==='active').map(q=>({id:`quest:decline:${q.id}`,label:`Leave aside: ${q.title}`,kind:'quest',description:'Leave this optional objective aside for this save. The main story remains available; this quest will not grant its bonus supplies.'}));
+ return questProgress(s).filter(q=>q.kind==='side'&&q.status==='active').map(q=>({id:`quest:decline:${q.id}`,label:`Leave “${q.title}” aside`,kind:'quest',description:'You can still follow the main story. You won’t be able to return to this request or earn its two camp rations.',dangerous:true}));
 }
 export function declineQuest(original:Save,id:string):Save{
  return resolveOffered(original,id,questActions,'QUEST_UNAVAILABLE','That optional quest can no longer be declined.',s=>{

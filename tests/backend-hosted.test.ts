@@ -1,4 +1,4 @@
-import {test} from 'node:test';
+import {test,type TestContext} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -6,6 +6,9 @@ import {planningOnce} from '../hosted/planning-once.js';
 import worker from '../hosted/worker.js';
 import {Store,type Database,type Statement} from '../hosted/db.js';
 import {reserve} from '../hosted/ai.js';
+import {buildApp} from '../server/app.js';
+import {narrationEntries} from '../client/session.js';
+import type {PublicSave} from '../shared/types.js';
 class DB implements Database{
  sql=new DatabaseSync(':memory:');constructor(){for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())this.sql.exec(readFileSync('drizzle/'+file,'utf8'));}
  prepare(query:string):Statement{let values:unknown[]=[];const self=this;return {bind(...args){values=args;return this;},async first<T>(){return (self.sql.prepare(query).get(...values as never[])??null) as T|null;},async all<T>(){return{results:self.sql.prepare(query).all(...values as never[]) as T[]};},async run(){const result=self.sql.prepare(query).run(...values as never[]);return{meta:{changes:Number(result.changes)}};}};}
@@ -13,6 +16,86 @@ class DB implements Database{
 }
 async function client(db:DB,key?:string){const env={DB:db,OPENAI_API_KEY:key,ASSETS:{async fetch(){return new Response('game');}}};let cookie='',csrf='';return {async request(path:string,body?:unknown){const response=await worker.fetch(new Request('https://game.test'+path,{method:body===undefined?'GET':'POST',headers:{cookie,'Content-Type':'application/json','x-csrf-token':csrf,Origin:'https://game.test'},body:body===undefined?undefined:JSON.stringify(body)}),env);if(path==='/api/session'){cookie=response.headers.get('set-cookie')!.split(';')[0];const d=await response.clone().json() as {csrfToken:string};csrf=d.csrfToken;}return{status:response.status,data:await response.json() as any};}};}
 const input={name:'Aria',classId:'cleric',raceId:'elf',backgroundId:'envoy',appearanceId:'moon'};
+
+async function localClient(t:TestContext){
+ const app=await buildApp({database:':memory:',ai:false,dice:n=>n});
+ t.after(()=>app.close());
+ const csrf=(await app.inject({url:'/api/session'})).json().csrfToken;
+ return {async request(url:string,body?:object){
+  const response=await app.inject({url,method:body===undefined?'GET':'POST',headers:{'x-csrf-token':csrf},payload:body});
+  return {status:response.statusCode,data:response.json()};
+ }};
+}
+
+test('hosted creation and replay share the last slot without hiding another adventure',async t=>{
+ // D1 serializes write batches. Let both requests race up to that boundary.
+ class Serial extends DB {
+  queue:Promise<unknown>=Promise.resolve();
+  override batch(statements:Statement[]){
+   const next=this.queue.then(()=>super.batch(statements));
+   this.queue=next.catch(()=>undefined);
+   return next;
+  }
+ }
+ const db=new Serial();t.after(()=>db.sql.close());
+ const {request}=await client(db);
+ await request('/api/session');
+ const original=(await request('/api/saves',input)).data as PublicSave;
+ const branch='/api/saves/'+original.id+'/checkpoints/'+original.checkpoints[0]!.id+'/restore';
+ for(let i=1;i<29;i++)assert.equal((await request('/api/saves',input)).status,200);
+ const race=await Promise.all([request(branch,{}),request('/api/saves',input)]);
+ assert.deepEqual(race.map(r=>r.status).sort(),[200,429]);
+ assert.equal((await request(branch,{})).status,429);
+ assert.equal((await request('/api/saves',input)).status,429);
+ const library=(await request('/api/saves')).data.saves as {id:string}[];
+ assert.equal(library.length,30);assert(library.some(s=>s.id===original.id));
+ assert.equal(db.sql.prepare('SELECT count(*) AS n FROM checkpoints').get()!.n,30);
+ assert.deepEqual((await request('/api/saves/'+original.id)).data,original);
+ const other=await client(db);await other.request('/api/session');
+ assert.equal((await other.request('/api/saves',input)).status,200);
+ assert.equal((await other.request(branch,{})).status,404);
+});
+for(const hosted of [false,true])test(`${hosted?'Hosted':'Local'} checkpoint restores keep the journal without replaying its rolls`,async t=>{
+ const db=hosted?new DB():undefined;
+ if(db)t.after(()=>db.sql.close());
+ const {request}=db?await client(db):await localClient(t);
+ if(db)await request('/api/session');
+ async function save(url:string,body?:object):Promise<PublicSave>{
+  const r=await request(url,body);assert.equal(r.status,200,url);return r.data;
+ }
+ const act=(s:PublicSave,actionId:string)=>save('/api/saves/'+s.id+'/actions',{commandId:crypto.randomUUID(),expectedRevision:s.revision,actionId});
+ const restore=(s:PublicSave,id=s.checkpoints.at(-1)!.id)=>'/api/saves/'+s.id+'/checkpoints/'+id+'/restore';
+ let source=await save('/api/saves',input);
+ for(const id of ['tracks:hero','enter','quick'])source=await act(source,id);
+ assert.ok(source.presentation?.some(f=>f.log.rolls.length));
+ const current=await act(source,'offer');
+ assert.equal((await request(restore(source),{campaignId:crypto.randomUUID()})).status,400);
+ assert.equal((await request('/api/saves')).data.saves.length,1);
+ const since=Date.now(),branch=await save(restore(source),{});
+ assert.notEqual(branch.id,source.id);assert.equal(branch.revision,0);
+ assert.deepEqual(branch.presentation,[]);
+ assert.ok(Date.parse(branch.createdAt)>=since);assert.equal(branch.createdAt,branch.updatedAt);
+ assert.equal(branch.name,'Restored · Aria');assert.deepEqual(branch.party,source.party);
+ assert.equal(branch.checkpoints.length,1);assert.equal(branch.checkpoints[0].label,source.scene.title);
+ assert.ok(!source.checkpoints.some(c=>c.id===branch.checkpoints[0].id));
+ assert.deepEqual(branch.logs.slice(0,-1),source.logs.map(l=>({...l,revision:0})));
+ assert.match(branch.logs.at(-1)!.text,/return to an earlier moment/);
+ assert.ok(!('campaignId' in branch));assert.deepEqual(await save('/api/saves/'+branch.id),branch);
+ assert.equal((await request(restore(branch,source.checkpoints.at(-1)!.id),{})).status,404);
+ const next=await act(branch,'offer');assert.equal(next.revision,1);
+ const entries=narrationEntries(next);assert.ok(entries.length);
+ assert.ok(entries.every(l=>!source.logs.some(old=>old.id===l.id)&&!l.rolls.length));
+ const nested=await save(restore(next),{});assert.equal(nested.name,branch.name);
+ assert.deepEqual(await save('/api/saves/'+source.id),current);
+ if(db){
+  const other=await client(db);await other.request('/api/session');
+  assert.equal((await other.request(restore(next),{})).status,404);
+  assert.equal((await other.request('/api/saves/'+nested.id)).status,404);
+  const stored=db.sql.prepare('SELECT body FROM saves WHERE id=?').get(nested.id)!;
+  assert.equal(JSON.parse(stored.body as string).campaignId,source.id);
+  assert.equal(db.sql.prepare('SELECT COUNT(*) AS n FROM budgets').get()!.n,0);
+ }
+});
 test('hosted save ownership, duplicate requests, stale updates and checkpoint branches are isolated',async()=>{const db=new DB(),a=await client(db),b=await client(db);await a.request('/api/session');await b.request('/api/session');const created=await a.request('/api/saves',input);assert.equal(created.status,200);const save=created.data;assert.equal((await b.request('/api/saves/'+save.id)).status,404);assert.equal((await b.request('/api/saves')).data.saves.length,0);const cmd={commandId:crypto.randomUUID(),expectedRevision:0,actionId:'enter'};const first=await a.request(`/api/saves/${save.id}/actions`,cmd),duplicate=await a.request(`/api/saves/${save.id}/actions`,cmd);assert.equal(first.status,200);assert.deepEqual(first.data,duplicate.data);assert.equal((await a.request(`/api/saves/${save.id}/actions`,{...cmd,commandId:crypto.randomUUID()})).status,409);const checkpoint=first.data.checkpoints.at(-1);const restored=await a.request(`/api/saves/${save.id}/checkpoints/${checkpoint.id}/restore`,{});assert.equal(restored.status,200);assert.notEqual(restored.data.id,save.id);assert.equal((await b.request(`/api/saves/${save.id}/checkpoints/${checkpoint.id}/restore`,{})).status,404);db.sql.close();});
 test('sponsored budget reservations reject over-cap requests without partially charging other buckets',async()=>{const db=new DB(),store=new Store(db,'visitor');await reserve(store,.12);await reserve(store,.12);await assert.rejects(reserve(store,.12));const rows=db.sql.prepare('SELECT * FROM budgets').all();assert.equal(rows.length,3);for(const row of rows)assert.equal(row.reserved,.24);const other=new Store(db,'other');await reserve(other,.12);assert.equal(db.sql.prepare("SELECT reserved FROM budgets WHERE id='lifetime'").get()!.reserved,.36);db.sql.close();});
 test('hosted local-provider dialogue is stored only under its owner and never changes rules state',async()=>{const db=new DB(),a=await client(db),b=await client(db);await a.request('/api/session');await b.request('/api/session');const save=(await a.request('/api/saves',input)).data;const d=await a.request(`/api/saves/${save.id}/dialogue/local`,{speaker:'mira',text:'Hello',reply:'Keep your lantern close.'});assert.equal(d.status,200);assert.equal((await a.request(`/api/saves/${save.id}/dialogues`)).data.history.length,1);assert.equal((await b.request(`/api/saves/${save.id}/dialogues`)).status,404);assert.equal((await a.request('/api/saves/'+save.id)).data.revision,0);db.sql.close();});

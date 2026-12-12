@@ -6,11 +6,13 @@ const questions={
  captive:{label:'Ask what Scrit knows about the prisoner',text:'“A courier counted the sacks and called them raid supplies,” Scrit says. “Vark ordered the gate locked. I brought water. I should have brought a key.” One guard looks into the fire. “That guard carries the key now. Feed the camp and I can persuade him to give it up. The alarm is another matter: he fears Vark will punish him for ignoring it.”',fact:'Scrit witnessed Vark ordering the courier imprisoned. He brought the prisoner water and says the guards fear punishment for disregarding an alarm.'},
  ward:{label:'Ask why Vark refuses to leave the bell',text:'Scrit lowers his voice. “He took the night watch when the old keeper vanished. Something below presses against the seal. You can hear it when the brace shakes.” He draws a ring in the ash, then keeps his finger inside it. “Do not pull it out. Find someone who can keep it seated. Vark knows the work, but that does not give him the right to lock people away.”',fact:'Scrit explains that the seated resonance seal restrains a force beneath the relay. A keeper must support it; removing it carelessly risks releasing the force.'},
 };
+// Early saves recorded fallen guards in the encounter before the flag existed.
+export const cookfireCleared=(s:Save)=>!!s.flags.guardsDefeated||(s.sceneId==='cookfire'&&s.enemies.length>0&&s.enemies.every(e=>e.hp===0));
 // Old curated saves recorded the attempt, not its result. A peaceful transfer
 // of the key or food distinguishes negotiated passage from slipping away.
 export function canSpeakToScrit(s:Save):boolean{
  const distracted=s.flags.guardsDistracted??Boolean(s.flags.distractTried&&s.flags.passage&&!s.flags.fed&&!s.inventory.guardKey);
- return !s.flags.guardsDefeated&&!distracted;
+ return !cookfireCleared(s)&&!distracted;
 }
 export function scritActions(s:Save):ActionOption[]{
  if(!s.tactical||s.mode!=='explore'||s.sceneId!=='cookfire'||s.party[0].hp<=0||s.companionStoryId||!s.flags.scritTalk||!canSpeakToScrit(s))return[];

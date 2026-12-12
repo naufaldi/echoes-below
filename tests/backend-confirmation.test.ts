@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {splitCloses,strongConfirmation,confirmationFor,freeAction} from '../client/confirmation.js';
+import {decisionNote,splitCloses,strongConfirmation,confirmationFor,freeAction} from '../client/confirmation.js';
 import {closes,createSave,publicSave} from '../server/game.js';
 import type {ActionOption} from '../shared/types.js';
 const action=(description:string,dangerous?:boolean):ActionOption=>({id:'x',label:'X',description,kind:'interact',actorId:'hero',...(dangerous?{dangerous}:{})});
@@ -31,4 +31,27 @@ test('companion check-ins are free; checks stay light; costly or branch-closing 
  // #96: a conversation and a chest search roll nothing, spend nothing and close nothing, so they commit directly too.
  assert.equal(confirmationFor({...action('A private conversation with Mira.'),id:'bond_begin:x'}),'none');
  assert.equal(confirmationFor({...action('Recover one healing potion.'),id:'loot_cache',kind:'inspect'}),'none');
+});
+
+test('first crossing explains the skipped road without suggesting a failed roll',()=>{
+ const a=(id:string,lost:string[])=>({...action(closes('Follow the sound.',lost)),id});
+ assert.deepEqual(decisionNote(a('chime:go:belfry',['The Dead Letter Office'])),{title:'One stop at this crossing',lines:['You’ll skip “The Dead Letter Office” on this journey.'],accept:'Take this road',back:'Go back'});
+ assert.deepEqual(decisionNote(a('chime:pass',['The Rain Belfry','The Dead Letter Office']))?.lines,['You’ll skip “The Rain Belfry” and “The Dead Letter Office” on this journey.']);
+ assert.equal(decisionNote(action('Go into the hall.')),undefined);
+ const guide=decisionNote(a('chime:ask:oren',['Mira’s help here']))!;
+ assert.equal(guide.accept,'Ask Oren');assert.match(guide.lines[0],/Mira will sit out this attempt/);
+});
+
+test('branch copy preserves every disclosed opportunity and the condition for losing it',()=>{
+ const a=(id:string,lost:string[],when?:'Success'|'Victory')=>({...action(closes('Continue.',lost,when)),id});
+ const q='the chance to finish More than enemies';
+ const camp=decisionNote(a('enter',['the chance to ask Nell about her passenger','the chance to finish A trail worth following']))!;
+ assert.deepEqual([camp.accept,camp.back],['Descend now','Stay in camp']);
+ assert.match(camp.lines[0],/Nell is still at camp/);assert.match(camp.lines[1],/“A trail worth following”/);
+ const prison=decisionNote(a('bell',['the courier’s testimony and any negotiated seal transfer with Vark',q]))!;
+ assert.match(prison.lines[0],/courier’s testimony/);assert.match(prison.lines[1],/“More than enemies”/);
+ const archive=decisionNote(a('exp_next',['Nell’s delivery at The pigeon loft','the chance to finish The cost of remembrance']))!;
+ assert.deepEqual(archive.lines,['You’ll miss Nell’s delivery at The pigeon loft.','You won’t be able to finish “The cost of remembrance”.']);
+ assert.equal(decisionNote(a('distract',[q],'Success'))?.title,'If the check succeeds');
+ assert.equal(decisionNote(a('fight',[q],'Victory'))?.title,'If you win the fight');
 });

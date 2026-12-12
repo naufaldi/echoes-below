@@ -1,5 +1,5 @@
-import type {Actor,Entity} from '../shared/types.js';
-import {stockDetail,archiveSideNpcSlot,characterPresentation,previewCharacterUrl} from './character-preview.js';
+import type {Actor,Entity,PublicSave} from '../shared/types.js';
+import {stockDetail,sideSpeakerId,sideNpcSlot,characterPresentation,previewCharacterUrl} from './character-preview.js';
 /** Portrait rules from CHARACTERS.md §6: one rendered snapshot per look, with optional painted overrides for named characters. */
 export const PORTRAIT_EXPRESSIONS=['neutral','smile','worried','angry','hurt'] as const;
 export type PortraitExpression=typeof PORTRAIT_EXPRESSIONS[number];
@@ -24,15 +24,20 @@ export function manifestFiles(manifest:unknown):Set<string>{const files=(manifes
 const EXPRESSION_CLIPS:Record<PortraitExpression,string[]>={neutral:[],smile:['Victory','Nod'],worried:['Worried'],angry:['Shake'],hurt:['Hit']};
 export function expressionClip(names:string[],expression:PortraitExpression):string|undefined{for(const c of EXPRESSION_CLIPS[expression]){const match=names.find(n=>n.split('|').some(part=>part.toLowerCase()===c.toLowerCase()));if(match)return match;}}
 /** The look of whoever is speaking: a party member or enemy by id, otherwise a scene NPC with the same model rule the world uses. */
-export function portraitSubjectFor(id:string,save:{party:Actor[];enemies:Actor[];scene:{entities:Entity[]}}):PortraitSubject|null{
+export function portraitSubjectFor(id:string,save:{party:Actor[];enemies:Actor[];scene:{entities:Entity[]}}&Partial<Pick<PublicSave,'logs'|'revision'>>):PortraitSubject|null{
  const actor=[...save.party,...save.enemies].find(a=>a.id===id);if(actor)return actor;
  const npcs=save.scene.entities.filter(e=>e.kind==='npc');
  const npc=npcs.find(e=>e.id===id)??(id==='apprentice'?npcs.find(e=>e.id==='ink-apprentice'):undefined);
  if(npc)return npcPortraitSubject(npc);
- // These authored lines use display names, not actor ids. Match only a current NPC
- // on the explicit local preview; an investigation clue or completed quest never binds.
- const side=npcs.map(npcPortraitSubject).find(e=>e.name===id&&archiveSideNpcSlot(e)&&previewCharacterUrl(e));
- return side??null;
+ // A completed request removes the NPC from the room before its farewell is read.
+ // Only the current authored line can stand in for the departed speaker.
+ const resident=sideSpeakerId(id);
+ if(!resident)return null;
+ const present=npcs.find(e=>e.id===resident&&e.name===id);
+ if(present){const subject=npcPortraitSubject(present);return previewCharacterUrl(subject)?subject:null;}
+ if(!save.logs?.some(l=>l.revision===save.revision&&l.source==='authored'&&l.speaker===id))return null;
+ const subject:PortraitSubject={id:resident,name:id,entityKind:'npc',classId:'cleric',appearanceId:'ash',side:'party'};
+ return previewCharacterUrl(subject)?subject:null;
 }
 /** Neutral PNG rendered from the exact private rig for two authored Archive speakers.
  * No preview slot, no baked portrait. All other looks use the existing studio. */
@@ -40,11 +45,11 @@ export function privateStoryPortraitUrl(subject:PortraitSubject|undefined|null){
  if(!import.meta.env?.DEV||!subject)return;
  // The verified launcher pack contains models only. Use the live model portrait.
  if(new URLSearchParams(window.location.search).get('studio')==='local')return;
- const slot=archiveSideNpcSlot(subject);
- if(slot&&previewCharacterUrl(subject)==='/__echoes_character_review/'+slot+'.glb')return '/__echoes_character_review/'+slot+'-neutral.png';
+ const slot=sideNpcSlot(subject);
+ if((slot==='elian'||slot==='sera')&&previewCharacterUrl(subject)==='/__echoes_character_review/'+slot+'.glb')return '/__echoes_character_review/'+slot+'-neutral.png';
 }
 export function npcPortraitSubject(e:Entity){
- return {id:e.id,name:e.name,...(e.kind==='npc'&&archiveSideNpcSlot({id:e.id,name:e.name,entityKind:'npc'})?{entityKind:'npc' as const}:{}),classId:npcModelClass(e),appearanceId:npcAppearance(e),side:(e.id.startsWith('ally:')||e.id.startsWith('side:')?'party':'enemy') as Actor['side']};
+ return {id:e.id,name:e.name,...(e.kind==='npc'&&sideNpcSlot({id:e.id,name:e.name,entityKind:'npc'})?{entityKind:'npc' as const}:{}),classId:npcModelClass(e),appearanceId:npcAppearance(e),side:(e.id.startsWith('ally:')||e.id.startsWith('side:')?'party':'enemy') as Actor['side']};
 }
 export function npcModelClass(e:Pick<Entity,'id'|'modelClassId'>&Partial<Pick<Entity,'name'>>):Actor['classId']{
  if(e.id==='fork-ally'&&(e.name==='Scrit’s runner'||e.name==='Scrit’s cousin'))return 'goblin';

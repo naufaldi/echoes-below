@@ -143,7 +143,7 @@ export function projectChime(s:Save,scene:Scene):Journey|undefined{
  }
  if(!cur){
   scene.title=CROSSINGS[c.visits.length].title;scene.description=crossingText(s,c);
-  scene.objective='The two roads close behind you. You can only take one.';return view;
+  scene.objective='There’s time for one stop. Choose a place to visit or stay on the main road.';return view;
  }
  const site=SITES[cur.site];
  scene.title=site.title;scene.description=siteText(cur);

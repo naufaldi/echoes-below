@@ -3,7 +3,8 @@ import type {PublicSave} from '../shared/types';
 import {ReadControl,useReadingVoice} from './ReadingVoice';
 import type {CampaignRecap} from '../shared/endings';
 import Credits from './Credits';
-import {Overlay} from './Modal';
+import {Dialog,Overlay} from './Modal';
+import GameButton from './GameButton';
 import {endingParagraphs,pathTaken,recapRows} from './ending-recap';
 import {endingSlots,recordFound,type FoundEnding} from './endings-found';
 
@@ -24,14 +25,15 @@ function EndingCollection({found,current}:{found:FoundEnding[];current:string}){
 }
 /** Storage itself can be unreachable (blocked cookies); the page still shows this ending. */
 function remember(recap:CampaignRecap){const ending={id:recap.endingId,title:recap.title};try{return recordFound(localStorage,ending);}catch{return [ending];}}
-export default function EndingPage({save,recap,busy,active,onRead,onRestart}:{save:PublicSave;active:boolean;recap:CampaignRecap;busy:boolean;onRead:()=>void;onRestart:()=>void}){
+export default function EndingPage({save,recap,busy,active,onRead,onRestart,onRestore}:{save:PublicSave;onRestore:(checkpoint:string)=>void;active:boolean;recap:CampaignRecap;busy:boolean;onRead:()=>void;onRestart:()=>void}){
  // Recording is idempotent, so a repeated initialiser (Strict Mode) writes the same list.
  const[found]=useState(()=>remember(recap)),{depths}=pathTaken(save);
  const [letter,setLetter]=useState<number|null>(null),[credits,setCredits]=useState(false);
- const paragraphs=endingParagraphs(save,recap.title),player=useReadingVoice(paragraphs.map(text=>({text})),active&&!busy&&!credits&&letter===null);
+ const [room,setRoom]=useState('');
+ const paragraphs=endingParagraphs(save,recap.title),player=useReadingVoice(paragraphs.map(text=>({text})),active&&!busy&&!credits&&!room&&letter===null);
  const note=letter===null?undefined:recap.epilogues?.[letter];
- const post=useReadingVoice(note?[{text:note.text}]:[],active&&!busy&&!credits&&!!note);
- return <Overlay className="ending ending-page epilogue-page" labelledBy="ending-title">
+ const post=useReadingVoice(note?[{text:note.text}]:[],active&&!busy&&!credits&&!room&&!!note);
+ return <><Overlay className="ending ending-page epilogue-page" labelledBy="ending-title">
   <header className="ending-cover">
     <div className="eyebrow">THE DESCENT IS OVER</div>
     <h2 id="ending-title" tabIndex={-1}>{recap.title}</h2>
@@ -47,7 +49,9 @@ export default function EndingPage({save,recap,busy,active,onRead,onRestart}:{sa
      {letter===i&&<ReadControl player={post} small/>}<p>{entry.text}</p>
     </details>)}
    </section>}
-   <div className="ending-actions"><button className="primary" onClick={onRead}>Read your story →</button><Credits className="ending-quiet" onOpenChange={setCredits}/><button className="ending-quiet" disabled={busy} onClick={onRestart}>Begin another journey</button></div>
+   <div className="ending-actions"><button className="primary" onClick={onRead}>Read your story →</button>
+     {!!save.checkpoints.length&&<GameButton className="try-path" disabled={busy} onClick={()=>setRoom(save.checkpoints.at(-1)!.id)}>Try another path</GameButton>}
+     <Credits className="ending-quiet" onOpenChange={setCredits}/><button className="ending-quiet" disabled={busy} onClick={onRestart}>Begin another journey</button></div>
   </article>
   <aside className="ending-recap" aria-label="Your descent">
    <h3>Your descent</h3>
@@ -55,5 +59,18 @@ export default function EndingPage({save,recap,busy,active,onRead,onRestart}:{sa
    <ol className="ending-path" aria-label="The path you took">{depths.map(d=><li key={d.chapter} aria-label={`${d.label}, ${d.rooms.length} rooms`}><span className="ending-path-numeral">{d.numeral}</span><span className="ending-path-name">{d.name}</span><span className="ending-path-rooms" aria-hidden="true">{d.rooms.map(r=><i key={r.id} className={r.fork?'fork':undefined}/>)}</span></li>)}</ol>
    <EndingCollection found={found} current={recap.endingId}/>
   </aside>
- </Overlay>;
+ </Overlay>
+ {room&&<Dialog className="confirm revisit" labelledBy="revisit-title" initial="#return-room" onClose={()=>setRoom('')}>
+  <div className="eyebrow">Another path</div>
+  <h2 id="revisit-title">Where will you return?</h2>
+  <p id="revisit-note">Your party starts a separate adventure as they were when they reached this room. You can find “{recap.title}” and its letters under All adventures.</p>
+  <label className="field-label" htmlFor="return-room">Start from</label>
+  <select id="return-room" aria-describedby="revisit-note" value={room} onChange={e=>setRoom(e.target.value)}>
+   {save.checkpoints.map((c,i)=><option key={c.id} value={c.id}>{i+1} · {c.label.replace(/^Arrival: /,'')}</option>).reverse()}
+  </select>
+  <div className="modal-actions">
+   <GameButton onClick={()=>setRoom('')}>Keep reading</GameButton>
+   <GameButton className="primary" disabled={busy} onClick={()=>{setRoom('');onRestore(room);}}>Start this path</GameButton>
+  </div>
+ </Dialog>}</>;
 }

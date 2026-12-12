@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createSave,applyAction,legalActions,type Save} from '../server/game.js';
+import {createSave,applyAction,legalActions,publicSave,type Save} from '../server/game.js';
 import {CAMPAIGN_CONSEQUENCES} from '../server/campaign-consequences.js';
+import {SIDE_ADVENTURES} from '../server/side-adventures.js';
 import {CURATED_ENCOUNTERS} from '../server/encounters.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import {EXPEDITION} from '../shared/campaign.js';
@@ -57,8 +58,67 @@ test('tactical cookfire: fighting and distracting warn, while persuasion keeps S
 test('tactical: leaving the cookfire with Scrit unfed warns; Echo has nothing left to close',()=>{
  const passage=at(tactical(),'cookfire');passage.flags.tracks=true;const p=applyAction(passage,'persuade',win);
  warns(p,'prison',/Closes: .*ration to Scrit/);assert.ok(!has(applyAction(p,'prison',win),'offer'));
- quiet(applyAction(at(tactical(),'cookfire'),'offer',win),'prison');
+ quiet(applyAction(applyAction(at(tactical(),'cookfire'),'offer',win),'scrit-talk',win),'prison');
  const e=at(echo(),'cookfire');e.flags.tracks=true;quiet(applyAction(e,'persuade',win),'prison');
+});
+test('#165: Curated warns only while the trail can still be finished, including conditional hall travel',()=>{
+ const start=tactical();
+ warns(start,'enter',/Closes: the chance to finish A trail worth following\./);
+ quiet(applyAction(start,'quest:decline:relay-trail',win),'enter');
+ const exhausted=['tracks:hero','tracks:mira','tracks:oren'].reduce((s,id)=>applyAction(s,id,lose),start);
+ quiet(exhausted,'enter');
+ assert.equal(publicSave(exhausted).quests?.find(q=>q.id==='relay-trail')?.status,'missed');
+ const tracks=applyAction(start,'tracks:hero',win);
+ quiet(tracks,'enter');
+ const hall=applyAction(tracks,'enter',win);
+ for(const id of ['ledge','quick'])warns(hall,id,/Closes: the chance to finish A trail worth following\./);
+ warns(hall,'cautious',/A trail worth following if you leave the hall\./);
+ const halted=applyAction(hall,'cautious',win);
+ assert.equal(halted.sceneId,'hall');
+ warns(halted,'cautious',/A trail worth following\./);
+ for(const id of ['ledge','quick','cautious']){
+  quiet(applyAction(hall,'chain:hero',win),id);
+  quiet(applyAction(start,'enter',win),id);
+ }
+ const chime=createSave({name:'Piper',classId:'scout',appearanceId:'moon',backgroundId:'envoy',campaign:'seventh-chime',rulesVersion:CURATED_RULES_VERSION});
+ const camp=['chime:go:post','chime:people','chime:return'].reduce((s,id)=>applyAction(s,id,win),chime);
+ warns(camp,'enter',/Closes: the chance to ask Nell about her passenger; the chance to finish A trail worth following\./);
+ quiet(camp,'chime:meet:open');
+});
+test('#165: a meal before introductions leaves one quest step at the cookfire',()=>{
+ const fed=['enter','ledge','offer'].reduce((s,id)=>applyAction(s,id,win),tactical());
+ warns(fed,'prison',/Closes: the chance to finish More than enemies\./);
+ quiet(fed,'scrit-talk');
+ const status=(s:Save)=>publicSave(s).quests?.find(q=>q.id==='relay-mercy')?.status;
+ assert.equal(status(applyAction(fed,'prison',win)),'missed');
+ const declined=applyAction(fed,'quest:decline:relay-mercy',win);
+ quiet(declined,'prison');
+ assert.equal(status(applyAction(declined,'prison',win)),'declined');
+ const talked=applyAction(fed,'scrit-talk',win);
+ quiet(talked,'prison');
+ assert.equal(status(applyAction(talked,'prison',win)),'active');
+});
+test('#165: open passage agrees with the objective and available conversations after a check',()=>{
+ for(const make of [echo,tactical]){
+  const cook=['tracks:hero','enter','ledge'].reduce((s,id)=>applyAction(s,id,win),make());
+  const slipped=JSON.parse(JSON.stringify(applyAction(cook,'distract',win))),view=publicSave(slipped);
+  assert.equal(view.scene.entities.find(e=>e.id==='passage')?.open,true);
+  assert.match(view.scene.objective,/open prison passage/);assert.match(view.scene.description,/Sparks/);
+  assert.ok(has(slipped,'prison'));quiet(slipped,'prison');
+  if(view.quests){
+   assert.equal(view.quests.find(q=>q.id==='relay-mercy')?.status,'missed');
+   assert.ok(!has(slipped,'quest:decline:relay-mercy'));
+   assert.equal(publicSave(applyAction(cook,'distract',lose)).quests?.find(q=>q.id==='relay-mercy')?.status,'active');
+   const legacy=applyAction(cook,'fight',win);
+   legacy.mode='explore';legacy.flags.passage=true;legacy.enemies.forEach(e=>e.hp=0);
+   delete legacy.flags.guardsDefeated;
+   assert.equal(publicSave(legacy).quests?.find(q=>q.id==='relay-mercy')?.status,'missed');
+   assert.ok(!has(legacy,'scrit-talk')&&!has(legacy,'offer'));
+  }
+  const peace=applyAction(cook,'persuade',win),scene=publicSave(peace).scene;
+  assert.match(scene.description,/prison key/);
+  assert.match(scene.objective,make===echo?/open prison passage/:/Speak with Scrit/);
+ }
 });
 test('prison: leaving the courier behind warns that Vark cannot be negotiated with',()=>{
  for(const make of [echo,tactical]){
@@ -66,6 +126,47 @@ test('prison: leaving the courier behind warns that Vark cannot be negotiated wi
   const left=applyAction(s,'bell',win);assert.ok(!has(left,'negotiate'));
   const rescued=applyAction(s,'force',win);quiet(rescued,'bell');assert.ok(has(applyAction(rescued,'bell',win),'negotiate'));
  }
+});
+test('#171: leaving the courier behind also closes a live promise to Scrit',()=>{
+ const prison=['enter','ledge','scrit-talk','offer','prison'].reduce((s,id)=>applyAction(s,id,win),tactical());
+ warns(prison,'bell',/Closes: the courier’s testimony and any negotiated seal transfer with Vark; the chance to finish More than enemies\.$/);
+ assert.equal(publicSave(applyAction(prison,'bell',win)).quests?.find(q=>q.id==='relay-mercy')?.status,'missed');
+ const declined=applyAction(prison,'quest:decline:relay-mercy',win);
+ warns(declined,'bell',/Closes: the courier’s testimony and any negotiated seal transfer with Vark\.$/);
+ quiet(applyAction(prison,'unlock',win),'bell');
+});
+test('#171: each optional meeting warns once on departure and only while the step is available',()=>{
+ for(const adventure of SIDE_ADVENTURES){
+  let s=at(tactical(),adventure.start);
+  for(const scene of [adventure.start,adventure.investigate,adventure.finish]){
+   assert.equal(s.sceneId,scene);
+   s=applyAction(s,'exp_choice:1',win);
+   const quest=publicSave(s).quests!.find(q=>q.id===adventure.questId)!;
+   const meeting=legalActions(s).find(a=>a.targetId==='side:'+adventure.id)!;
+   assert.equal(quest.status,'active');assert.ok(meeting);
+   const travel=action(s,'exp_next')!;
+   assert.equal(travel.dangerous,true,scene);
+   assert.equal(travel.description.split('Closes: ')[1],'the chance to finish '+quest.title+'.',scene);
+   const skipped=applyAction(s,'exp_next',win);
+   assert.equal(publicSave(skipped).quests?.find(q=>q.id===quest.id)?.status,'missed',scene);
+   quiet(applyAction(s,'quest:decline:'+quest.id,win),'exp_next');
+   s=applyAction(s,meeting.id,win);
+   quiet(s,'exp_next');
+   s=applyAction(s,'exp_next',win);
+  }
+ }
+ quiet(applyAction(at(echo(),'archive-1'),'exp_choice:1',win),'exp_next');
+});
+test('#171: the pigeon loft and Sera’s request close independently',()=>{
+ let s=createSave({name:'Piper',classId:'scout',appearanceId:'moon',backgroundId:'envoy',campaign:'seventh-chime',rulesVersion:CURATED_RULES_VERSION});
+ for(const id of ['chime:go:post','chime:people','chime:return','enter','ledge','offer','prison','unlock','ledger','bell','negotiate','entrust','continue_campaign','chime:pass'])s=applyAction(s,id,win);
+ while(s.sceneId!=='archive-5')s=applyAction(applyAction(s,'exp_choice:1',win),'exp_next',win);
+ s=applyAction(s,'exp_choice:1',win);
+ warns(s,'exp_next',/Closes: Nell’s delivery at The pigeon loft; the chance to finish The cost of remembrance\.$/);
+ warns(applyAction(s,'side:borrowed-memory:accept',win),'exp_next',/Closes: Nell’s delivery at The pigeon loft\.$/);
+ for(const id of ['chime:mail:open','chime:mail:home','chime:mail:return'])s=applyAction(s,id,win);
+ warns(s,'exp_next',/Closes: the chance to finish The cost of remembrance\.$/);
+ quiet(applyAction(s,'side:borrowed-memory:accept',win),'exp_next');
 });
 test('bell: fighting or using the maintenance entrance warns only while negotiation is open',()=>{
  for(const make of [echo,tactical]){

@@ -346,14 +346,14 @@
   {
    "file": "courier.glb",
    "role": "actor",
-   "sha256": "bf079a4fa95f98bba77b8df8907c21f985fa152464f55b3f60cbf5ae6ddec66e",
+   "sha256": "a7e85737f399d85e7f66e884404168a679483258f841b112a876a147c1d5f4e4",
    "bytes": 1714672,
    "sourceSha256": "d21ebba4f82a28ccb86b6aead796a1d865e6eab54e7defcd4cf28dda5c64f8c4",
    "source": "https://www.tripo3d.ai/",
    "author": "Echoes Below",
    "licence": "Echoes Below game use · Tripo 3D",
    "retrieved": "2026-12-12",
-   "changes": "Prepared for skeletal animation and in-game rendering."
+   "changes": "Prepared for skeletal animation and in-game rendering. Smoothed the courier’s facial normals in the bind pose."
   },
   {
    "file": "dwarf-cleric.glb",

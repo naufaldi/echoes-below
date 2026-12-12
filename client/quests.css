@@ -1,0 +1,27 @@
+.app .quest-bookmark{
+ width:100%;height:auto;min-height:fit-content;margin-top:9px;padding:10px 11px;text-align:left;display:grid;gap:6px;white-space:normal;line-height:1.4;
+ border:1px solid color-mix(in srgb,var(--gold) 27%,transparent);border-radius:7px;corner-shape:bevel;
+ background:linear-gradient(113deg,#30241770,transparent 90%),var(--glass-0);color:var(--text-secondary);font-size:var(--fs-xs);box-shadow:var(--surface-depth)
+}
+.app .quest-bookmark:hover{border-color:var(--gold)}
+.app .quest-bookmark strong{color:var(--text-primary);font:600 var(--fs-lg)/1.1 var(--font-display)}
+.quest-ribbon{display:flex;align-items:center;gap:6px;font-weight:600;font-size:var(--fs-2xs);color:var(--gold-strong);text-transform:uppercase;letter-spacing:.055em}
+.quest-ribbon span{margin-left:auto;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.journal .quest-journal details{scroll-margin-top:62px}
+.journal .quest-journal button{height:auto;white-space:normal}
+.app .modal.journal>.close{position:sticky;float:right;margin:-15px -14px 0 0;top:0;right:0;z-index:2;background:var(--paper-2);border:1px solid var(--paper-edge);border-radius:50%}
+@media(min-width:1000px) and (max-height:865px){
+ .app .party-panel:has(.quest-bookmark) .party-card{margin-bottom:5px;padding-block:5px}
+ .app .party-panel:has(.quest-bookmark) :is(.pack-row,.companion-chat,.objective,.quest-bookmark){margin-top:5px;padding-block:7px}
+ .app .party-panel:has(.quest-bookmark) .companion-chat button{padding-block:5px;min-height:29px}
+}
+@media(max-width:700px){.app .modal.journal>.close{margin:-4px -4px 0 0}}
+.journal .quest-journal details[data-current-quest]{border-left:2px solid var(--gold);padding-inline:14px;background:linear-gradient(115deg,#b98d4314,transparent)}
+.quest-journal ol{list-style:none;padding:0 0 0 4px;margin:12px 0}
+.quest-journal li{position:relative;display:flex;align-items:baseline;gap:10px;line-height:1.5;padding:5px 0;color:var(--text-secondary)}
+.quest-journal li [aria-hidden]{width:14px;text-align:center;flex:none;font-size:12px}
+.quest-journal li:not(:last-child):after{position:absolute;content:"";border-left:1px solid var(--border-default);left:6px;top:25px;bottom:-7px}
+.quest-journal [aria-current=step]{font-weight:600;color:var(--gold-strong)}
+.quest-journal .done [aria-hidden]{color:var(--accent-strong)}
+.app .story-tag .mark-pass{color:var(--accent-strong);font-weight:700}
+.app .story-box:not(.turn-playback) .story-tag:has(.mark-pass) span{white-space:normal}

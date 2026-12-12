@@ -4,7 +4,7 @@ import {ReadControl,useReadingVoice} from './ReadingVoice';
 import type {BarkEvent} from '../shared/companion-barks';
 import {PortraitImage} from './Portrait';
 import {portraitSubjectFor,privateStoryPortraitUrl} from './portrait-look';
-import NarrativePassage,{EventLines,MechTag,useOSReducedMotion,useReveal} from './NarrativePassage';
+import NarrativePassage,{EventLines,MechTag,useReveal} from './NarrativePassage';
 import {PAGE_CHARS,combatLines,opensWithDescription,paginate,plateColour,readingDelay,storyPages} from './story-pages';
 import {pageBudget,PAUSE_SCALE} from './reading-settings';
 import {useReading} from './use-reading';
@@ -49,12 +49,13 @@ const seenKey=(saveId:string)=>'echoes-read-aloud:'+saveId;
 function readAloudSeen(saveId:string,sceneId:string){try{return (JSON.parse(localStorage.getItem(seenKey(saveId))??'[]') as string[]).includes(sceneId);}catch{return false;}}
 function markReadAloud(saveId:string,sceneId:string){try{const seen=JSON.parse(localStorage.getItem(seenKey(saveId))??'[]') as string[];if(!seen.includes(sceneId))localStorage.setItem(seenKey(saveId),JSON.stringify([...seen,sceneId]));}catch{/* private mode: the page shows again next time */}}
 
-interface StoryBoxProps {save:PublicSave;dialogue:Dialogue|null;reduced:boolean;autoAdvance:boolean;
+interface StoryBoxProps {save:PublicSave;heardIntro:Set<string>;dialogue:Dialogue|null;reduced:boolean;autoAdvance:boolean;
  /** False while a modal, the confirm card or a request owns the keyboard. */
  active:boolean;bark:BarkEvent|null;onBacklog:()=>void;
  voice:{speaking:boolean;ready:boolean;onToggle:()=>void};narrate:(()=>void)|null;
  /** Called with the box's `storyKey` once its last page is fully shown, or skipped to (#96). Replies and the chapter card wait for it. */
  onRead?:(key:string)=>void;
+ onExplore?:()=>void;
  /** Something waits on this passage: offer a visible skip to its last page. */
  holding?:boolean}
 
@@ -71,8 +72,8 @@ export default function StoryBox(props:StoryBoxProps){
  return <StoryPages key={id} storyId={id} {...props}/>;
 }
 
-function StoryPages({storyId,save,dialogue,reduced,autoAdvance,active,bark,onBacklog,voice,narrate,onRead,holding}:StoryBoxProps&{storyId:string}){
- const box=useRef<HTMLElement>(null),os=useOSReducedMotion(),still=reduced||os;
+function StoryPages({storyId,save,heardIntro,dialogue,reduced,autoAdvance,active,bark,onBacklog,voice,narrate,onRead,onExplore,holding}:StoryBoxProps&{storyId:string}){
+ const box=useRef<HTMLElement>(null),still=reduced;
  const combat=!dialogue&&save.mode==='combat';
  const [readAloud]=useState(()=>!dialogue&&!combat&&opensWithDescription(save)&&!readAloudSeen(save.id,save.scene.id));
  // #68 Larger text fits fewer letters in the box's three lines, so pages hold less.
@@ -86,11 +87,16 @@ function StoryPages({storyId,save,dialogue,reduced,autoAdvance,active,bark,onBac
  const [skipped,setSkipped]=useState(false);
  const {count,done,complete}=useReveal(current.text,still||resumed||skipped);
  const more=page<last||boxed;
- const player=useReadingVoice(!dialogue&&!combat&&!skipped?[{text:current.text,role:current.name??''}]:[],active&&!voice.speaking);
+ // Snapshot for this passage. Marking a line heard must not interrupt the reader already speaking it.
+ const [previousIntro]=useState(()=>new Set(heardIntro));
+ const intro=!dialogue&&!combat&&current.voice==='narrator'&&opensWithDescription(save)&&save.scene.description.includes(current.text)
+  ?JSON.stringify([save.scene.description,current.text]):null;
+ const player=useReadingVoice(!dialogue&&!combat&&!skipped?[{text:current.text,role:current.name??''}]:[],active&&!voice.speaking,!intro||!previousIntro.has(intro));
+ useEffect(()=>{if(player.audible&&intro)heardIntro.add(intro);},[heardIntro,player.audible,intro]);
  useEffect(()=>{if(readAloud)markReadAloud(save.id,save.scene.id);},[]);// eslint-disable-line react-hooks/exhaustive-deps -- once, on the page's first showing
  useEffect(()=>{if(!bark)return;const t=setTimeout(()=>setBarkShown(false),BARK_MS);return()=>clearTimeout(t);},[bark]);
  /** First press completes the page; the next turns it. Past the last read-aloud page the box collapses to an ordinary page. */
- const advance=()=>{if(!done){complete();return;}player.stop();if(page<last)setView({page:page+1,boxed:view.boxed});else if(boxed)setView({page,boxed:false});};
+ const advance=()=>{if(!done){complete();return;}player.stop();if(page<last)setView({page:page+1,boxed:view.boxed});else if(boxed)setView({page,boxed:false});else onExplore?.();};
  /** Escape leaves a read-aloud box for the passage after it; on an ordinary passage it turns to the last page, shown whole. */
  const skip=()=>{player.stop();if(!boxed){setSkipped(true);setView({page:last,boxed:false});return;}const next=pages.findIndex((p,i)=>i>page&&!p.readAloud);setView({page:next>=0?next:page,boxed:false});if(next<0)complete();};
  // The last question is answerable as soon as it is readable. A chapter transition should not cut the narrator off.
@@ -130,6 +136,7 @@ function StoryPages({storyId,save,dialogue,reduced,autoAdvance,active,bark,onBac
     {narrate&&<button className="story-link dm-description" onClick={narrate} title="Ask the DM for a new description" aria-label="Let the DM narrate"><span>Let the </span>DM<span> narrate</span> ✧</button>}
     {holding&&!read&&<button className="story-link" onClick={skip} title="Turn to the last page" aria-keyshortcuts="Escape">Skip <kbd>Esc</kbd></button>}
     {journal}
+    {!more&&onExplore&&<button className="story-next explore" title="Return to the party" onClick={advance}>Explore <span aria-hidden="true">›</span></button>}
     {more&&<button className="story-next" onClick={advance}>Go on <span aria-hidden="true">›</span></button>}
    </span>
   </div>

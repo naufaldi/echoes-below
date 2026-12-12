@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,statSync} from 'node:fs';
 import {resolve,relative,sep,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {createSave,publicSave,type Save} from '../server/game.js';
+import {applyAction,createSave,legalActions,publicSave,type Save} from '../server/game.js';
 import {ENDINGS} from '../server/playstyle.js';
 import {ENDING_IDS} from '../shared/endings.js';
 import {EXPEDITION} from '../shared/campaign.js';
+import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import {runProfile} from '../scripts/playstyle-profiles.js';
 import {ENDINGS_FOUND_KEY,endingSlots,readFound,recordFound} from '../client/endings-found.js';
 import {endingParagraphs,recapRows} from '../client/ending-recap.js';
@@ -32,6 +33,42 @@ test('#69 the four playstyle profiles reach the four endings, and each finished 
   assert.equal(rows.rooms.tag,'Rooms cleared · 46 of 46');assert.equal(rows.choices.tag,`Choices · ${EXPEDITION.length}`);
  }
  assert.deepEqual(runs.map(r=>publicSave(r.save).recap!.scrit),['guardian','stranger','scattered','scattered']);
+});
+
+test('#174 The Long Way Home remembers hearing Scrit without making him an ally',()=>{
+ let s=createSave({name:'Wren',classId:'scout',raceId:'elf',appearanceId:'moss',backgroundId:'envoy',campaign:'seventh-chime',rulesVersion:CURATED_RULES_VERSION});
+ const take=(id:string)=>{s=applyAction(s,id,n=>n);};
+ for(const id of ['chime:pass','tracks:hero','enter','ledge','scrit-talk','scrit:supplies','scrit:captive','scrit:ward','persuade','prison','unlock','ledger','bell','negotiate','secure','continue_campaign'])take(id);
+ assert.equal(publicSave(s).recap,undefined);
+ for(const room of EXPEDITION){
+  assert.equal(s.sceneId,room.id);
+  if(legalActions(s).some(a=>a.id==='chime:pass'))take('chime:pass');
+  if(legalActions(s).some(a=>a.id==='exp_evidence'))take('exp_evidence');
+  take('exp_choice:0');take('exp_next');
+ }
+ const view=publicSave(s),recap=view.recap!,rows=recapRows(view,recap);
+ assert.deepEqual(view.facts.filter(f=>f.id.startsWith('scrit:')).map(f=>f.id),['scrit:supplies','scrit:captive','scrit:ward']);
+ assert.equal(recap.endingId,'long-way-home');
+ assert.equal(recap.scrit,'stranger');
+ assert.equal(rows.find(r=>r.key==='rooms')?.tag,'Rooms cleared · 46 of 46');
+ assert.equal(rows.find(r=>r.key==='scrit')?.line,'You remember Scrit’s voice by the fire. “I just want my people to eat.”');
+ assert.equal(recap.heardScrit,true);
+});
+
+test('#174 an unheard stranger, a friend, a guardian and a fleeing Scrit keep their own lines',()=>{
+ const stranger=publicSave(runs[1].save);
+ assert.equal(stranger.recap!.heardScrit,undefined);
+ assert.equal(recapRows(stranger,stranger.recap!).find(r=>r.key==='scrit')?.line,'Scrit never learned your names, and you never learned his side.');
+ for(const fate of ['friend','guardian','scattered'] as const){
+  const s=structuredClone(runs[fate==='scattered'?2:0].save);
+  if(fate==='friend')s.inventory.seal=true;
+  const before=publicSave(s);
+  s.flags.scritTalk=true;
+  const after=publicSave(s);
+  assert.equal(after.recap!.scrit,fate);
+  assert.equal(after.recap!.heardScrit,undefined);
+  assert.deepEqual(recapRows(after,after.recap!),recapRows(before,before.recap!));
+ }
 });
 
 test('#69 the recap stays private until the descent is over',()=>{
