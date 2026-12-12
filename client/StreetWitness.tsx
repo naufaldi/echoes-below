@@ -22,7 +22,8 @@ const residents:Record<string,Resident>={
  hearth:{name:'Harl Vale',at:[-.546,0,-2.846],yaw:.448,role:'cleric',dye:'cedar'},
  foundry:{name:'Ione',at:[.541,.162,-2.357],yaw:-.547,role:'guardian',dye:'cedar'}
 };
-const freed:Vec3=[-2.259,0,-.898];
+// The rescue leaves an open line between the hero and the helper.
+const freed:Vec3=[-1.56,0,-1.38];
 type Cast={actor:Actor;selected:boolean;face:[number,number];onSelect:()=>void;labelMode:'none';reduced:boolean;talking?:boolean;pose?:StoryPose};
 /** A witness is part of the scene, never an extra combatant or a new selectable target. */
 export function witnessAt(j:Journey){
@@ -33,7 +34,8 @@ export function witnessAt(j:Journey){
  const held=done&&['proof','lost'].includes(outcome??'')&&['switch','foundry','orchard'].includes(place);
  const left=done&&!held&&(outcome==='lost'||outcome==='proof'||['kiln','balcony','hearth'].includes(place));
  if(!person||left)return null;
- return {person,place,free:done&&!held};
+ const free=done&&!held;
+ return {person,place,free,at:free?freed:person.at};
 }
 /** Frame the person and the device they are touching together. */
 export function closeMark(j:Journey){
@@ -51,10 +53,10 @@ export function StreetWitness({journey:j,speaking,reduced,Character}:{speaking?:
  const witness=witnessAt(j);
  if(!witness)return null;
  const {person,place,free}=witness;
- const {name,at,yaw,role,dye,height=1}=person;
+ const {name,yaw,role,dye,height=1}=person;
  const actor={...demoActor(name==='Little Nell'?'little-nell':'local-'+place,role,[0,0]),side:'enemy' as const,name,appearanceId:dye};
  const pose=free?undefined:name==='Little Nell'||place==='hearth'?'worried':'struggle';
- return <group position={free?freed:at} rotation-y={free?1.197:yaw} scale={height}>
+ return <group position={witness.at} rotation-y={free?.41:yaw} scale={height}>
   <Character actor={actor} selected={false} face={[0,-1]} onSelect={()=>{}} labelMode="none" reduced={reduced} talking={speaking??free} pose={pose}/>
  </group>;
 }

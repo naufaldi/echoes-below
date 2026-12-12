@@ -9,6 +9,7 @@ import CrossingStage from './CrossingStage';
 import EndingStage from './EndingStage';
 import {CompanyPlayer} from './rooms/Company';
 import {StreetWitness,witnessAt} from './StreetWitness';
+import {crossingCompany} from './crossing-company';
 import StageLens from './StageLens';
 import {Grounding} from './rooms/SetPieces';
 import {Overlook} from './rooms/Briarwatch';
@@ -86,7 +87,7 @@ function TapRipple({action}:{action:THREE.AnimationAction}){
   <ringGeometry args={[.927,1,40]}/><meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} color="#93fffe"/>
  </mesh>;
 }
-function CharacterModel({url,customPreview=false,actor,selected,onSelect,reduced,labelMode='actor',cue,showHp=false,talking=false,pose,activity,face,onModel}:{onModel?:(url:string)=>void,pose?:Pose|StoryPose,activity?:Activity,talking?:boolean,url:string,customPreview?:boolean,face?:Point,actor:Actor,selected:boolean,onSelect:()=>void,reduced:boolean,labelMode?:'actor'|'entity'|'none',cue?:TimedCue,showHp?:boolean}){
+function CharacterModel({url,customPreview=false,actor,enterFrom,selected,onSelect,reduced,labelMode='actor',cue,showHp=false,talking=false,pose,activity,face,onModel}:{onModel?:(url:string)=>void,pose?:Pose|StoryPose,activity?:Activity,talking?:boolean,url:string,customPreview?:boolean,face?:Point,enterFrom?:Point,actor:Actor,selected:boolean,onSelect:()=>void,reduced:boolean,labelMode?:'actor'|'entity'|'none',cue?:TimedCue,showHp?:boolean}){
   const gltf=useGLTF(url);const [hovered,setHovered]=useState(false);
   useEffect(()=>onModel?.(url),[url,onModel]);
   const detail=stockDetail(actor);
@@ -95,7 +96,8 @@ function CharacterModel({url,customPreview=false,actor,selected,onSelect,reduced
   const {gl,camera,scene}=useThree();
   // Models resolve independently of the room's Suspense boundary.
   useLayoutEffect(()=>{gl.compile(object,camera,scene);},[gl,object,camera,scene]);
-  const initialPosition=useRef<[number,number,number]>([actor.position[0],0,-actor.position[1]]);const motionSeen=useRef(actor.motion?.id);const waypoints=useRef<Point[]>([]);useEffect(()=>{if(actor.motion?.id&&actor.motion.id!==motionSeen.current){motionSeen.current=actor.motion.id;waypoints.current=actor.motion.points.map(p=>[...p]);}},[actor.motion?.id]);
+  const start=enterFrom??actor.position;
+  const initialPosition=useRef<[number,number,number]>([start[0],0,-start[1]]);const motionSeen=useRef(actor.motion?.id);const waypoints=useRef<Point[]>([]);useEffect(()=>{if(actor.motion?.id&&actor.motion.id!==motionSeen.current){motionSeen.current=actor.motion.id;waypoints.current=actor.motion.points.map(p=>[...p]);}},[actor.motion?.id]);
   const originalBounds=useMemo(()=>modelDimensions(gltf.scene,gltf.animations),[gltf.scene,gltf.animations]);
   const group=useRef<THREE.Group>(null);const {actions,mixer}=useAnimations(originalBounds.animations,object);
   const contactLayer=useRef<THREE.Group>(null),deathStarted=useRef<number|null>(null);const contactProbe=useMemo(()=>import.meta.env.DEV&&customPreview&&url===guardV3PrivateContactUrl?createGuardContactProbe(object):undefined,[customPreview,url,object]);
@@ -194,6 +196,14 @@ function Character(props:Omit<Parameters<typeof CharacterModel>[0],'url'|'custom
  const fallback=<IsolatedAsset loading={loading} url={baseline.asset} id={actor.id} name={actor.name} position={position}><CharacterModel key={outfit} {...props} url={baseline.asset}/></IsolatedAsset>;
  return primary!==baseline?<IsolatedAsset loading={loading} url={primary.asset} id={actor.id} name={actor.name} position={position} fallback={fallback}><CharacterModel key={outfit} {...props} url={primary.asset} customPreview/></IsolatedAsset>:fallback;
 }
+/** Walk in once when invited. Loading a saved exchange starts in place. */
+function CrossingGuide({member,enterFrom,face,talking,concerned,reduced}:{member?:Actor;enterFrom:Point;face:Point;talking:boolean;concerned:boolean;reduced:boolean}){
+ const [alreadyHere]=useState(!!member);
+ if(!member)return null;
+ return <Character actor={member} selected={false} labelMode="none" onSelect={()=>{}}
+   enterFrom={!reduced&&!alreadyHere?enterFrom:undefined} face={face} reduced={reduced}
+   talking={talking} activity={concerned?'worried':undefined}/>;
+}
 /** Keep a captive on the cot until it lands. A fresh visit to an open
  * room starts in its final state, without replaying the rescue. */
 function Witness({entity,activity,face,talking,selected,reduced,onSelect,farewell}:{entity:Entity;farewell?:boolean;activity?:Activity;face?:Point;talking:boolean;selected:boolean;reduced:boolean;onSelect:()=>void}){
@@ -284,10 +294,9 @@ function Scene({conversation,epilogue,onAction,save:state,selected,onSelect,redu
  if(!save)return <TitleParty party={party} reduced={reduced}/>;
  if(epilogue&&save.recap)return <EndingStage key={save.recap.endingId} id={save.recap.endingId} party={party} reduced={reduced} paperWing={save.journey?.paperWing} Character={Character}/>;
  if(crossing){
-  const lead=(crossing.guide&&(crossing.stage==='site'||crossing.stage==='reply')&&!roll?party.find(a=>a.id===crossing.guide):undefined)??party[0];
   const witness=witnessAt(crossing);
-  const actor={...lead,position:(witness?[-1.159,-1.157]:[-.93,-.86]) as Point,motion:undefined};
-  const nell={...demoActor('chime-nell','scout',witness?[1.313,-.327]:[1.09,.08]),name:'Nell Vale',appearanceId:'saffron'};
+  const {hero,guide,host,enterFrom,advising,heroFace,guideFace,hostFace}=crossingCompany(party,crossing,witness?.at??null,!!roll);
+  const nell={...demoActor('chime-nell','scout',host),name:'Nell Vale',appearanceId:'saffron'};
   const guest=crossing.guest;
   const tea=guest?.name==='The glassblower';
   const post=tea?'pour':!guest&&crossing.stage==='fork'?(crossing.chapter===1?'letter':crossing.chapter===2?'map':undefined):undefined;
@@ -297,10 +306,13 @@ function Scene({conversation,epilogue,onAction,save:state,selected,onSelect,redu
    {(guest?.name==='Nell Vale'||crossing.stage==='fork'&&crossing.chapter===2&&crossing.paperWing)&&
     <PaperWren at={crossing.paperWing==='map'?[-.14,2.15,.035]:[.12,1.73,-.28]} mark={crossing.paperWing} reduced={reduced} turn={-.52} size={.93}/>}
    <group visible={!(closer&&witness&&!roll&&!chapterView)}>
-   <group visible={!(tea&&closer&&!roll&&!chapterView)}><Character key={'lead-'+actor.id} actor={actor} selected={false} onSelect={()=>{}} face={witness?[1.23,.12]:[1.52,-1.56]} reduced={reduced} labelMode="none" talking={lead.id===crossing.guide&&(!hasNarrator||voice===lead.name)}/></group>
-   <Character key={speaker.id} actor={speaker} pose={post} face={tea?[.137,-2.739]:witness?[-.6,.73]:[-1.07,-1.845]} selected={false} onSelect={()=>{}} reduced={reduced} labelMode="none" talking={hasNarrator?voice===speaker.name:!crossing.guide}/>
+   <group visible={!(tea&&closer&&!roll&&!chapterView)}>
+    <Character key="hero" actor={hero} selected={false} onSelect={()=>{}} face={heroFace} reduced={reduced} labelMode="none" activity={crossing.stage==='setback'?'worried':!roll&&(advising||post==='letter')?'listen':undefined}/>
+    <CrossingGuide key={save.id+':'+(crossing.location??guest?.name??'')} member={guide} enterFrom={enterFrom} face={guideFace} reduced={reduced} concerned={crossing.stage==='setback'} talking={advising&&(!hasNarrator||voice===guide?.name)}/>
    </group>
-   {roll&&<WorldDie key={roll.key} roll={roll} save={{...save,party:[actor,speaker]}} reduced={reduced}/>}
+   <Character key={speaker.id} actor={speaker} pose={post} face={tea?[.137,-2.739]:hostFace} selected={false} onSelect={()=>{}} reduced={reduced} labelMode="none" talking={hasNarrator?voice===speaker.name:!guide}/>
+   </group>
+   {roll&&<WorldDie key={roll.key} roll={roll} save={{...save,party:guide?[hero,speaker,guide]:[hero,speaker]}} reduced={reduced}/>}
   </CrossingStage>;
  }
  const sceneId=save.scene.id,room=roomFor(sceneId),mood={...chapterMood(sceneId),...room.mood?.(sceneId)};
