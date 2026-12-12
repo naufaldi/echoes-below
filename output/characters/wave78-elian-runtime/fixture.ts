@@ -1,0 +1,12 @@
+import {createSave,applyAction,publicSave} from '../../../server/game.js';
+import {CURATED_RULES_VERSION} from '../../../shared/curated-rules.js';
+import {writeFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+let s=createSave({name:'Elian renderer probe',classId:'guardian',backgroundId:'delver',appearanceId:'ember',rulesVersion:CURATED_RULES_VERSION});
+s.sceneId='archive-1';
+const start=publicSave(s);
+assert.ok(start.scene.entities.some(e=>e.id==='side:water-names'&&e.kind==='npc'));
+s=applyAction(s,'side:water-names:accept',n=>n);s.sceneId='archive-2';
+const clue=publicSave(s);
+assert.ok(clue.scene.entities.some(e=>e.id==='side:water-names'&&e.kind==='clue'));
+writeFileSync(new URL('./fixture.json',import.meta.url),JSON.stringify({start,clue}));
