@@ -1,12 +1,14 @@
 import {rangedPresentation} from './rogue-preview';
-import {acidFloaterDelay,acidMissEnd,projectileStyle,PROJECTILE_FLIGHT_SECONDS} from './projectile-presentation';
-import {useRef,useState,useEffect} from 'react';
+import {beatSounds} from './audio-cues';
+import {playEffect} from './audio';
+import {acidMissEnd,PROJECTILE_FLIGHT_SECONDS} from './projectile-presentation';
+import {useRef,useState} from 'react';
 import {useFrame} from '@react-three/fiber';
 import TextSprite from './TextSprite';
 import {AdditiveBlending,type Group} from 'three';
 import {actorHeight} from '../shared/visual-identity';
 import type {Actor,PublicSave} from '../shared/types';
-import type {WorldCue} from './combat-cue';
+import type {TimedCue} from './combat-cue';
 export type {WorldCue} from './combat-cue';
 
 const lift=(a:Actor)=>actorHeight(a)+.35;
@@ -20,8 +22,8 @@ function Floater({actor,text,tone,reduced}:{actor:Actor;text:string;tone:'damage
 const cueMaterial={transparent:true,depthTest:false,depthWrite:false,toneMapped:false} as const;
 function Projectile({from,to,style,release,reduced,miss,onImpact}:{from:Actor;to:Actor;style:'arrow'|'acid'|'venom'|'spell';release:number;reduced:boolean;miss:boolean;onImpact:()=>void}){
  const group=useRef<Group>(null),elapsed=useRef(0),origin=useRef<[number,number,number]|null>(null);const [done,setDone]=useState(reduced);
- const start=at(from,actorHeight(from)*.6),target=at(to,actorHeight(to)*.6),end=(style==='acid'||style==='venom')&&miss?acidMissEnd(start,target):target,arc=style==='arrow'?.35:style==='acid'?.24:style==='venom'?.20:.15;
- useFrame((_,delta)=>{if(done||!group.current)return;elapsed.current+=delta;const g=group.current;g.visible=elapsed.current>=release;if(!g.visible)return;if(!origin.current){const socket=style!=='spell'?rangedPresentation(from.id,style).origin():undefined;origin.current=socket?[socket.x,socket.y,socket.z]:start;}const source=origin.current;const t=Math.min(1,(elapsed.current-release)/PROJECTILE_FLIGHT_SECONDS);
+ const start=at(from,actorHeight(from)*.6),target=at(to,actorHeight(to)*.6),end=miss?acidMissEnd(start,target,actorHeight(to)):target,arc=style==='arrow'?.35:style==='acid'?.24:style==='venom'?.20:.15;
+ useFrame((_,delta)=>{if(done||!group.current)return;elapsed.current+=delta;const g=group.current;g.visible=elapsed.current>=release;if(!g.visible)return;if(!origin.current){const socket=rangedPresentation(from.id,style).origin();origin.current=socket?[socket.x,socket.y,socket.z]:start;}const source=origin.current;const t=Math.min(1,(elapsed.current-release)/PROJECTILE_FLIGHT_SECONDS);
   g.position.set(source[0]+(end[0]-source[0])*t,source[1]+(end[1]-source[1])*t+Math.sin(t*Math.PI)*arc,source[2]+(end[2]-source[2])*t);
   // Point along the arc's tangent so an arrow flies nose first.
   g.lookAt(g.position.x+end[0]-source[0],g.position.y+end[1]-source[1]+Math.cos(t*Math.PI)*Math.PI*arc,g.position.z+end[2]-source[2]);if(t>=1){setDone(true);onImpact();}});
@@ -44,19 +46,30 @@ function Projectile({from,to,style,release,reduced,miss,onImpact}:{from:Actor;to
 }
 
 /** Floating damage, heal and miss text plus ranged/spell projectiles for the beat just revealed. */
-export default function CombatCues({cue,save,reduced}:{cue:WorldCue;save:PublicSave;reduced:boolean}){
+export default function CombatCues({cue,save,reduced}:{cue:TimedCue;save:PublicSave;reduced:boolean}){
  const actors=[...save.party,...save.enemies],find=(id?:string)=>actors.find(a=>a.id===id);
  const attacker=find(cue.actorId),[visible,setVisible]=useState(true),[contact,setContact]=useState(false);
- const target=find(cue.missTargetId)??find(cue.changes.find(c=>c.delta<0&&c.actorId!==cue.actorId)?.actorId);
- const style=attacker&&target&&(cue.kind==='ranged'||cue.kind==='spell')?projectileStyle(cue.kind,attacker,import.meta.env.DEV&&Boolean(rangedPresentation(attacker.id,'venom').origin())):undefined;
- const release=style&&style!=='spell'?rangedPresentation(cue.actorId,style).releaseSeconds:0;
- const delay=acidFloaterDelay(style,reduced,release);
- useEffect(()=>{const t=setTimeout(()=>setVisible(false),Math.max(1600+delay,(release+PROJECTILE_FLIGHT_SECONDS+.3)*1000));return()=>clearTimeout(t);},[delay,release]);
+ const target=find(cue.targetId),{style,release,impact}=cue;
+ const elapsed=useRef(0),released=useRef(false),landed=useRef(false);
+ const sounds=beatSounds(cue,!!target?.guard);
+ const onContact=()=>{
+  if(landed.current)return;
+  landed.current=true;setContact(true);if(sounds.contact)playEffect(sounds.contact);
+ };
+ useFrame((_,dt)=>{
+  if(!visible)return;
+  elapsed.current+=dt;
+  if(!released.current&&elapsed.current>=release){
+   released.current=true;if(sounds.launch)playEffect(sounds.launch);
+  }
+  if(elapsed.current>impact+1.6)setVisible(false);
+  if(!landed.current&&(!style||reduced||!target||!attacker)&&elapsed.current>=impact)onContact();
+ });
  if(!visible)return null;
- const showResult=!delay||contact;
+ const showResult=!impact||contact;
  return <>
-  {attacker&&target&&style&&<Projectile from={attacker} to={target} style={style} release={release} reduced={reduced} miss={cue.missTargetId===target.id} onImpact={()=>setContact(true)}/>}
-  {cue.changes.map(c=>{const a=find(c.actorId);return a&&(showResult||c.actorId!==target?.id)&&<Floater key={c.actorId} actor={a} text={c.delta<0?`−${-c.delta}`:`+${c.delta}`} tone={c.delta<0?'damage':'heal'} reduced={reduced}/>;})}
+  {attacker&&target&&style&&<Projectile from={attacker} to={target} style={style} release={release} reduced={reduced} miss={cue.missTargetId===target.id} onImpact={onContact}/>}
+  {cue.changes.map(c=>{const a=find(c.actorId);return a&&showResult&&<Floater key={c.actorId} actor={a} text={c.delta<0?`−${-c.delta}`:`+${c.delta}`} tone={c.delta<0?'damage':'heal'} reduced={reduced}/>;})}
   {showResult&&cue.missTargetId&&find(cue.missTargetId)&&<Floater actor={find(cue.missTargetId)!} text="Miss" tone="miss" reduced={reduced}/>}
  </>;
 }

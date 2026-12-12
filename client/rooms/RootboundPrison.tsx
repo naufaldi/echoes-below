@@ -1,3 +1,9 @@
+import {Company,Player,roomState} from './Company';
+import {surveySeat} from '../echo-formation';
+import StudioProp from '../StudioProp';
+import {CrossingFloor,Candlelight,WritingDesk,Arcade,Balustrade} from './CrossingFloor';
+import * as Set3D from './SetPieces';
+import type {Journey} from '../../shared/journey';
 import {thin,wallRow,wallColumn} from './parts';
 import * as THREE from 'three';
 import {Solid,SolidKit,type RoomCtx,TintedKit,Light,Instances,KitInstances,Prop,Flame,chain,mat,decal,geo,noRaycast,rand,type Part,type RoomProps,type Vec3} from './kit';
@@ -83,9 +89,37 @@ const gardenFungus:Part[]=[[-6.1,0,-5.9,3,3,3],[-5.8,0,-1.2,2.4,2.4,2.4,1],[-6,0
 const irrigation:Part[]=[[7.1,.42,-.3,.07,9.6,.07,0,Math.PI/2],[3.5,.42,-6.15,.07,7,.07,0,0,Math.PI/2]];
 const channel:Part[]=[[5.9,.007,-3.8,.32,.01,3.6,.5],[4.1,.007,-5.2,.32,.01,1.6,1.2]];
 const gardenMoss=[...moss(-8,-7.4,8,-7.4,6.2,46,1,2.6),...moss(-7.5,-6,-7.5,5,5,22,60,2)];
+const wildBank=Set3D.arrange(l=>{
+ for(const [x,z] of [[-4.357,-6.47],[-1.679,-6.872],[1.91,-6.5],[4.53,-7.065],[-6.96,-2.651],[-7.03,1.389]]){
+  Set3D.flowers(l,x,0,z,.728);
+  for(let i=0;i<5;i++){
+   const a=(i+1)*1.69,h=.298+rand(x+z+i*67)*.432,dx=x+Math.cos(a)*.43,dz=z+Math.sin(a)*.40;
+   l.stem('#e3d697',dx,h*.5,dz,.037,h);
+   l.put('stone',i%2?'#ecae65':'#b6de73',[dx,h,dz,.116,.091,.116,0,0,.21],'glass');
+  }
+ }
+ // Little pools of moss around the worn causeway, all below a passing foot.
+ for(let i=0;i<68;i++){
+  const z=rand(i+30)*10.6-5.36,x=(i%2?-1:1)*(1.57+rand(i+581)*3.749)+Math.sin(z)*.53;
+  const tint=['#45634c','#719a51','#68915e','#436845'][i%4];
+  for(let k=0;k<5;k++)l.put('stone',tint,[x+Math.cos(k*2.4)*.227,-.019,z+Math.sin(k*2.4)*.218,.094+rand(881+i*k)*.27,.043,.26,rand(i*2+k)*6],'distant');
+ }
+ for(let i=0;i<14;i++){
+  const z=i*.786-5.37;
+  for(let k=-1;k<=1;k++)l.put('stone',k?'#78694d':'#9b8661',[Math.sin(z)*.64+k*.775,-.042,z,.503+rand(i)*.19,.082,.52+rand(i+7)*.156,rand(i*k+5)*4.71],'distant');
+ }
+});
+const freeBridge=Set3D.arrange(l=>{
+ Set3D.archway(l,0,0,-8.4,3.276,3.7,'#888068',.668);
+ for(let i=0;i<8;i++)l.box('#795e43',0,i*.122-.098,-9.172-i*.583,4.32,.173,.553);
+ for(const side of [-1,1]){
+  Set3D.lamp(l,side*1.78,0,-7.769,1.192,'#ffd08a',1.36);
+  Set3D.lamp(l,side*1.23,.58,-11.916,.971,'#ffe6a9',.87);
+ }
+});
 function GardenOfLocks({room,reduced}:{room:RoomCtx;reduced:boolean}){
  return <>
-  <Bedrock color="#1d201a"/><Floor tile={[]} dirt={earth([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15])}/>
+  <Set3D.SetPieces layout={wildBank}/><Bedrock color="#1d201a"/><Floor tile={[]} dirt={earth([0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15])}/>
   <group>
    <Instances parts={patches(1,14)} geometry={geo.rock} color="#2f4426" material={decal('#2c4024',.45)} shadow={false}/><Instances parts={puddles(3,5)} geometry={geo.rock} color="#4f6461" material={puddle} shadow={false}/>
    <Instances parts={channel} color="#4f6461" material={puddle} shadow={false}/>
@@ -104,7 +138,7 @@ function GardenOfLocks({room,reduced}:{room:RoomCtx;reduced:boolean}){
    <Solid ctx={room} parts={irrigation} geometry={geo.cyl} radius={()=>.1} color="#6a5a45" roughness={.6} metalness={.3}/>
    <SolidKit ctx={room} url={FUNGUS} parts={gardenFungus} material={fungusGlow} shadow={false} radius={p=>.14*Math.min(p[3],p[5])}/>
   </group>
-  <Light position={[-5.6,.8,-4.2]} color="#6fe0b0" intensity={7} distance={7}/><Light position={[0,3.6,-1.5]} color="#9fd8c0" intensity={7} distance={12}/><Light position={[1,1,-6]} color="#7fd8b8" intensity={6} distance={7}/><Light position={[6.6,1.4,-1]} color="#f2c96f" intensity={6} distance={6}/>
+  <Light position={[-4.96,3.2,-4.44]} color="#ffe1a3" intensity={22} distance={7}/><Light position={[0,3.6,-1.5]} color="#9fd8c0" intensity={9} distance={12}/><Light position={[1.5,3.1,-4.925]} color="#ffdda3" intensity={13} distance={6.92}/><Light position={[6.6,1.4,-1]} color="#f2c96f" intensity={6} distance={6}/>
   <Flame position={[7.1,.9,-6.3]} size={.4} reduced={reduced}/>
  </>;
 }
@@ -182,10 +216,34 @@ function ThornInfirmary({room,reduced}:{room:RoomCtx;reduced:boolean}){
 }
 
 // ── roots-4 Tavin's Survey Camp: a lamp on a desk with a half-finished map, a map board, survey gear ──
-const DESK:Vec3=[-2.3,0,-7.1];
-const deskMap:Part[]=[[DESK[0],.92,DESK[2],1.5,.012,1,.08],[DESK[0]+.75,.93,DESK[2]+.25,.5,.012,.4,-.3],[DESK[0]-.85,.95,DESK[2]+.3,.3,.06,.22,.2],[DESK[0]-.85,1.01,DESK[2]+.3,.28,.05,.2,.5],[DESK[0]+.9,.93,DESK[2]-.4,.3,.02,.24,-.4]];
+const seat:Vec3=[surveySeat[0],0,-surveySeat[1]];
+const surveyStool=Set3D.arrange(l=>{
+ for(let i=0;i<4;i++){
+  const x=Math.cos(i*Math.PI/2+.68),z=Math.sin(i*Math.PI/2+.68);
+  l.rod('#71452d',[.229*x,.019,.229*z],[.159*x,.437,.159*z],.046);
+  l.stem('#b48445',.221*x,.084,.221*z,.05,.063);
+ }
+ l.stem('#633820',0,.41,0,.295,.081);l.stem('#a06e38',0,.452,0,.301,.024);
+ l.stem('#633536',0,.469,0,.288,.047);
+});
+// The old table centre was behind the back wall. Keep the work surface
+// inside the alcove, outside the tactical footprint and beside the chair.
+const DESK:Vec3=[seat[0]-1.27,0,-5.988];
+const surveyDesk=Set3D.arrange(l=>{
+ Set3D.woodTable(l,0,0,1.638,.973,.782);
+ Set3D.lamp(l,-.554,.782,-.198,.986,'#ffd483');
+ Set3D.volume(l,-.54,.783,.203,'#66392e',.152,.875);
+ l.box('#f2d299',.217,.791,.01,1.022,.016,.756,.077);
+ for(const x of [-.283,.717])l.stem('#d8ad72',x,.824,.01,.041,.808,Math.PI/2);
+ const points:Vec3[]=[[-.199,.805,.174],[.083,.805,.128],[.188,.805,-.041],[.421,.805,.064],[.593,.805,-.273]];
+ points.forEach((p,i)=>{
+  if(i)l.rod('#753929',points[i-1],p,.013);
+  l.stem(i===4?'#a52314':Set3D.brass,p[0],.823,p[2],.027,.055);
+ });
+ l.stem('#38312c',.531,.854,.279,.071,.131);
+ l.rod('#d79756',[.544,.907,.261],[.656,1.119,.177],.014);
+});
 const pinned:Part[]=[[-7.27,2.3,-3.2,.02,.4,.3,0,.1],[-7.27,2,-2.6,.02,.32,.26,0,-.1],[-7.27,2.5,-2.2,.02,.36,.3],[-7.27,1.8,-3.5,.02,.3,.24,0,.15],[-7.27,2.2,-1.6,.02,.42,.32,0,-.05],[.6,2.6,-6.66,.3,.36,.02,0,0,.1],[.9,1.9,-6.66,.26,.32,.02,0,0,-.12]];
-const mapInk:Part[]=[[DESK[0]-.2,.93,DESK[2],.9,.004,.02,.4],[DESK[0]+.1,.93,DESK[2]-.15,.02,.004,.5,.2],[DESK[0]-.35,.93,DESK[2]+.2,.4,.004,.02,-.6]];
 const boardInk:Part[]=[[2.2,2.4,-6.64,1.8,.025,.02,0,0,.3],[1.9,1.9,-6.64,1.2,.025,.02,0,0,-.5],[2.8,2.1,-6.64,.025,1,.02],[1.4,2.6,-6.64,.9,.025,.02,0,0,-.15]];
 const boardPins:Part[]=[[1.3,2.7,-6.6,.05,.05,.05],[2.9,2.6,-6.6,.05,.05,.05],[2.8,1.6,-6.6,.05,.05,.05],[1.5,1.7,-6.6,.05,.05,.05],[2.2,2.2,-6.6,.06,.06,.06]];
 const tripod:Part[]=[0,1,2].map(i=>{const a=i/3*Math.PI*2;return [5.9+Math.cos(a)*.25,.62,-6.1+Math.sin(a)*.25,.025,1.3,.025,0,Math.sin(a)*.2,-Math.cos(a)*.2] as Part;});
@@ -210,16 +268,13 @@ function SurveyCamp({room,reduced}:{room:RoomCtx;reduced:boolean}){
    <Instances parts={patches(14,8)} geometry={geo.rock} color="#2f4426" material={decal('#33452a',.4)} shadow={false}/><Instances parts={pinned} color="#d8c89c" jitter={.1} shadow={false}/>
    <Instances parts={campMoss} geometry={geo.cone} color="#566e3a" jitter={.3} shadow={false}/>
    <Instances parts={boardInk} color="#7b2f25" shadow={false}/><Instances parts={boardPins} geometry={geo.rock} color="#b8413a" shadow={false}/>
-   <Instances parts={mapInk} color="#3a2a1d" shadow={false}/>
   </group>
   <group userData={{blocksLabels:true}}>
    <Walls room={room} url={WALL_BROKEN} parts={[...wallRow(-7.2,[-8,-4,0,8]),...wallColumn(-7.8,[-4.7,3.3]),...wallColumn(7.8,[-4.7,-.7,3.3],.3)]}/><Walls room={room} url={WALL} parts={[...wallRow(-7.2,[4]),...wallColumn(-7.8,[-.7])]}/>
    <mesh position={[2.2,2.2,-6.66]} material={mat('#c9b88e')}><boxGeometry args={[2.4,1.5,.03]}/></mesh>
-   <SolidKit ctx={room} url={TABLE} parts={[[DESK[0],0,DESK[2],1.1,.9,.8]]} radius={p=>1*Math.min(p[3],p[5])}/><Instances parts={deskMap} color="#d8c89c" jitter={.06} shadow={false}/>
-   <KitInstances url={CANDLE} parts={[[DESK[0]+.6,.9,DESK[2]-.25,.5,.5,.5]]} shadow={false}/>
-   <mesh position={[DESK[0]-.55,1.1,DESK[2]-.2]} material={lampGlass}><boxGeometry args={[.18,.26,.18]}/></mesh>
-   <Prop file="Chair_zMmKNm8w4a.glb" position={[DESK[0],0,DESK[2]-1.15]} height={1} rotation={oren?Math.PI:Math.PI+.7}/>
-   {oren&&<Prop file="Chair_zMmKNm8w4a.glb" position={[DESK[0]+.2,0,DESK[2]+1.1]} height={1} rotation={-.15}/>}
+   <group position={DESK}><Set3D.SetPieces layout={surveyDesk}/></group>
+   <group position={seat}><Set3D.SetPieces layout={surveyStool}/></group>
+   {oren&&<Prop file="Chair_zMmKNm8w4a.glb" position={[DESK[0]-1.305,0,DESK[2]+.138]} height={1} rotation={1.116}/>}
    <Solid ctx={room} parts={tripod} geometry={geo.cyl} radius={()=>.4} color="#6b5236"/><mesh position={[5.9,1.33,-6.1]} material={mat('#a88a4c',.4,.6)}><boxGeometry args={[.22,.14,.14]}/></mesh>
    <Solid ctx={room} parts={surveyStakes} geometry={geo.cyl} radius={()=>.1} color="#7a6040"/>
    <Solid ctx={room} parts={bedroll} geometry={geo.cyl} radius={()=>.25} color="#4f5a64"/>
@@ -227,8 +282,8 @@ function SurveyCamp({room,reduced}:{room:RoomCtx;reduced:boolean}){
    <SolidKit ctx={room} url={BOX} parts={campBoxes} radius={p=>.75*Math.min(p[3],p[5])}/>
    <Solid ctx={room} parts={campArches} radius={()=>.6} geometry={ARCH} color="#54402d"/><WallRoots drops={campDrops}/>
   </group>
-  <Flame position={[DESK[0]-.55,1.12,DESK[2]-.2]} size={.3} reduced={reduced}/><Flame position={[DESK[0]+.6,1.42,DESK[2]-.25]} size={.2} reduced={reduced}/>
-  <Light position={[DESK[0]-.4,1.7,DESK[2]+.6]} color="#ffc777" intensity={16} distance={10}/><Light position={[4,2.5,-5.4]} color="#b9c9b0" intensity={4} distance={7}/>
+  <Set3D.Halo at={[DESK[0]-.554,1.049,DESK[2]-.16]} size={1.432} color="#ffc679"/>
+  <Light position={[DESK[0]-.17,1.789,DESK[2]+.65]} color="#ffc777" intensity={7.75} distance={10}/><Light position={[4,2.5,-5.4]} color="#b9c9b0" intensity={4} distance={7}/>
  </>;
 }
 
@@ -261,7 +316,7 @@ function SapReservoir({room,reduced}:{room:RoomCtx;reduced:boolean}){
    <mesh position={[TANK[0],2.6,TANK[2]]} material={amber}><cylinderGeometry args={[1.8,1.8,4,24]}/></mesh>
    <mesh position={[TANK[0],4.85,TANK[2]]} material={mat('#4a4640',.6,.5)} castShadow><coneGeometry args={[2,.9,16]}/></mesh>
    <Instances parts={tankHoops} geometry={crawlTorus} color="#3e3a35" roughness={.5} metalness={.6} shadow={false}/>
-   <mesh position={[TANK[0],2.6,TANK[2]]} rotation={[.4,.6,0]} material={tuningStone}><octahedronGeometry args={[.5]}/></mesh>
+   {!(room.save&&roomState(room.save).settled)&&<mesh position={[TANK[0],2.6,TANK[2]]} rotation={[.4,.6,0]} material={tuningStone}><octahedronGeometry args={[.5]}/></mesh>}
    <Solid ctx={room} parts={sapPipes} geometry={geo.cyl} radius={()=>.15} color="#4e4740" roughness={.5} metalness={.5}/>
    <Instances parts={valveWheels} geometry={valveTorus} color="#8d6d3e" roughness={.4} metalness={.7}/><Solid ctx={room} parts={valveBodies} geometry={geo.cyl} radius={()=>.3} color="#4e4740" roughness={.5} metalness={.5}/>
    <Instances parts={reservoirDrops} geometry={DROP} color="#5c4631"/><Solid ctx={room} parts={reservoirArches} radius={()=>.6} geometry={ARCH} color="#54402d"/>
@@ -336,10 +391,11 @@ function HangingBridge({room,reduced}:{room:RoomCtx;reduced:boolean}){
    <SolidKit ctx={room} url={TALL_A} parts={cliffs} material={caveTint} shadow={false} radius={p=>.5*Math.min(p[3],p[5])}/>
   </group>
   <group userData={{blocksLabels:true}}>
+   <pointLight position={[1.3,2.92,-4.767]} color="#ffcf8f" intensity={10} distance={8}/>
    <Instances parts={planks} color="#7a5c3c" jitter={.22}/><Instances parts={deckBeams} color="#4a3826" shadow={false}/>
    <Solid ctx={room} parts={railPosts} geometry={geo.cyl} radius={()=>.12} color="#5a4430"/>
    <Solid ctx={room} parts={gateLanding} color="#5c5b53" radius={()=>1.2}/>
-   <Walls room={room} url={WALL} parts={wallRow(-8.4,[-4.2,4.2])}/><Walls room={room} url={WALL_GATED} parts={wallRow(-8.4,[0])}/>
+   <Walls room={room} url={WALL} parts={wallRow(-8.4,[-4.2,4.2])}/>{room.save&&roomState(room.save).settled?<Set3D.SetPieces layout={freeBridge}/>:<Walls room={room} url={WALL_GATED} parts={wallRow(-8.4,[0])}/>}
    <SolidKit ctx={room} url={PILLAR} parts={[[-2.2,0,-7.7,.5,1.1,.5],[2.2,0,-7.7,.5,1.1,.5]]} radius={p=>.75*Math.min(p[3],p[5])}/>
    <SolidKit ctx={room} url={STUMP} parts={[[-6.6,-.4,-6.4,4,4,4,.4],[6.7,-.4,-6.6,3.6,3.6,3.6,2.2]]} material={barkTint} radius={p=>.2*Math.min(p[3],p[5])}/>
   </group>
@@ -394,8 +450,230 @@ function PlaceWithoutLocks({room}:{room:RoomCtx;reduced:boolean}){
  </>;
 }
 
-/** The eight Rootbound rooms, chosen by scene id. */
-export default function RootboundPrison({scene,save,reduced}:RoomProps){
+
+// In the nursery one copied voice still answers from the centre plinth.
+const echoChild=Set3D.arrange(l=>{
+ l.stem('#46352b',0,.18,0,.5,.36);l.stem('#a88053',0,.385,0,.482,.055);
+ for(const side of [-1,1]){
+  l.stem('#a56346',side*.094,.518,0,.085,.22);
+  l.rod('#b97550',[side*.16,.868,.012],[side*.302,.754,.178],.078);
+  l.rod('#cc8660',[side*.302,.754,.178],[side*.216,1.01,.268],.073);
+ }
+ l.stem('#a65840',0,.774,0,.189,.379);
+ l.stem('#b47754',0,1.18,0,.292,.403);
+ l.ring('#ba8157',0,1.367,0,.281,true);
+ for(const s of [-1,1])l.stem('#59332a',s*.11,1.219,.262,.033,.061);
+ l.ring('#65372a',0,1.085,.291,.049);
+});
+function PrisonCompany({save}:RoomProps){
+ if(!save)return null;
+ const {settled,won}=roomState(save);
+ switch(save.scene.id){
+  case 'roots-1':return settled?<><Player who="child" at={[-1.486,0,-4.005]} yaw={1.06}/><Player who="baker" at={[1.27,0,-3.861]} yaw={-.92} talk/></>:<>
+   <Player who="elder" at={[1.194,0,-3.347]} yaw={-.623} talk/>
+   <Player who="child" at={[1.9,1.56,-6.5]} yaw={-.057} size={.923}/>
+   <Player who="apprentice" at={[-4.3,1.765,-6.6]} yaw={.42} size={.804}/>
+   <Player who="baker" at={[-6.9,2.162,-2.6]} yaw={1.29} size={.796}/>
+   <Set3D.Halo at={[1.9,2.45,-5.859]} color="#a9dfa4" size={1.145}/>
+  </>;
+  case 'roots-2':return <group position={[0,0,-5.99]}>
+   <Set3D.SetPieces layout={echoChild}/>
+   {!settled&&<><Set3D.Halo at={[0,1.084,.34]} color="#ffe1a4" size={.865}/><pointLight position={[0,1.89,.82]} color="#ffc17a" intensity={5.4} distance={4.9}/></>}
+  </group>;
+  case 'roots-3':return settled?null:<>
+   <Player who="matron" at={[-2.443,0,-3.488]} yaw={-.883} talk/>
+   <Player who="apprentice" at={[-4.249,0,-4.546]} yaw={1.064} pose="worried"/>
+   <Player who="baker" at={[2.168,0,-4.627]} yaw={-.699}/>
+  </>;
+  case 'roots-4':return settled?null:<Player who="tavin" at={seat} yaw={.623} pose="seated"/>;
+  case 'roots-5':return settled?null:<>
+   <StudioProp slot="rootbound-valve-housing" position={[-3.8,0,-6.03]} height={1.812} rotation={-.94}/>
+   <Player who="porter" at={[-2.299,0,-4.307]} yaw={2.01}/>
+  </>;
+  case 'roots-6':return <>
+   {!won&&!settled&&<Player who="ys" at={[.47,0,-4.364]} yaw={-.21} talk/>}
+   <Player who="apprentice" at={[-2.487,0,-4.56]} yaw={1.063}/>
+   <Player who="baker" at={[3.283,0,-4.363]} yaw={-1.127}/>
+  </>;
+  case 'roots-7':return <>
+   {!won&&!settled&&<Player who="sentinel" at={[-.266,0,-5.097]} yaw={.111} size={1.2}/>}
+   <Player who="baker" at={[-2.484,0,-2.437]} yaw={2.649}/>
+   <Player who="child" at={[-3.272,0,-3.371]} yaw={2.117}/>
+   <Player who="apprentice" at={[3.212,0,-2.884]} yaw={-2.328}/>
+  </>;
+  case 'roots-8':return <>
+   <Player who="tavin" at={[-.457,0,-2.764]} yaw={.462} talk/>
+   {!settled&&<>
+    <Player who="baker" at={[-2.745,0,-4.556]} yaw={1.188}/>
+    <Player who="apprentice" at={[2.742,0,-4.374]} yaw={-.737}/>
+    <Player who="child" at={[1.739,0,-5.295]} yaw={-.695}/>
+   </>}
+  </>;
+  default:return null;
+ }
+}
+
+export default function RootboundPrison({scene,save,reduced}:RoomProps){if(save?.journey&&save.journey.stage!=='road')return <PrisonCrossing journey={save.journey} reduced={reduced}/>;
  const room={save,scene},n=Number(scene.split('-')[1]);
- return n===1?<GardenOfLocks room={room} reduced={reduced}/>:n===2?<NurseryOfEchoes room={room} reduced={reduced}/>:n===3?<ThornInfirmary room={room} reduced={reduced}/>:n===4?<SurveyCamp room={room} reduced={reduced}/>:n===5?<SapReservoir room={room} reduced={reduced}/>:n===6?<WardensTable room={room} reduced={reduced}/>:n===7?<HangingBridge room={room} reduced={reduced}/>:<PlaceWithoutLocks room={room} reduced={reduced}/>;
+ const chamber=n===1?<GardenOfLocks room={room} reduced={reduced}/>:n===2?<NurseryOfEchoes room={room} reduced={reduced}/>:n===3?<ThornInfirmary room={room} reduced={reduced}/>:n===4?<SurveyCamp room={room} reduced={reduced}/>:n===5?<SapReservoir room={room} reduced={reduced}/>:n===6?<WardensTable room={room} reduced={reduced}/>:n===7?<HangingBridge room={room} reduced={reduced}/>:<PlaceWithoutLocks room={room} reduced={reduced}/>;
+ return <>{chamber}{save&&<Company key={'cast-'+scene} save={save} reduced={reduced}><PrisonCompany scene={scene} save={save} reduced={reduced}/></Company>}</>;
+}
+
+function frontDoor(l:Set3D.Layout,x:number,z:number,tone:string,sign?:'wing'|'hand'|'key'){
+ const {brass,timber}=Set3D;
+ for(let i=-3;i<=3;i++){
+  const h=1.19+Math.sqrt(1-(i/4)**2)*.51;
+  l.box(tone,x+i*.154,h*.5,z,.15,h,.102);
+ }
+ Set3D.archway(l,x,0,z,1.076,1.74,'#6a6855',.255);
+ for(const h of [.286,1.393])l.box('#39392f',x-.338,h,z+.073,.397,.065,.054);
+ l.stem(brass,x+.314,.594,z+.106,.069,.123,Math.PI/2);
+ l.box(timber,x,.051,z+.126,1.428,.102,.427);
+ if(!sign)return;
+ l.stem('#293c39',x,1.044,z+.061,.341,.064,Math.PI/2);
+ l.ring(brass,x,1.044,z+.102,.311);
+ if(sign==='hand'){
+  l.box('#ffc560',x,.982,z+.138,.225,.17,.053);
+  for(let i=-1;i<=2;i++)l.box('#ffc560',x-.036+i*.061,1.136,z+.137,.044,.24-.05*Math.abs(i-.334),.051);
+  l.box('#ffc560',x-.145,1.04,z+.14,.058,.166,.058,0,0,.5);
+ }else if(sign==='wing'){
+  for(let i=0;i<4;i++)l.box('#ffe1ad',x+i*.031,.929+i*.079,z+.145,.217+i*.041,.053,.055,0,0,.286);
+ }else{
+  l.ring('#ffca70',x,1.156,z+.14,.089);
+  l.stem('#ffca70',x,.966,z+.14,.023,.243);
+  for(let i=0;i<2;i++)l.box('#ffca70',x+.042,.858+i*.065,z+.14,.104,.034,.05);
+ }
+}
+const branches=Set3D.arrange(l=>{
+ const bark=['#523923','#78492d','#3e3423'];
+ for(let i=0;i<17;i++){
+  let p:Vec3=[i*.65-5.63,0,-4.99+rand(i)*.63];
+  for(let k=0;k<13;k++){
+   const n:Vec3=[p[0]+Math.sin(i*.49+k*.46)*.267,p[1]+.39,p[2]-.087+Math.cos(k*.69)*.23];
+   l.rod(bark[i%3],p,n,.231-k*.0124);
+   if(k%3===1)Set3D.flowers(l,...n,.36+rand(i*k)*.206);
+   p=n;
+  }
+ }
+ for(let j=0;j<2;j++)for(let i=0;i<9;i++){
+  const x=(j?1:-1)*(2.881+rand(i*j)*.99),z=-3.87+i*.586;
+  Set3D.flowers(l,x,-.041,z,.64);
+  if(i%2===0)l.put('stone','#7a7756',[x,.031,z,.7,.46,.47,x]);
+ }
+});
+const doorRow=Set3D.arrange(l=>{
+ frontDoor(l,-.91,-2.721,'#245977');
+ frontDoor(l,-2.54,-2.843,'#904835');
+ frontDoor(l,.72,-2.885,'#967536');
+ l.rod('#c6d2c2',[-.836,.139,-2.604],[-.77,.058,-2.097],.023);
+ l.put('stone','#bfb9a2',[-.849,.137,-2.61,.074,.038,.101]);
+});
+const threeLocks=Set3D.arrange(l=>{
+ for(let i=0;i<3;i++)frontDoor(l,-2.76+1.587*i,-2.64,['#325f5c','#8b553e','#66587a'][i],(['wing','hand','key'] as const)[i]);
+});
+const keyTree=Set3D.arrange(l=>{
+ for(let i=0;i<12;i++){
+  const a=i*.524,x=Math.cos(a),z=Math.sin(a);
+  l.rod('#6a4022',[0,1,0],[x,.14,z],.176);
+  l.rod('#442e21',[x*.84,.14,z*.84],[x*1.72,.043,z*1.72],.084);
+  const tip:Vec3=[x*(1.804+rand(i)*.37),2.612+rand(i+1)*1.409,z*1.29];
+  l.rod('#573822',[0,1.25,0],[x*.831,2.594,z*.702],.219);
+  l.rod('#794328',[x*.812,2.572,z*.69],tip,.128);
+  l.put('stone',i%3?'#577c36':'#395c2d',[...tip,.836,.696,.776,i]);
+  for(let j=0;j<4;j++){
+   const X=tip[0]+Math.sin(j+i*.4)*.728,Z=tip[2]+Math.cos(j+i*.4)*.716;
+   l.put('stone',j%2?'#7c973f':'#506336',[X,tip[1]+.054,Z,.479,.539,.462,j]);
+  }
+ }
+ l.stem('#54391e',0,1.211,0,.564,2.422);
+});
+const keys=Set3D.arrange(l=>{
+ for(let j=0;j<6;j++){
+  const X=-1.705+j*.663,Y=1.442+rand(j+11)*.655,Z=.58+rand(j)*.542;
+  l.rod(Set3D.brass,[X,Y+.132,Z],[X,2.91,Z],.014);
+  l.ring('#ffcb4a',X,Y,Z,.116);
+  l.stem('#edac37',X,Y-.267,Z,.036,.33);
+  for(let i=0;i<2;i++)l.box('#f2bb4d',X+.062,Y-.422+i*.068,Z,.163,.039,.058);
+ }
+});
+const lift=Set3D.arrange(l=>{
+ for(let j=0;j<11;j++){
+  const a=j*2*Math.PI/11;
+  l.stem(Set3D.iron,Math.sin(a)*1.09,1.023,Math.cos(a)*1.09,.042,1.987);
+ }
+ for(const h of [.062,2.05])l.stem(Set3D.iron,0,h,0,1.218,.156);
+ for(const h of [.21,1.9])l.ring(Set3D.brass,0,h,0,1.125,true);
+});
+const pedestal=Set3D.arrange(l=>{
+ l.stem('#56453b',0,.392,0,.564,.784);
+ l.stem('#957048',0,.795,0,.64,.127);
+ l.box(Set3D.iron,0,1.192,0,.342,.75,.24);
+});
+const tableThings=Set3D.arrange(l=>{
+ for(const j of [-1,1]){
+  l.rod('#d79b46',[j*.139,.843,-.23],[j*.516,.843,.135],.017);
+  for(let i=1;i<18;i++)if(j===1)l.put('stone','#d09b52',[rand(i)*.32,.837,rand(i*51)*.2,.016,.013,.023]);
+ }
+});
+const brake=Set3D.arrange(l=>{
+ // The brake is fixed to the case and held by both hands.
+ l.rod('#8c572f',[-.486,1.13,.41],[.355,1.13,.41],.044);
+ l.rod('#705142',[-.49,1.13,.41],[-.96,.812,.211],.054);
+ for(const s of [-1,1])l.stem(Set3D.brass,s*.349,1.13,.41,.064,.043,0,Math.PI/2);
+});
+const bonds=Set3D.arrange(l=>{
+ for(const s of [-1,1]){
+  const wood=s===1?'#815138':'#704232';
+  l.rod(wood,[s*.567,.014,.41],[s*.388,.784,.34],.072);
+  l.rod(wood,[s*.388,.784,.34],[s*.288,.871,.36],.063);
+  l.rod(wood,[s*.288,.871,.36],[-s*.24,.69,.391],.043);
+  l.rod(wood,[s*.393,.741,.361],[-1.2,.77+s*.07,-.021],.047);
+  for(let i=0;i<6;i++)l.put('stone',i%2?'#68822d':'#8b9e41',[s*.493,.221+i*.092,.364+i*.018,.093,.051,.092,0,.58,.51]);
+ }
+});
+function PrisonCrossing({journey:{location,stop,guest,stage,history},reduced}:{journey:Journey;reduced:boolean}){
+ const leaf=location==='orchard',turned=stage==='result',outcome=history.at(-1)?.result;
+ const down=turned&&(outcome==='people'||outcome==='both');
+ return <>
+  <CrossingFloor chapter={4}/><Arcade chapter={4} windows={false}/>
+  <Set3D.SetPieces layout={branches}/><Balustrade/>
+  {stop==='junction'?<>
+   <Set3D.SetPieces layout={threeLocks}/>
+   {stage!=='sent'&&<Set3D.PostBird reduced={reduced} at={[-1.203,1.93,-2.517]}/>}
+   <Set3D.Halo at={[-1.134,1.221,-2.32]} size={1.6} color="#ecb761"/>
+  </>:guest?<><group position={[-1.061,0,-2.115]} rotation-y={.17}>
+   <WritingDesk at={[0,0,0]} mugs={guest.name==='Tavin'}/>
+   <Set3D.SetPieces layout={tableThings}/>
+   {guest.name!=='Tavin'&&<mesh position={[.28,.876,.114]} scale={[.66,.106,.44]} rotation-y={.36} material={mat('#a92620')} geometry={geo.box}/>}
+   </group>
+   <StudioProp slot="rootbound-living-lock" position={[-1.417,1.697,-3.62]} height={1.309} rotation={-1.29}/>
+   <Candlelight at={[-2.641,0,-.649]} reduced={reduced}/>
+  </>:location==='switch'?<>
+   {!down&&<group position={[.073,0,-2.145]} rotation-y={-.36}><Set3D.SetPieces layout={brake}/></group>}
+   <group position={[-2.223,down?0:.69,-3.25]} rotation-y={.392}>
+    <StudioProp slot="rootbound-cell-shell" position={[0,0,0]} height={2.29} rotation={-.29}><Set3D.SetPieces layout={lift}/></StudioProp>
+    <Instances geometry={geo.link} parts={chain(0,0,2.18,5.56)} color="#665840"/>
+    <Set3D.Halo at={[0,1.38,.37]} size={1.776} color="#f7c478"/>
+    <pointLight color="#fcca73" position={[0,1.394,.32]} intensity={4.851} distance={4.125}/>
+   </group>
+   <group position={[-.903,0,-1.6]} rotation-y={.359}>
+    <StudioProp slot="rootbound-valve-housing" position={[0,0,0]} height={1.262} rotation={-1.57}><Set3D.SetPieces layout={pedestal}/></StudioProp>
+    <StudioProp slot="rootbound-valve-wheel" position={[0,.353,.537]} height={1.04} rotation={-1.57}><Set3D.Flywheel radius={.465} position={[0,.89,.47]} reduced={turned||reduced} color="#a94d2b"/></StudioProp>
+   </group>
+  </>:leaf?<>{!down&&<group position={[.008,0,-2.56]} rotation-y={.06} scale={.901}><Set3D.SetPieces layout={bonds}/></group>}
+   <group position={[-1.34,0,-2.87]} rotation-y={.16}>
+   <StudioProp slot="rootbound-key-tree" position={[0,0,0]} height={4.063} rotation={.217}><Set3D.SetPieces layout={keyTree}/></StudioProp>
+   <Set3D.SetPieces layout={keys}/>
+   {!down&&<StudioProp slot="rootbound-living-lock" position={[0,1.37,.61]} height={.791} rotation={-1.526}><mesh position={[0,1.79,.52]}><torusGeometry args={[.38,.059,6,24]}/><meshStandardMaterial color="#ffe580"/></mesh></StudioProp>}
+   {[-1.24,.049,1.287].map(x=><Set3D.Halo key={x} at={[x,1.722,.933]} size={1.432} color="#ffda4c"/>)}
+   <Light position={[0,1.716,1.25]} color="#ffdc4a" intensity={4.7}/>
+  </group></>:<>
+   <Set3D.SetPieces layout={doorRow}/>
+   <StudioProp slot="prison-gate-surround" height={4.53} position={[-.873,0,-4.27]} rotation={-Math.PI/2}/>
+   <StudioProp slot="prison-gate-leaf" height={3.31} position={[-.873,.147,-4.008]} rotation={-Math.PI/2}/>
+   <Set3D.Halo at={[-.834,.41,-2.51]} color="#ffca6c" size={1.61}/>
+  </>}
+  <Light position={[1.114,1.35,-2.189]} color="#9bea72" intensity={5.116}/>
+  <Light position={[-2.878,2.91,-1.185]} color="#7cdcca" intensity={5.853}/>
+ </>;
 }

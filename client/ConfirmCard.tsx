@@ -1,4 +1,5 @@
 import {useEffect,useLayoutEffect,useRef,type RefObject} from 'react';
+import {Dialog} from './Modal';
 import {confirmationFor,splitCloses} from './confirmation';
 import {oddsFor,checkBreakdown} from '../shared/odds';
 import {OddsBand} from './ActionPanel';
@@ -20,8 +21,8 @@ export default function ConfirmCard({pending,save,busy,instantConfirm,lock,confi
   place();addEventListener('resize',place);document.addEventListener('scroll',place,true);document.addEventListener('pointerdown',down);document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',cancel);return()=>{removeEventListener('resize',place);document.removeEventListener('scroll',place,true);document.removeEventListener('pointerdown',down);document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',cancel);};},[pending]);
  if(!pending)return null;
  const strong=confirmationFor(pending)==='strong',copy=splitCloses(pending.description),check=pending.check,odds=oddsFor(check),breakdown=check?checkBreakdown(check):[],attack=check?.attribute==='attack',note=check&&!attack?(save?.party.some(m=>pending.id.endsWith(':'+m.id))?'One try each. The roll stands.':'One try. The roll stands.'):'';
-  const body=<><h2 id="confirm-title">{pending.label}</h2>{copy.text&&<p>{copy.text}</p>}{copy.closes&&<div className="confirm-closes"><b>THIS PATH CLOSES</b>{copy.closes}</div>}{check&&<div className="check-preview"><div className="check-head"><span>{attack?<>Attack · <b>Defense {check.dc}</b></>:<>{check.attribute.charAt(0).toUpperCase()+check.attribute.slice(1)} check · <b>DC {check.dc}</b></>}</span>
+  const body=<><h2 id="confirm-title">{pending.label}</h2>{copy.text&&<p>{copy.text}</p>}{copy.closes&&<div className="confirm-closes"><b>THIS PATH CLOSES</b>{copy.closes.replace(/^Closes:\s*/i,'')}</div>}{check&&<div className="check-preview"><div className="check-head"><span>{attack?<>Attack · <b>Defense {check.dc}</b></>:<>{check.attribute.charAt(0).toUpperCase()+check.attribute.slice(1)} check · <b>DC {check.dc}</b></>}</span>
 {odds&&<OddsBand odds={odds} always/>}</div>{breakdown.length>0&&<div className="breakdown">{breakdown.join(' · ')}</div>}</div>}{note&&<small>{note}</small>}<div className="modal-actions"><button onClick={reconsider} disabled={!!busy}>Reconsider</button><button className="primary" disabled={!!busy} onClick={()=>void confirm()} autoFocus>{busy?'Resolving…':check?'Roll':'Go on'}</button></div></>;
-  return strong?<div className="modal-backdrop"><section key={pending.id} className="modal confirm" data-instant={instantConfirm||undefined} role="dialog" aria-modal="true" aria-labelledby="confirm-title">{body}</section></div>:<section key={pending.id} ref={confirmPop} className="confirm-pop" data-instant={instantConfirm||undefined} role="dialog" aria-labelledby="confirm-title">{body}</section>;
+  return strong?<Dialog key={pending.id} className={instantConfirm?'confirm instant':'confirm'} labelledBy="confirm-title" initial=".primary" onClose={()=>{if(!lock.current)reconsider();}}>{body}</Dialog>:<section key={pending.id} ref={confirmPop} className="confirm-pop" data-instant={instantConfirm||undefined} role="dialog" aria-labelledby="confirm-title">{body}</section>;
 
 }

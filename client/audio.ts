@@ -1,5 +1,7 @@
 import {useEffect,useRef,useSyncExternalStore} from 'react';
-import {musicModeFor,outcomeCue,parseAudioSettings,sceneCues,type AudioSettings,type MusicMode,type NaturalEvent,type Sfx} from './audio-cues';
+import {effectFor,travelEffect,type Effect,musicModeFor,outcomeCue,parseAudioSettings,sceneCues,type AudioSettings,type MusicMode,type NaturalEvent,type Sfx} from './audio-cues';
+import {hasEffect,RECORDING_ROOT} from './recording-cues';
+import type {WorldCue} from './combat-cue';
 import type {PublicSave,PresentationFrame} from '../shared/types';
 
 /** Music, ambience and SFX. Nothing is created or fetched until the first pointer/key gesture; voice stays an HTMLAudioElement owned by App. */
@@ -30,7 +32,7 @@ function applyMode(){
 }
 function buffer(file:string){
  let pending=buffers.get(file);
- if(!pending){pending=fetch(BASE+file).then(r=>{if(!r.ok)throw Error(r.statusText);return r.arrayBuffer();}).then(bytes=>graph!.ctx.decodeAudioData(bytes)).catch(()=>{console.warn('Sound unavailable:',file);return null;});buffers.set(file,pending);}
+ if(!pending){pending=fetch(file.startsWith(RECORDING_ROOT)?file:BASE+file).then(r=>{if(!r.ok)throw Error(r.statusText);return r.arrayBuffer();}).then(bytes=>graph!.ctx.decodeAudioData(bytes)).catch(()=>{console.warn('Sound unavailable:',file);return null;});buffers.set(file,pending);}
  return pending;
 }
 function unlock(){
@@ -40,20 +42,49 @@ function unlock(){
   master.gain.value=0;music.gain.value=0;sfx.gain.value=0;music.connect(master);sfx.connect(master);master.connect(ctx.destination);
   graph={ctx,master,music,sfx};void ctx.resume().catch(()=>{});
  }catch{return;}
- applyLevels();applyMode();for(const cue of Object.values(SFX))cue.files.forEach(buffer);
+ applyLevels();applyMode();primeEffects();
 }
 if(typeof window!=='undefined'){addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
  // Primary buttons click, whether pressed by pointer or keyboard.
  document.addEventListener('click',e=>{const b=(e.target as Element|null)?.closest?.('button.primary,button.action');if(b&&!(b as HTMLButtonElement).disabled)playSfx('ui-click');},true);}
 
-export function playSfx(cue:Sfx,delay=0){
- if(!graph||settings.muted||!settings.sfx)return;
- if(cue==='footstep'){const now=graph.ctx.currentTime;if(now<stepsUntil)return;stepsUntil=now+.95;for(let i=0;i<3;i++)play(cue,i*.32);return;}
- play(cue,delay);
+const effects:Record<Effect,[number,Sfx?]>={
+ toll:[.48],strike:[.95,'hit'],evade:[.78,'miss'],brace:[.8,'hit'],release:[.48],arcane:[.63],blessing:[.65],potion:[.66],
+ cast:[.58,'dice-shake'],land:[.84,'die-throw'],gate:[.62,'door-open'],step:[.35,'footstep'],wet:[.31,'footstep'],letter:[.56],coin:[.35,'ui-click']
+};
+const recorded=(id:Effect)=>RECORDING_ROOT+'fx-'+id+'.mp3';
+function primeEffects(){
+ for(const key of Object.keys(effects) as Effect[]){
+  const [,fallback]=effects[key];
+  if(hasEffect(key))void buffer(recorded(key));
+  else if(fallback&&effectFor[fallback]===key)SFX[fallback].files.forEach(buffer);
+ }
 }
-function play(cue:Sfx,delay:number){
- const {files,level}=SFX[cue],g=graph!;
- void buffer(files[Math.floor(Math.random()*files.length)]).then(data=>{if(!data||graph!==g)return;const source=g.ctx.createBufferSource(),gain=g.ctx.createGain();source.buffer=data;gain.gain.value=level;source.connect(gain).connect(g.sfx);source.start(g.ctx.currentTime+delay);});
+export function playSfx(cue:Sfx,delay=0){playEffect(effectFor[cue],delay);}
+export function playEffect(key:Effect,delay=0){
+ if(!graph||settings.muted||!settings.sfx)return;
+ if(key==='step'||key==='wet'){
+  const now=graph.ctx.currentTime;if(now<stepsUntil)return;stepsUntil=now+.95;
+  for(let i=0;i<3;i++)play(key,i*.32);return;
+ }
+ play(key,delay);
+}
+function play(key:Effect,delay:number){
+ const g=graph!,at=g.ctx.currentTime+delay;
+ const [level,fallback]=effects[key];
+ function start(data:AudioBuffer|null,scale:number){
+  if(!data||graph!==g||settings.muted||!settings.sfx||g.ctx.currentTime-at>.35)return;
+  const source=g.ctx.createBufferSource(),gain=g.ctx.createGain();
+  source.buffer=data;gain.gain.value=scale;source.connect(gain).connect(g.sfx);
+  source.start(Math.max(at,g.ctx.currentTime));
+ }
+ const stock=()=>{
+  if(!fallback)return;
+  const {files,level}=SFX[fallback];
+  void buffer(files[Math.floor(Math.random()*files.length)]).then(data=>start(data,level));
+ };
+ if(hasEffect(key))void buffer(recorded(key)).then(data=>data?start(data,level):stock());
+ else stock();
 }
 /** Synthesised, so no new download enters the asset bundle: a natural 20 rings a bright two-partial chime; a natural 1 is a low knock with a short burst of grit, like stone cracking. */
 export function playNatural(event:NaturalEvent){
@@ -65,14 +96,24 @@ export function playNatural(event:NaturalEvent){
  const noise=ctx.createBufferSource(),band=ctx.createBiquadFilter(),g=ctx.createGain();noise.buffer=grit;band.type='bandpass';band.frequency.value=1800;band.Q.value=.9;g.gain.value=.35;noise.connect(band).connect(g).connect(sfx);noise.start(now+.02);
 }
 /** Dice and outcome sounds for one committed playback frame; the baseline is the state shown before this frame. */
-export function playFrameCues(stage:'start'|'reveal',frame:PresentationFrame,baseline:Pick<PublicSave,'party'|'enemies'>){
+export function playFrameCues(stage:'start'|'reveal',frame:PresentationFrame,baseline:Pick<PublicSave,'party'|'enemies'>,cue?:WorldCue|null){
  if(stage==='start'){if(frame.log.rolls.length)playSfx('dice-shake');return;}
  if(frame.log.rolls.length)playSfx('die-throw');
+ // CombatCues owns the contact frame. Keep a text fallback for older logs with no target or reaction.
+ if(cue?.missTargetId||cue?.changes.some(c=>c.delta<0))return;
  const outcome=outcomeCue([...baseline.party,...baseline.enemies],[...frame.party,...frame.enemies],frame.log.text);if(outcome)playSfx(outcome,frame.log.rolls.length?.18:0);
 }
 export function voiceVolume(){return settings.muted?0:settings.voice*settings.master;}
-/** Keeps an AI voice line under its own level, master volume and mute, including changes made while it plays. */
-export function bindVoice(el:HTMLAudioElement){if(!voices.has(el))['pause','ended','error'].forEach(type=>el.addEventListener(type,()=>voices.delete(el),{once:true}));voices.add(el);el.volume=voiceVolume();}
+/** Keeps a voice under its own level, master volume and mute, including changes made while it plays. */
+export function bindVoice(el:HTMLAudioElement){
+ if(!voices.has(el)){
+  // Removing src can replace a queued pause event with emptied. Retire all listeners together on either path.
+  const events=['pause','ended','error','emptied'];
+  const release=()=>{voices.delete(el);events.forEach(type=>el.removeEventListener(type,release));};
+  events.forEach(type=>el.addEventListener(type,release));voices.add(el);
+ }
+ el.volume=voiceVolume();
+}
 export function setAudioSettings(patch:Partial<AudioSettings>){settings=parseAudioSettings(JSON.stringify({...settings,...patch}));try{localStorage.setItem(KEY,JSON.stringify(settings));}catch{}applyLevels();listeners.forEach(l=>l());}
 export function useAudioSettings(){return useSyncExternalStore(l=>{listeners.add(l);return()=>listeners.delete(l);},()=>settings);}
 /** Music follows the save's mode with a crossfade, ducks under a voice line, and room changes play their cues. */
@@ -80,5 +121,12 @@ export function useGameAudio(save:PublicSave|null,speaking:boolean){
  const previous=useRef<PublicSave|null>(null),next=musicModeFor(save);
  useEffect(()=>{mode=next;applyMode();},[next]);
  useEffect(()=>{ducked=speaking;applyLevels();},[speaking]);
- useEffect(()=>{for(const cue of sceneCues(previous.current,save))playSfx(cue);previous.current=save;},[save]);
+ useEffect(()=>{
+  const note=travelEffect(previous.current,save);if(note)playEffect(note);
+  for(const cue of sceneCues(previous.current,save)){
+   if(cue==='footstep'&&save?.scene.id.startsWith('archive-'))playEffect('wet');
+   else if(cue!=='door-open'||!note||!hasEffect(note))playSfx(cue);
+  }
+  previous.current=save;
+ },[save]);
 }

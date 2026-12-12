@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {placeLabels,overlaps} from '../client/label-layout.js';
+import {Group,Mesh,BoxGeometry,Raycaster,Vector3} from 'three';
+import {placeLabels,overlaps,labelBlockers} from '../client/label-layout.js';
 const view={x:0,y:0,width:1280,height:720};
 test('labels avoid HUD and each other, preserving selected priority',()=>{const labels=Array.from({length:12},(_,i)=>({id:String(i),x:400,y:300,width:160,height:44,priority:i===7?100:10}));const blocked=[{x:0,y:0,width:280,height:720},{x:900,y:0,width:380,height:720},{x:280,y:520,width:620,height:200}];const placed=placeLabels(labels,view,blocked);assert.equal(placed[0].id,'7');assert.ok(placed.length>1);for(const a of placed){assert.ok(a.x>=0&&a.y>=0&&a.x+a.width<=1280&&a.y+a.height<=720);assert.ok(!blocked.some(b=>overlaps(a,b)));assert.ok(!placed.some(b=>a!==b&&overlaps(a,b)));}});
 test('invalid/offscreen labels disappear instead of floating at an unrelated edge',()=>{assert.deepEqual(placeLabels([{id:'behind',x:-100,y:10,width:100,height:40,priority:1},{id:'nan',x:NaN,y:10,width:100,height:40,priority:1}],view,[]),[]);});
@@ -66,4 +67,19 @@ test('unfocused labels keep the short search, so quiet scenery labels never wand
  const bodies=[{x:500,y:150,width:280,height:300}];
  assert.deepEqual(placeLabels([{id:'entity:gate',x:640,y:300,width:100,height:24,priority:20}],view,[],bodies),[]);
  assert.equal(placeLabels([{id:'actor:mira',x:640,y:300,width:100,height:24,priority:60}],view,[],bodies).length,1);
+});
+
+test('occlusion tests nested scenery once, skips moving actors and follows a door as it leaves the scene',()=>{
+ const scene=new Group(),room=new Group(),door=new Group(),wall=new Mesh(new BoxGeometry(1,2,.2)),actor=new Mesh();
+ scene.add(room,actor);room.add(door);door.add(wall);
+ door.userData.blocksLabels=wall.userData.blocksLabels=true;
+ actor.raycast=()=>assert.fail('a character must not be tested against a label ray');
+ const ray=new Raycaster(new Vector3(0,.11,2),new Vector3(0,0,-1));
+ assert.deepEqual(labelBlockers(scene),[door]);
+ assert.equal(ray.intersectObjects(labelBlockers(scene),true).length,1);
+ door.visible=false;
+ assert.equal(labelBlockers(scene).length,0);
+ door.visible=true;door.position.x=3;scene.updateMatrixWorld();
+ assert.equal(ray.intersectObjects(labelBlockers(scene),true).length,0);
+ room.remove(door);assert.equal(labelBlockers(scene).length,0);
 });

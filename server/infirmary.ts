@@ -27,12 +27,15 @@ export function resolveInfirmary(original:Save,id:string):Save{
  });
 }
 export function projectInfirmary(s:Save,scene:Scene){
- if(!s.tactical||s.sceneId!=='archive-4'||s.mode==='combat')return;
+ if(s.sceneId!=='archive-4'||s.mode==='combat')return;
  const resolved=!!s.flags['archive-4:resolved'],prepared=infirmaryPrepared(s),drained=resolved||prepared;
  scene.infirmary={braced:!!s.flags['infirmary:brace'],drained,rescued:resolved};
+ if(resolved&&!prepared&&s.flags['archive-4:choice:0'])scene.infirmary.spilled=true;
  if(prepared)scene.description=resolved?PREPARED_RESCUE:'The pocket has drained into its channel. A braced cot and its dry medicine case rest beside the floor anchors. The medic waits at the cot’s edge for help out.';
  scene.entities.push(
-  {id:'field-medic',name:resolved?'Rescued field medic':drained?'Waiting field medic':'Trapped field medic',kind:'npc',modelClassId:'cleric',position:drained?[-3,.6]:[-3,2],elevation:drained?0:2.1,description:resolved?'The medic has escaped the inverted water.':drained?'The medic waits beside the lowered cot for help.':'A medic waits on the cot inside the inverted pocket.'},
+  {id:'field-medic',name:resolved?'Rescued field medic':drained?'Waiting field medic':'Trapped field medic',kind:'npc',modelClassId:'cleric',position:drained?[-1.136,.353]:[-3,2],elevation:drained?0:2.1,description:resolved?'The medic has escaped the inverted water.':drained?'The medic waits beside the lowered cot for help.':'A medic waits on the cot inside the inverted pocket.'}
+ );
+ if(s.tactical)scene.entities.push(
   {id:'infirmary-cot',name:drained?'Lowered cot':scene.infirmary.braced?'Braced cot':'Floating cot',kind:'clue',position:[-3,2],description:'An anchored cot carries the medic’s medicine.'},
   {id:'infirmary-valve',name:drained?'Open maintenance drain':'Maintenance valve',kind:'clue',position:[-1,1.7],description:'The valve controls the inverted water pocket.'}
  );

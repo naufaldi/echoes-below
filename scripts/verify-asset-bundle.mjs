@@ -8,7 +8,7 @@ const files=directory=>readdirSync(directory).flatMap(name=>{const path=resolve(
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
 const verified=new Set();
 function verifyCopy(path){
- const name=relative(source,path);if(name.startsWith('..'))throw Error(`Asset escapes public directory: ${name}`);
+ const name=relative(source,path).split(sep).join('/');if(name.startsWith('..'))throw Error(`Asset escapes public directory: ${name}`);
  if(!existsSync(path))throw Error(`Missing source dependency: ${name}`);
  const destination=resolve(built,name);if(!existsSync(destination))throw Error(`Missing bundled dependency: ${name}`);
  const bytes=readFileSync(path);if(digest(bytes)!==digest(readFileSync(destination)))throw Error(`Bundled bytes differ: ${name}`);
@@ -56,6 +56,18 @@ for(const [kit,entries] of envKits)for(const entry of entries.values()){
 }
 if(envBytes>ENV_BUDGET)throw Error(`Environment assets exceed the ${ENV_BUDGET/1024/1024} MB budget: ${(envBytes/1024/1024).toFixed(1)} MB`);
 for(const [kit,entries] of envKits){for(const entry of entries.values())verifyCopy(resolve(source,'assets/env',kit,entry.file));verifyCopy(resolve(source,'assets/env',kit,'manifest.json'));}
+// Only original story illustrations go here. This is a separate image budget, never a model exception.
+const artRoot=resolve(built,'assets/illustrations'),artManifest=JSON.parse(verifyCopy(resolve(source,'assets/illustrations/manifest.json')).toString('utf8'));
+const artNames=new Set(['relay','archive','market','roots','choir','depth','morning','belfry','post','barge','press','kiln','mint','orchard','switch','balcony','crypt','hearth','foundry','slipway','doorstep','workshop','roost','junction','observatory','hillside','cave','vaultfloor'].map(name=>name+'.webp'));
+if(artManifest.licence!=='Original game artwork'||!artManifest.author||!Array.isArray(artManifest.files))throw Error('Missing story illustration credits');
+let artBytes=0;
+for(const entry of artManifest.files){
+ if(!artNames.delete(entry.file))throw Error('Unexpected or repeated story illustration: '+entry.file);
+ const bytes=verifyCopy(resolve(source,'assets/illustrations',entry.file));
+ if(bytes.toString('ascii',0,4)!=='RIFF'||bytes.toString('ascii',8,12)!=='WEBP'||digest(bytes)!==entry.sha256)throw Error('Invalid story illustration or hash: '+entry.file);
+ artBytes+=bytes.length;
+}
+if(artNames.size||files(artRoot).length!==artManifest.files.length+1||artBytes>7*1024*1024)throw Error('Missing, unlisted or over-budget story illustrations');
 // Painted portrait gate (CHARACTERS.md §6.2): every file under assets/portraits/ is listed in its manifest with a hash and a licence, named <characterId>-<expression>.png, within 200 KB. The client reads only the manifest, so a listed file must exist.
 const portraitRoot=resolve(built,'assets/portraits'),portraitManifest=existsSync(resolve(portraitRoot,'manifest.json'))?JSON.parse(readFileSync(resolve(portraitRoot,'manifest.json'),'utf8')):null,portraitEntries=new Map((portraitManifest?.files??[]).map(entry=>[entry.file,entry]));
 for(const name of existsSync(portraitRoot)?files(portraitRoot).map(p=>relative(portraitRoot,p).split(sep).join('/')):[])if(name!=='manifest.json'&&!portraitEntries.has(name))throw Error(`Portrait has no manifest entry: assets/portraits/${name}`);
@@ -82,13 +94,13 @@ for(const model of models){
  report.push({path:relative(source,model),bytes:bytes.length,sha256:digest(bytes),meshes:document.meshes?.length??0,skins:document.skins?.length??0,animations:document.animations?.length??0,images:document.images?.length??0});
 }
 // Model manifest gate (#91): every other file under assets/ (models, glTF buffers, textures) is listed in the manifest.json beside it, with the environment-kit fields, a matching hash and a licence allowed for its folder.
-// env/, audio/ and portraits/ have their own gates above; Vite's hashed chunks sit loose in assets/, so a loose file is checked only when it comes from public/assets/. Licence texts and audit notes are paperwork, the same set the credits test skips. Runs after the glTF checks, so a missing or changed model keeps its bundling error.
+// env/, audio/, illustrations/ and portraits/ have their own gates above; Vite's hashed chunks sit loose in assets/, so a loose file is checked only when it comes from public/assets/. Licence texts and audit notes are paperwork, the same set the credits test skips. Runs after the glTF checks, so a missing or changed model keeps its bundling error.
 // Model licences, each allowed for a stated reason:
 // - CC0-1.0 in every folder: a public domain dedication with no conditions (KayKit Adventurers, Quaternius RPG Character Pack, Poly Pizza props, Fantasy Props MegaKit).
 // - QAL-1.0 only in assets/quaternius/: the Quaternius Asset License grants use and modification inside a game with no credit required, and bars only reselling or redistributing the assets as assets. Imp-animated.glb ships only as part of this game (docs/ASSETS.md).
 const MODEL_LICENCES={'CC0-1.0':null,'QAL-1.0':'quaternius'},PAPERWORK=/(\/manifest\.json|\.txt|\/audit-[^/]+\.json|^assets\/audit-index\.json)$/,assetsRoot=resolve(built,'assets'),modelManifests=new Map();
 const modelLicence=(folder,licence,what)=>{if(!Object.hasOwn(MODEL_LICENCES,licence)||(MODEL_LICENCES[licence]&&folder!==MODEL_LICENCES[licence]))throw Error(`Model licence not allowed: assets/${folder}/${what} (${licence})`);};
-for(const name of files(assetsRoot).map(p=>relative(assetsRoot,p).split(sep).join('/')).filter(name=>!/^(env|audio|portraits)\//.test(name)&&!PAPERWORK.test('assets/'+name)&&(name.includes('/')||existsSync(resolve(source,'assets',name))))){
+for(const name of files(assetsRoot).map(p=>relative(assetsRoot,p).split(sep).join('/')).filter(name=>!/^(env|audio|portraits|illustrations)\//.test(name)&&!PAPERWORK.test('assets/'+name)&&(name.includes('/')||existsSync(resolve(source,'assets',name))))){
  const folder=name.includes('/')?name.slice(0,name.lastIndexOf('/')):'',where=folder?`assets/${folder}`:'assets';
  if(!modelManifests.has(folder)){const path=resolve(assetsRoot,folder,'manifest.json');if(!existsSync(path))throw Error(`Model folder ships without a manifest: ${where}/manifest.json`);const listed=JSON.parse(readFileSync(path,'utf8')).files;if(!Array.isArray(listed))throw Error(`Model manifest needs a files list: ${where}/manifest.json`);modelManifests.set(folder,new Map(listed.map(entry=>[entry.file,entry])));}
  if(!modelManifests.get(folder).has(name.slice(folder?folder.length+1:0)))throw Error(`Model file has no manifest entry: assets/${name}`);
@@ -114,5 +126,5 @@ for(const name of ['shared/visual-identity.ts','client/ChapterOneRooms.tsx',...r
  }
 }
 mkdirSync(resolve(root,'data'),{recursive:true});
-writeFileSync(resolve(root,'data/asset-bundle-verification.json'),JSON.stringify({scope:'Bundled bytes, model references and glTF dependencies; not visual pose or shader acceptance',models:report,audio:{files:audioEntries.size,bytes:audioBytes},environment:{kits:[...envKits.keys()],files:[...envKits.values()].reduce((n,e)=>n+e.size,0),bytes:envBytes},modelManifests:{folders:[...modelManifests.keys()],files:modelFiles},verifiedFiles:verified.size},null,2)+'\n');
-console.log(`Verified ${models.length} models, ${audioEntries.size} licensed audio files (${(audioBytes/1024/1024).toFixed(1)} MB), ${[...envKits.values()].reduce((n,e)=>n+e.size,0)} CC0 environment files (${(envBytes/1024/1024).toFixed(1)} MB), ${modelFiles} manifest-listed model files and ${verified.size} bundled files, including external glTF dependencies.`);
+writeFileSync(resolve(root,'data/asset-bundle-verification.json'),JSON.stringify({scope:'Bundled bytes, model references and glTF dependencies; not visual pose or shader acceptance',models:report,illustrations:{files:artManifest.files.length,bytes:artBytes},audio:{files:audioEntries.size,bytes:audioBytes},environment:{kits:[...envKits.keys()],files:[...envKits.values()].reduce((n,e)=>n+e.size,0),bytes:envBytes},modelManifests:{folders:[...modelManifests.keys()],files:modelFiles},verifiedFiles:verified.size},null,2)+'\n');
+console.log(`Verified ${models.length} models, ${artManifest.files.length} story illustrations (${(artBytes/1024/1024).toFixed(1)} MB), ${audioEntries.size} licensed audio files (${(audioBytes/1024/1024).toFixed(1)} MB), ${[...envKits.values()].reduce((n,e)=>n+e.size,0)} CC0 environment files (${(envBytes/1024/1024).toFixed(1)} MB), ${modelFiles} manifest-listed model files and ${verified.size} bundled files, including external glTF dependencies.`);

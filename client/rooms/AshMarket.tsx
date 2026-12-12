@@ -1,3 +1,9 @@
+import {Company,Player,roomState} from './Company';
+import StudioProp from '../StudioProp';
+import {StoneSlabs} from './StoneSurface';
+import {CrossingFloor,Candlelight,WritingDesk,Arcade} from './CrossingFloor';
+import * as Set3D from './SetPieces';
+import type {Journey} from '../../shared/journey';
 import {fixed,slabs} from './parts';
 import {useEffect,useMemo,useRef,type ReactNode} from 'react';
 import {useFrame} from '@react-three/fiber';
@@ -46,7 +52,7 @@ function Embers({count,color='#ff9a4a',speed=.35,size=.09,reduced}:{count:number
 }
 /** Floor: kit tiles across the room (receive shadows, cast none) plus the dark cavern ground beyond. */
 const grid12=slabs(1.2,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j}),cobbles=slabs(.6,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j}),brokenGrid=slabs(1.2,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j,pick:(i,j)=>rand(i*7+j*13)>.12}),ashPits=slabs(1.2,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j,pick:(i,j)=>rand(i*7+j*13)<=.12}).map(p=>[p[0],-.16,p[2],p[3],p[4],p[5]] as Part),checkA=slabs(1.2,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j,pick:(i,j)=>(i+j)%2===0}),checkB=slabs(1.2,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j,pick:(i,j)=>(i+j)%2!==0});
-function Floor({parts,color,jitter=.22,ground:groundColor='#1d1714'}:{parts:Part[];color:string;jitter?:number;ground?:string}){return <><mesh geometry={ground} material={mat(groundColor,1)} position={[0,-.12,0]} receiveShadow raycast={noRaycast}/><Instances parts={parts} color={color} jitter={jitter} shadow={false}/>{parts===brokenGrid&&<Instances parts={ashPits} color="#4d4741" jitter={.15} shadow={false}/>}</>;}
+function Floor({parts,color,jitter=.22,ground:groundColor='#1d1714'}:{parts:Part[];color:string;jitter?:number;ground?:string}){return <><mesh geometry={ground} material={mat(groundColor,1)} position={[0,-.12,0]} receiveShadow raycast={noRaycast}/><StoneSlabs parts={parts} color={color} jitter={jitter} shadow={false}/>{parts===brokenGrid&&<Instances parts={ashPits} color="#4d4741" jitter={.15} shadow={false}/>}</>;}
 const plankGrid:Part[]=[-7,-5,-3,-1,1,3,5,7].flatMap(x=>[-7,-5,-3,-1,1,3,5,7].map((z,i)=>[x,-.07,z,2,1.1,2,i%2?0:Math.PI] as Part));
 
 // ── 1 · The Cinder Gate: the toll wall and its gate, a cold furnace beyond, the refugee queue along the east rope ──
@@ -60,13 +66,17 @@ const bedrolls:Part[]=[[6.5,.16,-3.6,.16,1.3,.16,0,0,Math.PI/2],[6.7,.16,-1.4,.1
 const bundles:Part[]=[[7.1,.25,-2.7,.32,.28,.3,1],[6.3,.22,-.4,.28,.24,.26,2],[7,.3,.4,.36,.32,.32,3],[6.5,.24,2.3,.3,.26,.3,4],[7.2,.22,4,.27,.22,.26,5],[6.3,.2,-4.6,.26,.22,.24,6]];
 const queueCart:Part[]=[[6.8,0,6.4,1.6,1.6,1.6,.3]];
 const gateBeams:Part[]=[[-6.6,1.5,-6.3,.32,3.6,.32,.2,0,.7],[6.4,1,-6.2,.3,3.2,.3,-.4,0,-.9],[-7.2,.25,1.8,.3,.3,3.6,.3]];
+const openGate=Set3D.arrange(l=>{
+ Set3D.archway(l,0,0,-6.6,3.175,3.67,'#716358',.683);
+ for(const k of [-1,1])Set3D.lamp(l,1.8*k,0,-6.038,1.11,'#ffd297',1.65);
+});
 function CinderGate({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
  const rock=useMemo(()=>cavern(11,[-6.2,6.2],.9,8),[]);
  return <>
   <Floor parts={brokenGrid} color="#5a4c41" jitter={.3}/><Ash ctx={ctx} seed={1} n={11}/>
   <group userData={{blocksLabels:true}}>
    <Solid ctx={ctx} parts={rock} geometry={geo.rock} color="#4d4641" flat jitter={.22} radius={round}/>
-   <SolidKit ctx={ctx} url={DUNGEON.wall} parts={gateWalls} radius={fixed(.6)}/><SolidKit ctx={ctx} url={DUNGEON.wallGated} parts={gateBars} radius={fixed(.6)}/>
+   <SolidKit ctx={ctx} url={DUNGEON.wall} parts={gateWalls} radius={fixed(.6)}/>{ctx.save&&roomState(ctx.save).settled?<Set3D.SetPieces layout={openGate}/>:<SolidKit ctx={ctx} url={DUNGEON.wallGated} parts={gateBars} radius={fixed(.6)}/>}
    {/* The cold furnace the market grew around, dark above the toll wall. */}
    <group position={[1.5,0,-14]}><mesh position={[0,3.5,0]} material={mat('#39332f')} castShadow><cylinderGeometry args={[3.4,4,7,10]}/></mesh><mesh position={[0,8,0]} material={mat('#332e2b')}><coneGeometry args={[3.6,2.4,10]}/></mesh><mesh position={[1.4,11,0]} material={mat('#2d2926')}><cylinderGeometry args={[.8,1,6,8]}/></mesh><mesh position={[0,2,3.62]} material={decal('#14100e')}><planeGeometry args={[2.4,2.6]}/></mesh></group>
    {/* The toll booth: a counter of water jars and the tally board that carries the new tax. */}
@@ -278,19 +288,21 @@ function CouncilOfThree({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
   <Floor parts={checkA} color="#6a5c4c" jitter={.12}/><Instances parts={checkB} color="#3a302a" jitter={.12} shadow={false}/><Ash ctx={ctx} seed={7} n={4}/>
   <group userData={{blocksLabels:true}}>
    <SolidKit ctx={ctx} url={DUNGEON.wallArched} parts={hallBack} radius={fixed(.6)}/><SolidKit ctx={ctx} url={DUNGEON.wall} parts={hallSide} radius={fixed(.6)}/>
+   <group scale-y={.6}>
    <SolidKit ctx={ctx} url={DUNGEON.pillar} parts={hallColumns} radius={fixed(.4)}/>
    <Solid ctx={ctx} parts={balcony} color="#4a3b30" radius={back}/><Solid ctx={ctx} parts={balustrade} color="#6b5a46" radius={fixed(.1)}/>
    <Solid ctx={ctx} parts={seats} color="#3c2a20" radius={fixed(.6)}/><Solid ctx={ctx} parts={ledgerTable} color="#4e3828" radius={back}/><Solid ctx={ctx} parts={ledgers} color="#6d2f26" jitter={.5} radius={fixed(.3)}/>
    {councilBanners.map(([color,parts])=><Solid key={color} ctx={ctx} parts={parts} color={color} jitter={0} radius={back}/>)}
    <Solid ctx={ctx} parts={hallStair} color="#5a5248" jitter={.12} radius={side}/>
+   </group>
    <SolidKit ctx={ctx} url={DUNGEON.banner} parts={sideBanners} radius={fixed(.6)}/>
   </group>
   <group>
    <Instances parts={carpet} color="#5c1e1c" material={decal('#561d1b',.85)} shadow={false}/><Instances parts={carpetEdge} color="#b08a3a" material={decal('#a7843a',.85)} shadow={false}/>
    <Instances parts={sootStreaks} color="#120d0b" material={decal('#120d0b',.45)} shadow={false}/>
-   {[-1,1].map(s=><Flame key={s} position={[s*5.6,4,-6.3]} size={.5} reduced={reduced}/>)}
+   {[-1,1].map(s=><Flame key={s} position={[s*5.6,2.4,-6.3]} size={.5} reduced={reduced}/>)}
   </group>
-  <pointLight position={[0,5.4,-6.4]} color="#ffd59a" intensity={16} distance={11}/><pointLight position={[0,3,-3]} color="#ffcf9a" intensity={9} distance={10}/>
+  <pointLight position={[0,4.4,-5.53]} color="#ffd59a" intensity={22} distance={11}/><pointLight position={[0,3,-3]} color="#ffcf9a" intensity={9} distance={10}/>
   <Embers count={25} reduced={reduced} speed={.2}/>
  </>;
 }
@@ -335,4 +347,248 @@ function Rootlift({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
 }
 
 const ROOMS:Record<string,(p:{ctx:RoomCtx;reduced:boolean})=>ReactNode>={'market-1':CinderGate,'market-2':GlassblowerStall,'market-3':BoneAuction,'market-4':WellUnderForge,'market-5':EmberTheatre,'market-6':FurnaceHeart,'market-7':CouncilOfThree,'market-8':Rootlift};
-export default function AshMarket({scene,save,reduced}:RoomProps){const Room=ROOMS[scene]??CinderGate;return <Room key={scene} ctx={{save,scene}} reduced={reduced}/>;}
+
+// The market plays to the square. No bystander can take part in a turn.
+const tollBook=Set3D.arrange(l=>{
+ Set3D.woodTable(l,-3.96,-5.98,2.1,.89);
+ Set3D.volume(l,-4.18,.842,-5.97,'#b56b4b',.08,1.33);
+ Set3D.lamp(l,-4.7,.842,-6,.82);
+ for(let i=0;i<3;i++){l.stem('#92663c',-3.61+i*.188,.942,-5.96,.077,.196);l.stem('#80d6e1',-3.61+i*.188,1.041,-5.96,.063,.014);}
+});
+const auctionLot=Set3D.arrange(l=>{
+ // Oren's company badge on the numbered lot.
+ l.box('#573824',-.18,1.142,-5.85,.74,.63,.068);
+ l.box('#d2a25d',-.18,1.142,-5.799,.645,.533,.043);
+ l.box('#284556',-.18,1.142,-5.759,.572,.466,.042);
+ for(const side of [-1,1])l.box('#f4c372',-.18+side*.08,1.142,-5.719,.052,.267,.031,0,0,side*-.62);
+});
+function MarketCompany({save,reduced}:RoomProps){
+ if(!save)return null;
+ const {settled,won,fork}=roomState(save);
+ switch(save.scene.id){
+  case 'market-1':return <>
+   <Set3D.SetPieces layout={tollBook}/>
+   <Player who="warden" at={[-3.79,0,-4.88]} yaw={1.27} talk={!settled}/>
+   {!settled&&<><Player who="baker" at={[-1.62,0,-4.21]} yaw={-1.44}/><Player who="child" at={[-1.258,0,-2.772]} yaw={-.82}/><Player who="apprentice" at={[.281,0,-2.188]} yaw={-2.23}/></>}
+  </>;
+  case 'market-2':return <>
+   <StudioProp slot="glassblower-cracked-lamp" position={[-.09,.899,-6.449]} height={.786} rotation={.3}><Candlelight at={[-.09,.899,-6.449]} reduced={reduced}/></StudioProp>
+   <Player who="blower" at={[-.396,0,-4.113]} yaw={.47} talk={!settled}/>
+   {!settled&&<Player who="baker" at={[-2.232,0,-3.7]} yaw={1.55}/>}
+   <Player who="child" at={[-3.282,0,-3.274]} yaw={1.51}/>
+  </>;
+  case 'market-3':return settled||won?null:<>
+   <Set3D.SetPieces layout={auctionLot}/>
+   <Player who="sentinel" at={[-1.2,.846,-6.793]} yaw={.17} size={1.135}/>
+   <Player who="elder" at={[1.48,.846,-6.474]} yaw={-.288} talk/>
+   <Player who="clerk" at={[-2.31,0,-2.922]} yaw={2.94}/>
+  </>;
+  case 'market-4':return <>
+   <Player who="porter" at={[1.492,0,-4.003]} yaw={-1.233} talk={!settled}/>
+   <Player who="matron" at={[-1.639,0,-4.425]} yaw={1.46} talk={!settled}/>
+   <Player who="child" at={[-7.048,1.26,-.205]} yaw={1.92} size={.81}/>
+   <Player who="clerk" at={[-7.083,2.1,-1.87]} yaw={1.67} size={.76}/>
+  </>;
+  case 'market-5':return <>
+   <Player who="apprentice" at={[-1.911,.905,-6.46]} yaw={.896} talk/>
+   <Player who="elder" at={[.915,.905,-6.773]} yaw={-.772}/>
+   {!fork&&<Player who="porter" at={[2.562,.905,-6.41]} yaw={-.64} talk={!settled}/>}
+   <Player who="clerk" at={[-2.746,0,-2.017]} yaw={2.735}/>
+  </>;
+  case 'market-6':return <Player who="apprentice" at={[1.843,0,-3.301]} yaw={-1.13} talk={!settled}/>;
+  case 'market-7':return won||settled?null:<>
+   <Player who="matron" at={[-2.6,2.1,-7.184]} yaw={.33}/>
+   <Player who="elder" at={[0,2.1,-7.867]} yaw={.06} talk/>
+   <Player who="warden" at={[2.6,2.1,-7.184]} yaw={-.25}/>
+  </>;
+  case 'market-8':return settled?null:<>
+   <Player who="apprentice" at={[-2.521,0,-4.266]} yaw={1.202} talk/>
+   <Player who="baker" at={[-.917,0,-4.96]} yaw={-.717}/>
+  </>;
+  default:return null;
+ }
+}
+
+export default function AshMarket({scene,save,reduced}:RoomProps){if(save?.journey&&save.journey.stage!=='road')return <MarketCrossing journey={save.journey} reduced={reduced}/>;const Room=ROOMS[scene]??CinderGate;return <><Room key={scene} ctx={{save,scene}} reduced={reduced}/>{save&&<Company key={'cast-'+scene} save={save} reduced={reduced}><MarketCompany scene={scene} save={save} reduced={reduced}/></Company>}</>;}
+
+const vendors=Set3D.arrange(l=>{
+ const {timber,brass,oak}=Set3D;
+ for(let j=-2;j<=1;j++){
+  const x=j*3.23-.864;
+  for(const s of [-1,1])for(const z of [-4.87,-3.37]){
+   l.box(timber,x+s*1.364,1.308,z,.115,2.616,.115);
+   l.stem(brass,x+s*1.364,2.678,z,.082,.163);
+  }
+  for(let k=-5;k<=5;k++){
+   const cloth=k%2===0?'#d8a867':['#8e3426','#2a5b66','#853630','#643957'][j+2];
+   l.box(cloth,x+k*.273,2.663,-4.098,.272,.077,2.15,0,.26);
+   l.box(cloth,x+k*.273,2.272,-3.068,.271,.243,.066);
+   l.put('point',cloth,[x+k*.273,2.12,-3.067,.14,.182,.054,0,Math.PI]);
+  }
+  l.box(oak,x,.34,-4.32,2.81,.681,1.05);
+  for(let i=-7;i<=7;i++)l.box(i%2?timber:oak,x+i*.181,.355,-3.759,.172,.67,.046);
+  for(const side of [-1,1]){
+   Set3D.lamp(l,x+side*1.22,.71,-3.923,.93);
+   for(let k=0;k<21;k++)l.put('stone',['#e6b134','#d03625','#822519','#dd7936'][(k+j+2)%4],[x+side*(.681+rand(k+8)*.37),.781+rand(k+55)*.174,-4.06-rand(k+43)*.42,.117,.116,.137,k]);
+  }
+ }
+});
+const pane=Set3D.arrange(l=>{
+ const {brass,timber}=Set3D;
+ for(const x of [-1.037,1.037]){
+  l.box(timber,x,1.372,0,.117,2.329,.187);
+  for(const y of [.492,1.991])l.box(brass,x,y,0,.15,.11,.217);
+  l.box('#694335',x,.146,0,.352,.292,.657);
+ }
+ for(const h of [.358,2.439])l.box('#945831',0,h,0,2.358,.141,.238);
+ l.box('#b07135',-.55,1.38,0,.057,1.98,.108);
+ l.box('#b07135',0,1.956,0,2.036,.075,.109);
+ for(let i=0;i<7;i++)l.box('#e4c596',.657,.427+i*.042,.171,.375,.027,.251,-.1+i*.06);
+});
+const smelter=Set3D.arrange(l=>{
+ const {brass,iron}=Set3D;
+ for(let j=0;j<11;j++)for(let i=0;i<16;i++){
+  if(j<6&&i>=3&&i<=6)continue;
+  const angle=(i+j%2*.5)*Math.PI/8,r=1.357-j*j*.0061;
+  l.box(j%2?'#79473c':'#91523b',r*Math.cos(angle),j*.266+.144,r*Math.sin(angle),.355,.253,r*.39,-angle);
+ }
+ for(const h of [.21,1.88,2.63])l.stem(h===.21?'#411d19':iron,0,h,0,h>2?1.061:1.46,.116);
+ l.stem(brass,0,2.917,0,.726,.43);l.stem('#483832',0,3.91,0,.538,1.62);
+ l.glass('#ff5c28',-.133,.843,.386,1.421,1.17,.12);
+ Set3D.archway(l,0,.12,1.04,1.503,1.594,'#a35331',.52);
+});
+const mintDie=Set3D.arrange(l=>{
+ const {brass,iron}=Set3D;
+ for(const [h,r,d] of [[.166,1.24,.332],[.573,1,.631],[.925,1.19,.124]])l.stem(h>.8?brass:iron,0,h,0,r,d);
+ l.ring('#ffcb62',0,.992,0,.849,true);
+ for(let i=0;i<27;i++){
+  const a=i*Math.PI*2/27;
+  l.box('#5f4326',Math.cos(a)*1.026,1,Math.sin(a)*1.026,.117,.026,.058,-a);
+ }
+ for(const i of [-1,1]){
+  l.stem('#424040',i*1.06,1.423,0,.111,2.795);l.stem(brass,i*1.06,2.81,0,.158,.17);
+ }
+ l.box(iron,0,2.724,0,2.44,.19,.25);
+ l.stem(brass,0,2.706,0,.17,1.193);l.stem(iron,0,2.1,0,.687,.315);
+ l.stem('#c99546',0,1.91,0,.654,.101);
+});
+const wages=Set3D.arrange(l=>{
+ for(let i=0;i<19;i++){
+  const x=-1.86+rand(53+i)*1.829,z=-1.583+rand(311+i)*.48;
+  for(let n=0;n<(i%4===0?7:1);n++)l.stem(i%2?'#efaa33':'#e7923d',x,n*.034+.02,z,.096,.033);
+ }
+});
+const councilStair=Set3D.arrange(l=>{
+ for(let i=0;i<9;i++){
+  const y=.139*(i+1);
+  l.box('#764d44',-1,y*.5,-2.63-i*.312,5.132,y,.313);
+  l.box('#863d37',-1,y+.015,-2.63-i*.312,1.461,.027,.32);
+  for(const s of [-1,1])l.stem(Set3D.brass,-1+s*2.18,y+.476,-2.63-i*.312,.04,.964);
+ }
+ for(const s of [-1,1]){
+  Set3D.lamp(l,-1+s*2.18,.15,-2.61,1.354,'#ff9a45',.94);
+  l.rod(Set3D.brass,[-1+s*2.18,1.081,-2.59],[-1+s*2.18,2.221,-5.131],.072);
+ }
+ Set3D.letter(l,-.716,.152,-2.582,-.53,1.251);
+ for(const i of [0,1,2])l.stem('#d08943',-1.34+i*.145,.158,-2.694+rand(i)*.2,.048,.038);
+});
+const sill=.462;
+const teaCounter=Set3D.arrange(l=>{
+ Set3D.woodTable(l,.09,.685,1.658,.49,sill);
+ for(const side of [-1,1]){
+  const x=.09+side*.768;
+  l.box('#344552',x,.36,.689,.077,.16,.55);
+  l.box('#d99545',x,.453,.683,.042,.032,.541);
+  l.box('#64ced4',x,.36,.975,.065,.065,.023,0,0,.785);
+  l.ring('#ffc770',x,.36,.973,.069);
+ }
+ for(let i=0;i<12;i++)l.box(i%2?'#407076':'#a46938',i*.122-.579,.322,.869,.084,.084,.028,0,0,Math.PI/4);
+ l.box('#cc934e',.09,.428,.931,1.616,.026,.015);
+ l.box('#5c372e',.09,.234,.865,1.556,.038,.041);
+ l.stem('#f2d5a6',-.23,sill+.008,.608,.161,.016);
+ l.ring('#b7652a',-.23,sill+.021,.608,.143,true);
+ // A warm pane of light at the far end, visible through the open cup.
+ l.glass('#ffcf85',.562,sill+.002,.64,.242,.003,.321,.17);
+});
+const crooked=Set3D.arrange(l=>{
+ l.ring('#ffcd87',-.021,.176,0,.103,true);
+ l.ring('#b2ddd2',-.139,.104,0,.053);
+ l.ring('#fcaf63',0,.029,0,.085,true);
+ l.stem('#8b552e',0,.021,0,.085,.021);
+});
+const openCup=Set3D.arrange(l=>{
+ for(const y of [.012,.149,.174])l.ring(y===.149?'#5aa8ac':'#ffcb75',0,y,0,.09+.062*y,true);
+ l.ring('#92e1d7',.135,.108,0,.051);
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;
+  l.stem('#5ea7ab',Math.cos(a)*.091,.055,Math.sin(a)*.091,.006,.09);
+ }
+});
+/** The kettle and elbow move in the actor's space. Sample the same clock after the
+ * mixer update. The stock actor and reduced motion show the finished setting. */
+export function TeaService({action,spout}:{action?:THREE.AnimationAction;spout?:THREE.Object3D}){
+ const stream=useRef<THREE.Mesh>(null),surface=useRef<THREE.Mesh>(null),cup=useRef<THREE.Group>(null);
+ useFrame(()=>{
+  const s=stream.current,tea=surface.current,open=cup.current;
+  if(!s?.parent||!tea||!open||!action||!spout)return;
+  const t=action.time,rise=THREE.MathUtils.smoothstep(t,1.548,2.448);
+  const level=sill+.064+.111*rise;
+  tea.position.y=level;tea.position.x=-.219-.013*rise;
+  tea.scale.x=tea.scale.z=1+rise*.164;
+  open.position.x=.434+.11*THREE.MathUtils.smoothstep(t,4.059,4.65);
+  s.visible=t>=1.458&&t<2.43;
+  if(!s.visible)return;
+  s.parent.worldToLocal(spout.getWorldPosition(s.position));
+  const fall=THREE.MathUtils.smoothstep(t,1.458,1.591),tail=THREE.MathUtils.smoothstep(t,2.317,2.43);
+  const height=s.position.y-level;
+  s.scale.y=height*(fall-tail);
+  s.position.y-=height*(fall+tail)/2;
+ });
+ return <group>
+  <Set3D.SetPieces layout={teaCounter}/>
+  <group position={[-.216,sill+.014,.608]}>
+   <Set3D.SetPieces layout={crooked}/>
+   <mesh castShadow position={[-.009,.092,0]} rotation-z={.122}><cylinderGeometry args={[.103,.083,.171,16,1,true]}/><meshStandardMaterial roughness={.21} color="#60cfbf" side={THREE.DoubleSide}/></mesh>
+  </group>
+  <mesh ref={surface} position={[-.232,sill+.175,.608]}><cylinderGeometry args={[.081,.081,.012,20]}/><meshStandardMaterial color="#bc4e14" roughness={.19}/></mesh>
+  <mesh ref={stream} visible={false}><cylinderGeometry args={[.016,.01,1,8]}/><meshStandardMaterial color="#ffaf43" emissive="#ab460b" roughness={.19}/></mesh>
+  <group ref={cup} position={[.544,sill,.599]}>
+   <Set3D.SetPieces layout={openCup}/>
+   <mesh position={[0,.09,0]}><cylinderGeometry args={[.1,.09,.17,20,1,true]}/><meshStandardMaterial transparent depthWrite={false} opacity={.43} color="#87fff3" roughness={.18} side={THREE.DoubleSide}/></mesh>
+  </group>
+ </group>;
+}
+function MarketCrossing({journey:{location,guest,stage,history},reduced}:{journey:Journey;reduced:boolean}){
+ const kiln=location==='kiln',mint=location==='mint',rusk=guest?.name==='Council Marshal Rusk',broken=stage==='result';
+ const hot=kiln&&!broken,mark=history.at(-1)?.result;
+ return <>
+  <CrossingFloor chapter={3}/><Arcade chapter={3}/>
+  {rusk?<><Set3D.SetPieces layout={councilStair}/>
+   <StudioProp slot="market-auction-lectern" position={[-1,1.257,-5.081]} height={1.26} rotation={-1.12}><WritingDesk at={[-1,1.251,-4.98]}/></StudioProp></>:
+  <><Set3D.SetPieces layout={kiln?smelterBackdrop:vendors}/>
+   {kiln&&<>
+    <StudioProp slot="furnace-heart-body" height={3.14} position={[-2.784,0,-3.651]} rotation={-1.12}>
+     <group position={[-2.789,0,-3.642]} rotation-y={.6}><Set3D.SetPieces layout={smelter}/></group>
+    </StudioProp>
+    {hot&&<><Flame position={[-1.863,.734,-2.38]} size={1.07} reduced={reduced}/><Set3D.Halo at={[-1.863,.936,-2.38]} size={4.07} color="#ff7b1b"/></>}
+   </>}
+   {mint?<><group position={[-1.31,0,-2.55]} rotation-y={.32}>
+    <Set3D.SetPieces layout={mintDie}/>
+    {!broken&&[-1,1].map(i=><Instances key={i} parts={chain(i*.619,.402,1.111,2.75)} geometry={geo.link} color="#967148"/>)}
+    <Set3D.Flywheel radius={.462} position={[1.102,1.553,.16]} reduced={broken||reduced} rate={.21}/>
+   </group>
+   {(!broken||mark==='proof')&&<Set3D.SetPieces layout={wages}/>}</>:guest?null:
+   <group position={kiln?[-.349,0,-2.152]:[-1.11,0,-2.143]} rotation-y={.32}>
+    <Set3D.SetPieces layout={pane}/>
+    <mesh position={[0,1.332,0]}><boxGeometry args={[2.049,2,.031]}/><meshStandardMaterial color={hot?'#ffb263':'#83dacc'} roughness={.13} transparent opacity={broken&&mark==='lost'?.88:.214} depthWrite={false}/></mesh>
+    {kiln&&[-1,1].map(j=><mesh key={j} geometry={geo.box} material={mat('#302632')} position={[-1.318,1.22+j*.148,0]} rotation-z={j*.51} scale={[.871,.068,.068]}/>)}
+   </group>}
+  </>}
+  <StudioProp slot="glassblower-cracked-lamp" position={[-2.571,0,-.557]} height={.796} rotation={.59}><Candlelight at={[-2.57,0,-.55]} reduced={reduced}/></StudioProp>
+  <pointLight position={[-2.1,1.27,-1.58]} color={hot?'#ff4d15':'#ffb050'} intensity={hot?13.3:4.27} distance={6.61}/>
+  <pointLight position={[.68,1.723,-2.51]} color={hot?'#ff7528':'#77ded8'} intensity={hot?6.08:3.6} distance={4.64}/>
+ </>;
+}
+const smelterBackdrop=Set3D.arrange(l=>{
+ for(let i=0;i<7;i++)l.stem('#593528',i*.59-1.983,1.84,-4.941,.231,3.68+rand(i)*1.78);
+});

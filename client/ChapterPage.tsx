@@ -1,9 +1,12 @@
 import {useEffect,useMemo,useState,type KeyboardEvent} from 'react';
 import type {PublicSave} from '../shared/types';
+import {ReadControl,useReadingVoice} from './ReadingVoice';
 import {CHAPTER_PAGES} from '../shared/chapter-pages';
 import {CAMPAIGN_MAP} from '../shared/campaign-map';
 import {dueChapterPage,markPageSeen,recapRows,seenPages,type ChapterPageView} from './chapter-flow';
 import {CHAPTER_ONE} from './descent-map';
+import {BellMark,Flourish} from './BookArt';
+import GameButton from './GameButton';
 import {Dialog,Overlay} from './Modal';
 import {prefetch} from './rooms/registry';
 import {chapterMood} from './ChapterAtmosphere';
@@ -30,24 +33,26 @@ export function useChapterPage(save:PublicSave|null,waiting:boolean){
  useEffect(()=>{if(title){const next=CAMPAIGN_MAP.find(r=>r.chapter===title+1);if(next)prefetch(next.id.split('-')[0]);}},[title]);
  const done=(p:ChapterPageView)=>{if(!save)return;markPageSeen(store(),save.id,p);setTurned(n=>n+1);
   // Past the title page the room's first passage takes focus, as it does when the journal closes.
-  if(p.kind==='title')requestAnimationFrame(()=>document.querySelector<HTMLElement>('.story-box')?.focus({preventScroll:true}));};
+  if(p.kind==='title')requestAnimationFrame(()=>document.querySelector<HTMLElement>('.story-box,#chime-title')?.focus({preventScroll:true}));};
  return {page,done};
 }
 
-export default function ChapterPages({page,save,busy,onDone,onRead,onContinue,onRestart}:{page:ChapterPageView;save:PublicSave;busy:boolean;onDone:(p:ChapterPageView)=>void;onRead:()=>void;onContinue:()=>void;onRestart:()=>void}){
+export default function ChapterPages({page,save,busy,active,onDone,onRead,onContinue,onRestart}:{page:ChapterPageView;active:boolean;save:PublicSave;busy:boolean;onDone:(p:ChapterPageView)=>void;onRead:()=>void;onContinue:()=>void;onRestart:()=>void}){
  const next=()=>onDone(page);
- return page.kind==='title'?<ChapterTitlePage key={'title:'+page.chapter} chapter={page.chapter} onNext={next}/>:<ChapterRecapPage key={'recap:'+page.chapter} save={save} chapter={page.chapter} busy={busy} onNext={next} onRead={onRead} onContinue={onContinue} onRestart={onRestart}/>;
+ return page.kind==='title'?<ChapterTitlePage active={active&&!busy} key={'title:'+page.chapter} chapter={page.chapter} onNext={next}/>:<ChapterRecapPage key={'recap:'+page.chapter} save={save} chapter={page.chapter} busy={busy} onNext={next} onRead={onRead} onContinue={onContinue} onRestart={onRestart}/>;
 }
 
-function ChapterTitlePage({chapter,onNext}:{chapter:number;onNext:()=>void}){
+function ChapterTitlePage({chapter,onNext,active}:{chapter:number;active:boolean;onNext:()=>void}){
  const p=pageFor(chapter);
+ const player=useReadingVoice([{text:p.prologue.join(' '),tollAt:chapter===1?5.65:undefined}],active);
  return <Overlay className="ending chapter-page chapter-title-page" labelledBy="chapter-title" onClose={onNext} chapter={moodOf(chapter)}>
   <article onKeyDown={onEnter(onNext)}>
-   <div className="chapter-numeral" aria-hidden="true">{p.numeral}</div>
+   <div className="title-seal"><Flourish/><BellMark/><Flourish/></div>
    <div className="eyebrow">CHAPTER {p.numeral}</div>
    <h2 id="chapter-title" tabIndex={-1}>{p.name}</h2>
    <div className="chapter-prologue">{p.prologue.map((line,i)=><p key={i}>{line}</p>)}</div>
-   <button className="primary" onClick={onNext} aria-keyshortcuts="Enter Escape">Read on <span aria-hidden="true">→</span></button>
+   {player.state!=='none'&&<div className="chapter-listen"><ReadControl player={player}/></div>}
+   <GameButton className="primary" onClick={onNext} aria-keyshortcuts="Enter Escape">Read on <span aria-hidden="true">→</span></GameButton>
   </article>
  </Overlay>;
 }

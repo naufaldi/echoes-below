@@ -3,6 +3,10 @@ import {createRoot} from 'react-dom/client';
 import App from './App';
 import AppBoundary from './AppBoundary';
 import './style.css';
+import './seventh-chime.css';
+import './book.css';
+import './table.css';
+import './cast.css';
 // The local asset audit is a developer page; keep it out of the game's startup bundle.
 const RogueCombatReview=lazy(()=>import('./RogueCombatReview'));
 const AssetReview=lazy(()=>import('./AssetReview'));

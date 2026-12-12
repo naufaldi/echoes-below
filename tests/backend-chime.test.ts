@@ -1,0 +1,272 @@
+import {test} from 'node:test';
+import {confirmationFor,splitCloses} from '../client/confirmation.js';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+import {buildApp} from '../server/app.js';
+import {createSave,applyAction,publicSave,legalActions,type Save} from '../server/game.js';
+import {EXPEDITION} from '../shared/campaign.js';
+import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
+import type {ClassId,CreateSaveRequest} from '../shared/types.js';
+
+const high=(sides:number)=>sides,low=()=>1;
+const input:CreateSaveRequest={name:'Wren',classId:'scout',raceId:'elf',backgroundId:'delver',appearanceId:'moon',campaign:'seventh-chime'};
+const has=(s:Save,id:string)=>legalActions(s).some(a=>a.id===id);
+const roundTrip=(s:Save):Save=>JSON.parse(JSON.stringify(s));
+const go=(s:Save,id:string,dice=high)=>roundTrip(applyAction(s,id,dice));
+
+test('the two roads are exclusive, store no unearned prose in the public save and resume inside a location',()=>{
+ const start=createSave(input),fork=publicSave(start);
+ assert.equal(fork.journey?.stage,'fork');
+ assert.equal(fork.actions.filter(a=>a.id.startsWith('chime:go:')).length,2);
+ assert.ok(fork.actions.every(a=>a.description.includes('Closes:')));
+ assert.throws(()=>go(start,'enter'));
+ const left=go(start,'chime:go:belfry'),right=go(start,'chime:go:post');
+ assert.notEqual(publicSave(left).scene.title,publicSave(right).scene.title);
+ assert.throws(()=>go(left,'chime:go:post'));
+ assert.throws(()=>go(left,'chime:vow:door'));
+ const missed=go(left,'chime:roll',low);
+ assert.equal(publicSave(missed).journey?.stage,'setback');
+ assert.throws(()=>go(missed,'chime:roll'));
+ const done=go(missed,'chime:proof');
+ assert.equal(done.party[0].rations,0);
+ assert.equal(publicSave(done).journey?.proof,1);
+ assert.throws(()=>go(done,'chime:people'));
+ const road=go(done,'chime:return');
+ assert.ok(has(road,'enter'));assert.equal(road.facts.filter(f=>f.id.startsWith('chime:')).length,1);
+ assert.equal(legalActions(road).find(a=>a.id==='tracks:hero')?.check?.dc,8);
+ assert.ok(!('chime' in fork));assert.ok(!JSON.stringify(fork).includes(publicSave(done).scene.description));
+ const classic=createSave({...input,campaign:undefined});
+ assert.ok(has(classic,'enter'));assert.throws(()=>go(classic,'chime:go:belfry'));
+ assert.equal(publicSave(classic).journey,undefined);
+});
+
+test('command retry returns the same roll, stale intent and invalid story state are rejected',async t=>{
+ let rolls=0;const app=await buildApp({database:':memory:',ai:false,dice:n=>{rolls++;return n;}});
+ t.after(()=>app.close());
+ const headers={'x-csrf-token':(await app.inject({url:'/api/session'})).json().csrfToken};
+ const post=(url:string,payload:object)=>app.inject({method:'POST',url,headers,payload});
+ assert.equal((await post('/api/saves',{...input,campaign:'invented'})).statusCode,400);
+ assert.equal((await post('/api/saves',{...input,chime:{visits:[]}})).statusCode,400);
+ const created=await post('/api/saves',input);assert.equal(created.statusCode,200);
+ const url='/api/saves/'+created.json().id,command=(actionId:string,expectedRevision:number)=>({actionId,expectedRevision,commandId:randomUUID()});
+ const act=(p:object)=>post(url+'/actions',p);
+ assert.equal((await act(command('chime:go:belfry',0))).statusCode,200);
+ assert.equal((await app.inject({url:'/api/saves'})).json().saves[0].sceneTitle,'The Seventh Chime · The Rain Belfry');
+ assert.equal((await act(command('chime:go:post',0))).statusCode,409);
+ assert.equal((await act(command('enter',1))).statusCode,422);
+ const p=command('chime:roll',1),response=await act(p);
+ assert.equal(response.statusCode,200);assert.deepEqual((await act(p)).json(),response.json());
+ assert.equal(rolls,1);
+ const loaded=(await app.inject({url})).json();
+ assert.equal(loaded.journey.stage,'result');assert.equal(loaded.revision,2);assert.equal(loaded.journey.lanterns,1);assert.equal(loaded.journey.proof,1);
+ assert.equal((await act(command('chime:roll',2))).statusCode,422);
+});
+
+import {travel} from './support/chime-route.js';
+import {playstyleLedger} from '../server/playstyle.js';
+import {recapRows} from '../client/ending-recap.js';
+
+test('Mira rolls twice, Oren saves a rescue, and a hero with no supplies can still leave',()=>{
+ const s=go(createSave(input),'chime:go:post');
+ s.party.forEach(a=>a.rations=0);
+ const mira=go(s,'chime:ask:mira');
+ assert.throws(()=>go(mira,'chime:ask:oren'));
+ const dice=[1,18];const both=go(mira,'chime:roll',()=>dice.shift()!);
+ assert.deepEqual(both.logs.at(-1)?.rolls[0].values,[1,18]);
+ assert.equal(publicSave(both).journey?.history[0].result,'both');
+ assert.equal(both.party.reduce((n,a)=>n+a.rations,0),1);
+ const ready=go(go(s,'chime:ask:oren'),'chime:roll',low);
+ assert.deepEqual(legalActions(ready).map(a=>a.id),['chime:people']);
+ const rescued=go(ready,'chime:people');
+ assert.equal(rescued.party.reduce((n,a)=>n+a.rations,0),0);
+ assert.equal(rescued.relationships.oren,1);
+ const failed=go(s,'chime:roll',low);
+ assert.deepEqual(legalActions(failed).map(a=>a.id),['chime:lost']);
+ assert.ok(has(go(go(failed,'chime:lost'),'chime:return'),'enter'));
+ s.party[1].hp=0;assert.equal(has(s,'chime:ask:mira'),false);
+ s.party[0].hp=0;assert.deepEqual(legalActions(s).map(a=>a.id),['chime:people','chime:proof']);
+});
+
+test('a different profession changes the move at every crossing, a background can improve its odds',()=>{
+ const labels=new Set<string>();
+ for(const classId of ['guardian','scout','adept','cleric'] as ClassId[]){
+  const view=(backgroundId:'survivor'|'envoy')=>legalActions(go(createSave({...input,classId,backgroundId}),'chime:go:belfry')).find(a=>a.id==='chime:roll')!;
+  const skilled=view('survivor'),other=view('envoy');labels.add(skilled.label);
+  assert.equal(skilled.check!.modifier!,other.check!.modifier!+2);
+ }
+ assert.equal(labels.size,4);
+});
+
+for(const rulesVersion of ['echo-v1',CURATED_RULES_VERSION] as const)test(rulesVersion+' carries both routes through six chapters, gates the four futures and preserves the old exit',()=>{
+ const seen=new Set(),endings=new Set();
+ for(const [index,plan] of (['roll','proof','people','roll'] as const).entries()){
+  const classId=(['guardian','cleric','scout','adept'] as const)[index],side=index%2 as 0|1,guide=side?'oren':'mira';
+  const atEnd=travel({...input,classId,rulesVersion},{plan,side,guide,watch:index===3},s=>{
+   const v=publicSave(s);
+   assert.equal(v.journey!.stage,'site');assert.equal(v.recap,undefined);
+   seen.add(v.scene.title);assert.ok(v.actions.find(a=>a.id==='chime:roll')?.check);
+  });
+  const pending=publicSave(atEnd);
+  assert.equal(pending.journey?.stage,'vow');assert.equal(pending.journey?.history.length,6);
+  assert.equal(has(atEnd,'chime:vow:lamps'),plan!=='proof');
+  assert.equal(has(atEnd,'chime:vow:court'),plan!=='people');
+  assert.equal(has(atEnd,'chime:vow:door'),index===0);
+  assert.throws(()=>go(atEnd,'exp_next'));
+  if(index>0)assert.throws(()=>go(atEnd,'chime:vow:door'));
+  assert.equal(pending.recap,undefined);
+  const vow=['door','court','lamps','house'][index];
+  const finished=go(atEnd,'chime:vow:'+vow),view=publicSave(finished);
+  assert.equal(view.mode,'complete');
+  const id=['seventh-door','brass-verdict','street-of-lamps','wandering-house'][index];
+  assert.equal(view.recap?.endingId,id);
+  assert.equal(view.journey?.stage,'road');
+  assert.equal(view.recap?.epilogues?.length,5);
+  assert.equal(view.recap?.epilogues?.[0].who,'Wren');
+  assert.equal(view.chapterRecaps?.filter(c=>c.choices[0]?.room.startsWith('chime:')).length,6);
+  assert.equal(view.chapterRecaps?.[5]?.trust[guide],playstyleLedger(finished)[guide]);
+  assert.equal(recapRows(view,view.recap!)[0].tag,'Choices · '+(EXPEDITION.length+6));
+  assert.throws(()=>go(finished,'chime:vow:relay'));
+  endings.add(view.recap!.endingId);
+  const relay=publicSave(go(atEnd,'chime:vow:relay'));
+  assert.equal(relay.recap?.endingId,'open-relay');
+ }
+ assert.equal(seen.size,12);assert.equal(endings.size,4);
+ const skipped=publicSave(travel({...input,rulesVersion},{plan:'pass',side:0}));
+ assert.equal(skipped.recap?.endingId,'open-relay');assert.equal(skipped.recap?.epilogues,undefined);
+ assert.ok(skipped.journey?.history.every(v=>v.result==='passed'));
+});
+
+test('the night post remembers the address through six chapters and only counts sealed ballots',()=>{
+ for(const [writer,mark,rulesVersion] of [['mira','wing','echo-v1'],['oren','hand',CURATED_RULES_VERSION],['home','key','echo-v1']] as const){
+  const stops:string[]=[];
+  const pending=travel({...input,rulesVersion},{side:0,plan:'roll',afterRoom:(s,take)=>{
+   if(!has(s,'chime:mail:open'))return;
+   const n=stops.length;
+   stops.push(s.sceneId);
+   assert.match(legalActions(s).find(a=>a.id==='exp_next')!.description,/Closes: Nell/);
+   const open=go(s,'chime:mail:open'),j=publicSave(open);
+   assert.equal(j.journey?.stage,'mail');
+   assert.equal(j.journey?.chapter,2+n*2);
+   assert.throws(()=>go(open,'exp_next'));assert.throws(()=>go(open,'chime:vow:post'));
+   assert.equal(publicSave(go(open,'chime:mail:later')).journey?.stage,'road');
+   const id='chime:mail:'+[writer,mark,'ballot'][n];
+   const answer=go(open,id);
+   assert.equal(publicSave(answer).journey?.stage,'sent');
+   assert.throws(()=>go(answer,id));
+   if(n===0)assert.ok(publicSave(answer).journey!.letters![0].text.includes(mark+' door'));
+   if(n===1){
+    assert.equal(j.journey?.letters?.length,1);
+    assert.equal(JSON.stringify(j).includes('The right door opens.'),false);
+   }
+   const back=go(answer,'chime:mail:return');assert.equal(has(back,'chime:mail:open'),false);
+   assert.ok(!legalActions(back).find(a=>a.id==='exp_next')!.description.includes('Closes: Nell'));
+   take('chime:mail:open');take(id);take('chime:mail:return');
+  }});
+  assert.deepEqual(stops,['archive-5','roots-4','depth-4']);
+  assert.equal(publicSave(pending).journey?.letters?.length,3);
+  assert.ok(!JSON.stringify(publicSave(pending)).includes('Sixty houses'));
+  const end=publicSave(go(pending,'chime:vow:post'));
+  assert.equal(end.recap?.endingId,'night-post');
+  assert.match(end.ending!,/Sixty houses/);
+  assert.equal(end.chapterRecaps!.flatMap(r=>r.choices.filter(c=>c.room.startsWith('chime:letter:'))).length,3);
+ }
+});
+
+test('misdirected mail costs one ration unless earlier actions earned a redirection, and never stalls a run',()=>{
+ for(const [side,writer,expected] of [[0,'mira',1],[1,'mira',0],[0,'home',0]] as const){
+  const end=travel(input,{side,plan:'roll',afterRoom:(s,take)=>{
+   if(s.sceneId==='archive-5'){
+    take('chime:mail:open');take('chime:mail:'+writer);take('chime:mail:return');
+   }
+   if(s.sceneId==='roots-4'){
+    const wrong=go(go(s,'chime:mail:open'),'chime:mail:hand');
+    assert.equal(publicSave(wrong).journey?.stage,'mislaid');
+    assert.throws(()=>go(wrong,'chime:mail:key'));
+    const food=(v:Save)=>v.party.reduce((sum,a)=>sum+a.rations,0);
+    assert.equal(food(wrong)-food(go(wrong,'chime:mail:correct')),expected);
+    wrong.party.forEach(a=>a.rations=0);
+    assert.equal(has(wrong,'chime:mail:correct'),!expected);
+    assert.equal(has(wrong,'chime:mail:release'),true);
+    take('chime:mail:open');take('chime:mail:hand');take('chime:mail:release');take('chime:mail:return');
+   }
+   if(s.sceneId==='depth-4'){
+    const open=go(s,'chime:mail:open');
+    assert.throws(()=>go(open,'chime:mail:ballot'));
+    assert.equal(publicSave(go(open,'chime:mail:record')).journey!.proof,7);
+    take('chime:mail:open');take('chime:mail:invitation');take('chime:mail:return');
+   }
+  }});
+  assert.equal(has(end,'chime:vow:post'),false);
+  assert.equal(publicSave(end).journey?.lanterns,7);
+  assert.equal(publicSave(go(end,'chime:vow:lamps')).mode,'complete');
+ }
+});
+
+test('leaving the loft closes the post, including on a return to a previously settled room',()=>{
+ let seen=0;
+ const pending=travel(input,{side:0,plan:'proof',afterRoom:s=>{if(has(s,'chime:mail:open'))seen++;}});
+ assert.equal(seen,1);
+ assert.equal(has(pending,'chime:vow:post'),false);
+ assert.equal(publicSave(pending).journey?.nextPost,undefined);
+ const returned=roundTrip(pending);
+ returned.sceneId='archive-5';
+ assert.equal(has(returned,'chime:mail:open'),false);
+});
+
+test('resolving a room or winning a fight warns about an outstanding conversation but a miss keeps it open',()=>{
+ let count=0;
+ travel(input,{side:0,plan:'proof',beforeRoom:s=>{
+  const open='chime:meet:open',offer=legalActions(s).find(a=>a.id===open);if(!offer)return;
+  count++;
+  const who=offer.label.replace(/^Speak with /,''),warning='chance to speak with '+who;
+  for(const id of ['exp_choice:0','exp_choice:1','exp_fight']){
+   const a=legalActions(s).find(o=>o.id===id)!;
+   assert.equal(confirmationFor(a),'strong');
+   const clause=splitCloses(a.description).closes??'';
+   assert.ok(clause.includes(warning),id+' '+clause);
+   if(id==='exp_fight')assert.match(clause,/Victory closes/);
+   else if(a.check)assert.match(clause,/if the check succeeds/);
+  }
+  if(s.sceneId==='roots-4'){
+   assert(has(go(s,'exp_choice:0',low),open));
+   assert(!has(go(s,'exp_choice:1'),open));
+  }
+  const answered=go(go(go(s,open),'chime:meet:lesson'),'chime:meet:return');
+  assert(!legalActions(answered).some(a=>a.description.includes(warning)));
+ }});
+ assert.equal(count,8);
+});
+
+test('a private conversation can be left, re-entered and resumed but only one answer earns a benefit',()=>{
+ const rooms=new Map<string,Save>();
+ const original=travel(input,{side:0,plan:'proof',beforeRoom:s=>{rooms.set(s.sceneId,s);}});
+ const first=rooms.get('archive-1')!;
+ const open='chime:meet:open',bond='chime:meet:bond',lesson='chime:meet:lesson',back='chime:meet:return';
+ assert.equal(publicSave(first).scene.entities.filter(e=>e.name==='The ferryman').length,1);
+ assert.throws(()=>go(first,bond));assert.throws(()=>go(first,lesson));
+ const left=go(go(first,open),'chime:meet:leave');
+ assert(has(left,open));assert.equal(left.chime?.promises,undefined);
+ const asking=go(left,open);
+ assert.equal(publicSave(asking).journey?.stage,'question');
+ assert(!JSON.stringify(publicSave(asking)).includes('prow turns towards'));
+ assert.throws(()=>go(asking,'exp_choice:0'));assert.throws(()=>go(asking,back));
+ const said=go(asking,bond);
+ assert.equal(publicSave(said).journey?.stage,'reply');assert.equal(publicSave(said).journey?.guest?.name,'The ferryman');
+ assert.equal(playstyleLedger(said).oren,playstyleLedger(first).oren+1);
+ assert.equal(playstyleLedger(said,'archive-1').oren,playstyleLedger(first,'archive-1').oren);
+ assert.throws(()=>go(said,lesson));assert.throws(()=>go(go(said,back),open));
+ const down=roundTrip(asking);down.party[2].hp=0;assert(!has(down,bond));assert(has(down,lesson));
+ assert.throws(()=>go(go(first,'exp_choice:1'),open));
+ const dc=(s:Save)=>legalActions(s).find(a=>a.id==='exp_choice:0')!.check?.dc;
+ let meetings=0,reduced=0;
+ const lessons=travel(input,{side:0,plan:'proof',beforeRoom:(s,take)=>{
+  if(dc(s)!==dc(rooms.get(s.sceneId)!)){assert.equal(dc(s)!+2,dc(rooms.get(s.sceneId)!));reduced++;}
+  if(!has(s,open))return;
+  take(open);take(lesson);take(back);meetings++;
+ }});
+ assert.equal(meetings,8);assert.equal(reduced,8);assert.equal(publicSave(lessons).journey?.meetings?.length,8);
+ assert.equal(playstyleLedger(lessons).oren,playstyleLedger(original).oren);
+ const final=publicSave(go(lessons,'chime:vow:court'));
+ assert.equal(final.chapterRecaps?.flatMap(r=>r.choices).filter(c=>c.room.startsWith('chime:meet:')).length,8);
+ assert(!JSON.stringify(final).includes('Oren tucks the sleeves'));
+});

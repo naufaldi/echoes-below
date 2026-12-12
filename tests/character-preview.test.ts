@@ -6,7 +6,7 @@ import type {Actor} from '../shared/types';
 import {encounterEnemies} from '../server/encounters.js';
 import {previewSave} from '../server/dev-preview.js';
 import {applyAction,publicSave} from '../server/game.js';
-import {portraitSubjectFor,privateStoryPortraitUrl,resolveOverride} from '../client/portrait-look';
+import {npcModelClass,portraitSubjectFor,privateStoryPortraitUrl,resolveOverride} from '../client/portrait-look';
 const actor=(overrides:Partial<Actor>={})=>({id:'hero',name:'Adventurer',side:'party',classId:'guardian',...overrides} as const);
 test('each player class has a slot and player-chosen labels do not override it',()=>{
  assert.equal(characterSlot(actor({name:'Commander Vark'})),'fighter');
@@ -29,6 +29,16 @@ test('server-side or deployed resolution has no private URL',()=>assert.equal(pr
 test('spell presentation accepts the contract name and preserves stock compatibility',()=>{
  assert.equal(animationClip(['Spellcast_Shoot','Cast_Spell'],'spell',actor({classId:'adept'})),'Cast_Spell');
  assert.equal(animationClip(['Spellcast_Shoot'],'spell',actor({classId:'adept'})),'Spellcast_Shoot');
+});
+
+test('Mira’s optional performance only changes her own Elf Rogue model',()=>{
+ const options=['mira-pathfinder','rogue','human-rogue','cleric'];
+ const elf=actor({id:'mira',classId:'scout',raceId:'elf'});
+ assert.equal(previewSlot(elf,options),'mira-pathfinder');
+ assert.equal(previewSlot(elf,['rogue']),'rogue');
+ assert.equal(previewSlot({...elf,id:'hero',name:'Mira'},options),'rogue');
+ assert.equal(previewSlot({...elf,raceId:'human'},options),'human-rogue');
+ assert.equal(previewSlot({...elf,classId:'cleric'},options),'cleric');
 });
 
 test('named boss slots are assigned only at their precise encounter positions',()=>{
@@ -114,4 +124,52 @@ test('curated returning NPCs retain exact asset identity without replacing stock
  }
  const unhelped=publicSave(previewSave('archive-8','curated',1));
  assert.equal(portraitSubjectFor('ally:ferry-return',unhelped),null);
+});
+
+test('local cast selects sixteen race and class models and keeps named companions distinct',()=>{
+ const seen=new Set<string>();
+ for(const raceId of ['human','elf','dwarf','halfling'] as const){
+  for(const classId of ['guardian','scout','adept','cleric'] as const){
+   const hero=actor({raceId,classId,name:'Oren'});
+   const file=previewSlot(hero,CHARACTER_PREVIEW_SLOTS);
+   assert.ok(file);
+   seen.add(file);
+   assert.equal(previewSlot(hero,[]),undefined);
+   assert.equal(previewSlot({...hero,side:'enemy'},CHARACTER_PREVIEW_SLOTS),undefined);
+  }
+ }
+ assert.equal(seen.size,16);
+ assert.equal(previewSlot(actor({id:'oren',raceId:'dwarf'}),CHARACTER_PREVIEW_SLOTS),'oren-watch');
+ assert.equal(previewSlot(actor({raceId:'dwarf'}),['dwarf-fighter','human-fighter']),'dwarf-fighter');
+ assert.equal(previewSlot(actor({raceId:'elf',classId:'cleric'}),['cleric']),'cleric');
+ assert.equal(previewSlot(actor({raceId:'halfling'}),['halfling-guard']),'halfling-guard');
+});
+
+test('the glassblower has a private craft rig with a legacy slot fallback, never selected by a player name',()=>{
+ const artisan=actor({id:'encounter',name:'The glassblower',side:'enemy',classId:'cleric'});
+ assert.equal(characterSlot(artisan),'glassblower');
+ assert.equal(previewSlot(artisan,['cleric','glassblower']),'glassblower');
+ assert.equal(previewSlot(artisan,['cleric']),'cleric');
+ assert.equal(previewSlot(artisan,[]),undefined);
+ assert.equal(previewSlot(actor({name:artisan.name}),['glassblower']),undefined);
+});
+
+test('the glass returns the chosen company and both goblin guides keep their identity',()=>{
+ for(const person of [
+  actor({id:'mira',classId:'scout',raceId:'elf'}),
+  actor({id:'oren',raceId:'dwarf'}),
+  actor({id:'oren',raceId:'halfling',classId:'adept'}),
+  actor({id:'mira',raceId:'human',classId:'cleric'}),
+  actor({raceId:'dwarf',classId:'cleric'}),
+ ]){
+  const mirror={...person,id:'mirror-'+person.id};
+  assert.ok(previewSlot(person,CHARACTER_PREVIEW_SLOTS));
+  assert.equal(previewSlot(mirror,CHARACTER_PREVIEW_SLOTS),previewSlot(person,CHARACTER_PREVIEW_SLOTS));
+ }
+ for(const name of ['Scrit’s runner','Scrit’s cousin']){
+  const id='fork-ally',classId=npcModelClass({name,id,modelClassId:'scout'});
+  assert.equal(classId,'goblin');
+  assert.equal(previewSlot(actor({name,id,classId,side:'enemy'}),CHARACTER_PREVIEW_SLOTS),'goblin-scout');
+  assert.equal(npcModelClass({name,id:'encounter',modelClassId:'scout'}),'scout');
+ }
 });

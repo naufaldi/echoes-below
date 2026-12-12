@@ -1,0 +1,23 @@
+/* Keep the player on the same line as the heading or the page controls. */
+.app .read-control{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:32px;padding:3px 11px 3px 7px;font:600 13px/1.25 var(--font-ui);letter-spacing:.02em;text-transform:none;background:#07121cab;border:1px solid #e9bd714d;border-radius:22px;color:var(--ui-primary);box-shadow:none;white-space:nowrap;cursor:pointer}
+.app .read-control:is(:hover,:focus-visible){background:#3b2c1b;color:#fff2d4;border-color:var(--ui-primary)}
+.app .read-control:disabled{opacity:.52;cursor:default}
+.app .read-control[data-voice="playing"]{background:#4a351987;border-color:#e9bd718c}
+.app .read-control.read-icon{width:32px;height:32px;padding:0}
+.app .read-control:not(.read-icon){width:auto;min-width:94px;max-width:none;flex-shrink:0;letter-spacing:normal}
+.app .chime-kicker .read-control{margin-left:auto}
+.app .chime-kicker .read-control svg{width:17px;height:17px}
+.app .chapter-title-page .chapter-listen{margin:0 auto 12px}
+.app .epilogue-page .ending-story>.ending-listen{float:right;margin:0 0 6px 12px}
+.app .ending-listen[inert]{visibility:hidden}
+.app .final-letters .read-control{float:right;margin:0 0 6px 12px}
+.app .story-controls .read-control{height:30px;min-height:30px;width:30px;vertical-align:middle}
+@media(max-width:760px){
+ .app .chapter-title-page .chapter-listen{margin-bottom:12px}
+ .app .chime-kicker:has(.read-control){column-gap:7px}
+ .app .chime-kicker:has(.read-control) .flourish{max-width:45px;flex-shrink:1}
+ .app .chime-kicker .read-control{font-size:12px}
+ .app .story-controls .read-control{min-height:32px;height:32px;width:32px}
+ .app .story-controls:has(.read-control){gap:7px}
+ .app .story-controls:has(.read-control) .dm-description span{display:none}
+}

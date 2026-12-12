@@ -13,6 +13,13 @@
 :root[data-text-size] .confirm-pop p,:root[data-text-size] .modal.confirm p{font-size:calc(var(--fs-lg) * var(--read-scale))}
 /* Narrow windows: the error toast clears the taller box. The action drawer docks on the chapter strip and the box is one line while it is open, so the drawer needs nothing here. */
 @media(max-width:999px){
+  /* A portrait screen needs more lines for the same spoken passage. Grow from the
+     bottom with the reserved text, leaving the action drawer and combat compact. */
+  .app[data-drawer=closed] .story-box.narration-panel:not(.turn-playback,.combat){
+    height:auto;min-height:calc(142px + var(--story-grow,0px));max-height:clamp(162px,42dvh,360px);
+  }
+  /* Anchor the accessible copy inside the box instead of after the ellipsized line. */
+  .app[data-drawer=open] .story-box .story-text .sr-only{inset:1px auto auto 1px}
   :root[data-text-size] .app:not(:has(.story-box.combat)) .error{bottom:calc(184px + var(--story-grow))}
   :root[data-text-size] .app:has(.story-box.combat) .error{bottom:calc(126px + var(--combat-grow))}
 }
