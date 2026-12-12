@@ -1,5 +1,7 @@
 import {Sparkles} from '@react-three/drei';
 import StudioProp from '../StudioProp';
+import {channel,landing,shoal} from '../crossing-memories';
+import Passengers,{Stranded} from './drowned-archive/Passengers';
 import {CrossingFloor,Candlelight,WritingDesk,Arcade} from './CrossingFloor';
 import * as Set3D from './SetPieces';
 import {StoneSlabs} from './StoneSurface';
@@ -154,7 +156,7 @@ const lockBeam=Set3D.arrange(l=>{
 function Landing({reduced,drift=0,abandoned=false}:{reduced:boolean;drift?:number;abandoned?:boolean}){
  return <>
   <Set3D.SetPieces layout={mooring}/>
-  <group position={[-1.605,abandoned?-.447:-.013,-2.93-drift]} rotation-y={-.196} rotation-z={abandoned?-.171:0}><CrossingFerry reduced={reduced} departed={false} waterline={abandoned?undefined:WATER+.013}/></group>
+  <group position={[-1.605,abandoned?-.447:-.013,-2.93-drift]} rotation-y={-.196} rotation-z={abandoned?-.171:0}><CrossingFerry reduced={reduced} waterline={abandoned?undefined:WATER+.013}/></group>
   {[-5.165,-.481,2.622,5.167].map(x=><Set3D.Halo key={x} at={[x,1.218,-5.637]} color="#ffab57" size={3.782}/>)}
   <pointLight position={[-2.74,1.855,-6.297]} intensity={13.712} distance={6.362} color="#ffbe75"/>
  </>;
@@ -963,15 +965,27 @@ const afterWake:Part[]=Array.from({length:9},(_,i)=>[0,0,0,.69+i*.202,1,.59+i*.1
 function BoatWake({sunk=false,surge=false}:{sunk?:boolean;surge?:boolean}){
  return <Marks parts={sunk?afterWake:wake} geometry={waveArc} color="#b2f9e6" opacity={surge?.79:.408}/>;
 }
-function CrossingFerry({reduced,departed,list,waterline,surge}:{reduced:boolean;departed:boolean;list?:'bound'|'sail';waterline?:number;surge?:boolean}){
- const vessel=useMemo(()=>new THREE.Group(),[]);
- useFrame(({clock})=>{
+/** The whole company shares the lift, drift and roll of the hull. Only the
+ * wake stays level. A restored voyage starts out in the channel. */
+function CrossingFerry({reduced,waterline,bound,surge,sail=false,resumed=false,children}:{reduced:boolean;waterline?:number;bound?:boolean;surge?:boolean;sail?:boolean;resumed?:boolean;children?:ReactNode}){
+ const track=useRef<THREE.Group>(null),vessel=useRef<THREE.Group>(null);
+ const departing=!!children,elapsed=useRef(resumed||reduced?2:0);
+ useFrame(({clock},dt)=>{
+  if(!vessel.current||!track.current)return;
   const t=reduced?0:clock.elapsedTime;
-  vessel.position.y=-.563+Math.sin(t*1.7)*.038;vessel.rotation.z=Math.sin(t*.83)*.014;
+  if(departing){
+   elapsed.current=reduced?2:Math.min(2,elapsed.current+Math.min(dt,.08));
+   const p=elapsed.current/2,k=p*p*(3-2*p);
+   track.current.position.set(landing.x+(channel.x-landing.x)*k,0,landing.z+(channel.z-landing.z)*k);
+   track.current.rotation.y=.12+.13*Math.sin(Math.PI*p);
+  }
+  const lift=departing?.073-.073*Math.exp(-4*elapsed.current)*Math.cos(11*elapsed.current):0;
+  vessel.current.position.y=-.563+lift+Math.sin(t*1.7)*.038;
+  vessel.current.rotation.z=Math.sin(t*.83)*.014;
  });
- return <group position={[-1.51,0,departed?-6.64:-4.43]} rotation-y={.12}>
+ return <group ref={track} position={[landing.x,0,landing.z]} rotation-y={.12}>
   {waterline!==undefined&&<group position={[0,waterline+.013,0]} rotation-y={.1}><BoatWake surge={surge}/></group>}
-  <primitive object={vessel}>
+  <group ref={vessel}>
   <StudioProp slot="archive-ferry" position={[0,0,0]} rotation={.1} height={1.61}>
    <group scale={1.56}><Boat position={[0,0,0]} ry={1.57} list={.05}>
     {[-1.14,.14].map(z=><mesh key={z} position={[0,.34,z]} scale={[1,.064,.32]} geometry={geo.box} material={mat('#6e5338')}/>)}
@@ -981,13 +995,21 @@ function CrossingFerry({reduced,departed,list,waterline,surge}:{reduced:boolean;
   <group rotation-y={.1}>
    <Set3D.SetPieces layout={sternLight}/>
    <Set3D.Halo at={[-2.088,1.324,-.533]} color="#ffb960" size={2.04}/>
-   {list==='bound'&&<>
+   {bound&&<>
     <Set3D.SetPieces layout={lashings}/>
     <group position={[-1.076,.669,-.04]}><Set3D.SetPieces layout={sealPlate}/></group>
    </>}
-   {list==='sail'&&<group position={[-1.076,1.311,-.04]} rotation-x={PI/2} scale={[1,1,1.33]}><Set3D.SetPieces layout={sealPlate}/></group>}
+   {sail&&<group position={[-1.475,1.388,-.39]} rotation-x={PI/2} scale={[.74,1,1.474]}><Set3D.SetPieces layout={sealPlate}/></group>}
+   {children}
   </group>
- </primitive></group>;
+ </group></group>;
+}
+export function Farewell({reduced,sail,resumed,wreck,children}:{reduced:boolean;sail:boolean;resumed:boolean;wreck:boolean;children:ReactNode}){
+ if(wreck)return <group position={shoal} rotation-y={.18}><Stranded reduced={reduced}>{children}</Stranded></group>;
+ return <CrossingFerry reduced={reduced} waterline={-.42} sail={sail} resumed={resumed}>
+  <group position={[.2,.33,0]} rotation-y={.22} scale={.95}>{children}</group>
+  <Passengers reduced={reduced} sail={sail}/>
+ </CrossingFerry>;
 }
 function ArchiveCrossing({journey,reduced}:{journey:Journey;reduced:boolean}){
  const {location,stop,guest,stage,history}=journey;
@@ -998,12 +1020,12 @@ function ArchiveCrossing({journey,reduced}:{journey:Journey;reduced:boolean}){
   <Set3D.Water reduced={reduced} y={-.42} color={dock?'#10384a':undefined}/>
   <group position={[0,0,dock?3.135:0]}><CrossingFloor chapter={2} boards={dock||loft}/></group>
   {dock?<><Set3D.SetPieces layout={slip}/>
-   {sunk?<group position={[-1.51,-.407,-4.43]}><BoatWake sunk/></group>:
-    <CrossingFerry reduced={reduced||aboard} departed={taken} list={aboard?'bound':last==='both'?'sail':undefined} waterline={-.42} surge={stage==='setback'}/>}
+   {sunk?<group position={[landing.x,-.407,landing.z]}><BoatWake sunk/></group>:
+    !taken&&<CrossingFerry reduced={reduced||aboard} waterline={-.42} bound={aboard} surge={stage==='setback'}/>}
    {last==='proof'&&<group position={[-1.133,.002,-1.674]} rotation-y={.067}><Set3D.SetPieces layout={rubbing}/></group>}
    {aboard&&<group position={[-.844,.042,-4.26]} rotation-y={.25} scale={.95}><Set3D.SetPieces layout={raisedHatch}/></group>}
    {!location&&!guest&&<group position={[-1.13,0,-1.856]} rotation-y={.18}><Set3D.SetPieces layout={mapTable}/></group>}
-   <pointLight position={[-3.196,1.272,taken&&!sunk?-6.584:-4.316]} color={sunk?'#70e9d6':'#ffb561'} intensity={5.47} distance={5.1}/>
+   <pointLight position={taken&&!sunk?[channel.x-2.16,1.33,channel.z+.31]:[-3.196,1.272,-4.316]} color={sunk?'#70e9d6':'#ffb561'} intensity={5.47} distance={5.1}/>
   </>:loft?<><Arcade chapter={2}/><Set3D.SetPieces layout={roost}/>
    <WritingDesk at={[-2.89,0,-1.6]} yaw={1.35}/>
    {stage!=='sent'&&<Set3D.PostBird at={[-.985,1.35,-3.241]} reduced={reduced}/>}

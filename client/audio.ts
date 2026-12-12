@@ -69,13 +69,13 @@ export function playEffect(key:Effect,delay=0){
  }
  play(key,delay);
 }
-function play(key:Effect,delay:number){
+function play(key:Effect,delay:number,amplitude=1,rate=1){
  const g=graph!,at=g.ctx.currentTime+delay;
  const [level,fallback]=effects[key];
  function start(data:AudioBuffer|null,scale:number){
   if(!data||graph!==g||settings.muted||!settings.sfx||g.ctx.currentTime-at>.35)return;
   const source=g.ctx.createBufferSource(),gain=g.ctx.createGain();
-  source.buffer=data;gain.gain.value=scale;source.connect(gain).connect(g.sfx);
+  source.buffer=data;gain.gain.value=scale*amplitude;if(rate!==1)source.playbackRate.value=rate;source.connect(gain).connect(g.sfx);
   source.start(Math.max(at,g.ctx.currentTime));
  }
  const stock=()=>{
@@ -85,6 +85,42 @@ function play(key:Effect,delay:number){
  };
  if(hasEffect(key))void buffer(recorded(key)).then(data=>data?start(data,level):stock());
  else stock();
+}
+
+/** The contact, step and first phrase are keyed to the performers, so a
+ * camera change cannot restart them. All three use the existing SFX bus. */
+export function stageSound(beat:'paw'|'pane'|'bird',index=0){
+ if(!graph||graph.ctx.state!=='running'||settings.muted||!settings.master||!settings.sfx)return;
+ if(beat==='paw'){
+  // Two light contacts, repitched from the recorded stone footstep.
+  const pace=index===1?1.84:index===2?2.05:2.19;
+  play('step',0,.47,pace);play('step',.058,.29,pace*1.11);return;
+ }
+ const {ctx,sfx}=graph,now=ctx.currentTime;
+ function tone(pitches:number[],peak:number,length:number,attack:number,hold:number){
+  const o=ctx.createOscillator(),out=ctx.createGain();
+  o.frequency.setValueAtTime(pitches[0],now);
+  for(let i=1;i<pitches.length;i++)o.frequency.exponentialRampToValueAtTime(pitches[i],now+i*length/(pitches.length-1));
+  out.gain.setValueAtTime(0,now);
+  out.gain.linearRampToValueAtTime(peak,now+attack);
+  out.gain.linearRampToValueAtTime(peak*.72,now+hold);
+  out.gain.exponentialRampToValueAtTime(.0001,now+length);
+  o.connect(out).connect(sfx);o.start(now);o.stop(now+length+.01);
+ }
+ if(beat==='pane'){
+  tone([880,879.2],.063,.95,.012,.044);
+  tone([878,878.6],.025,1.04,.021,.076);
+  tone([2324,2323],.017,.36,.005,.014);return;
+ }
+ const song=[
+  [1530,1812,1886,1910,1780,1470,1390],
+  [1410,1620,2070,1920,1800],
+  [1772,1554,1491,1700,1858,1750,1840,1745,1660,1550,1420]
+ ];
+ const notes=song[index],length=[.36,.24,.49][index];
+ if(!notes)return;
+ tone(notes,.043,length,.03,length*.58);
+ tone(notes.map(hz=>2*hz),.0046,length*.91,.018,length*.39);
 }
 /** Synthesised, so no new download enters the asset bundle: a natural 20 rings a bright two-partial chime; a natural 1 is a low knock with a short burst of grit, like stone cracking. */
 export function playNatural(event:NaturalEvent){

@@ -525,6 +525,27 @@ const score=Set3D.arrange(l=>{
   }
  }
 });
+const frontRow=Set3D.arrange(l=>{
+ // A little of the gallery survives the spell, with the last verse below.
+ Set3D.woodTable(l,0,-.068,1.012,.564,.914);
+ l.box('#843548',0,.931,-.07,1.014,.061,.537);
+ l.box(Set3D.brass,0,.874,.213,1.015,.034,.028);
+ l.stem(Set3D.brass,-.715,.076,.398,.093,.634,0,Math.PI/2);
+ for(let i=0;i<13;i++)l.box('#ffe5a1',-.66-.396*Math.sin(i*.18),.032,.524+i*.116,.237,.021,.157,-.658*Math.cos(i*.18));
+});
+const emptySeat=Set3D.arrange(l=>{
+ Set3D.woodTable(l,0,-.093,1.638,.586,.732);
+ l.box('#843548',0,.759,-.093,1.639,.063,.591);
+ l.box(Set3D.brass,0,.707,.201,1.642,.037,.021);
+});
+const lastJar=Set3D.arrange(l=>{
+ const x=-1.696,z=-2.388;
+ l.stem('#554166',x,.617,z,.178,.067);
+ l.put('stone','#8a659b',[x,.773,z,.175,.209,.18]);
+ l.stem('#ccae8c',x,.951,z,.104,.091);
+ l.stem('#67402f',x,1.013,z,.074,.086);
+ l.glass('#f4bb88',x,.789,z+.169,.134,.099,.036);
+});
 function ChoirCrossing({journey:{location,stage,guest,history},reduced}:{journey:Journey;reduced:boolean}){
  const done=stage==='result',last=history.at(-1)?.result;
  return <>
@@ -538,9 +559,12 @@ function ChoirCrossing({journey:{location,stage,guest,history},reduced}:{journey
      <mesh position={[0,1.53,0]}><cylinderGeometry args={[.925,.925,1.852,32,1,true]}/><meshStandardMaterial transparent depthWrite={false} opacity={.174} color="#ffb971" roughness={.26} metalness={.5}/></mesh>
      <pointLight color="#ffce67" intensity={2.53} position={[0,1.611,.57]} distance={2.54}/>
      <Set3D.Flywheel position={[.973,.801,.248]} radius={.332} reduced={reduced} rate={.47}/>
-    </group>:<group position={[-.735,0,-2.77]} rotation-y={.35}><Set3D.SetPieces layout={score}/></group>}
+     </group>:last==='people'||last==='both'?<group position={[-1.083,0,-2.602]} rotation-y={.981}><Set3D.SetPieces layout={frontRow}/></group>:
+      last==='proof'?<group position={[-.458,0,-2.21]} rotation-y={.52}><Set3D.SetPieces layout={emptySeat}/></group>:
+      <group position={[-.735,0,-2.77]} rotation-y={.35}><Set3D.SetPieces layout={score}/></group>}
    </>:location==='crypt'?<>
     <Set3D.SetPieces layout={reliquaries}/>
+     {done&&last==='both'&&<><Set3D.SetPieces layout={lastJar}/><Set3D.Halo at={[-1.696,.79,-2.388]} size={1.15} color="#dfa1ff"/></>}
     {(!done||last==='proof')&&<><Set3D.SetPieces layout={confessions}/>{[-2.512,-1.244,-.753].map(x=><Set3D.Halo key={x} at={[x,1.71,-2.868]} size={1.917} color="#dfa1ff"/>)}</>}
    </>:guest?<group position={[-.952,0,-2.43]} rotation-y={.236}>
     <Set3D.SetPieces layout={score}/>

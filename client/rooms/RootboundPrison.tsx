@@ -621,6 +621,38 @@ const brake=Set3D.arrange(l=>{
  l.rod('#705142',[-.49,1.13,.41],[-.96,.812,.211],.054);
  for(const s of [-1,1])l.stem(Set3D.brass,s*.349,1.13,.41,.064,.043,0,Math.PI/2);
 });
+// The rescue party can still find Jory. Five roots close over her, then
+// the hero cuts her name into a scrap of wood and ties it to the knot.
+const rescueMark=Set3D.arrange(l=>{
+ for(let i=0;i<5;i++){
+  const x=(i-2)*.236,middle=.419-Math.abs(x)*.491;
+  const bark=i%2?'#734129':'#945333';
+  const b:Vec3=[x,1.172,middle],end:Vec3=[x*.63+.068,1.664+rand(i+35)*.35,.078];
+  l.rod(bark,[x*1.424,.032,.064],b,.173);
+  l.rod(bark,b,end,.166);
+  l.rod(bark,end,[-.924,1.51,-.169],.112);
+  for(let j=0;j<5;j++)l.put('stone',j%2?'#507034':'#84a733',[x*.7+.074+j*.043,end[1]+.03+(j%2)*.055,end[2]-.032*j,.142,.074,.089,0,0,j*.49]);
+ }
+ const rim='#f1bd79',ink='#421f1a';
+ for(const s of [-1,1]){
+  l.rod('#be8849',[s*.428,1.063,.589],[s*.054,1.54,.331],.028);
+  l.stem('#644029',s*.424,1.131,.668,.033,.028,Math.PI/2);
+ }
+ l.box('#64341b',0,1.031,.583,1.132,.426,.079);
+ l.box(rim,0,1.033,.628,1.079,.377,.036);
+ // Shallow lettering in the timber rather than a floating caption.
+ const cut=(x:number,y:number,...next:number[])=>{
+  for(let i=0;i<next.length;i+=2){
+   const X=next[i],Y=next[i+1];
+   l.rod(ink,[x,1.034+y,.652],[X,1.034+Y,.652],.023);x=X;y=Y;
+  }
+ };
+ cut(-.428,.111,-.248,.111);cut(-.303,.11,-.303,-.082,-.341,-.119,-.409,-.119,-.443,-.067);
+ cut(-.189,-.068,-.189,.067,-.15,.112,-.073,.112,-.033,.067,-.033,-.069,-.073,-.112,-.15,-.112,-.189,-.068);
+ cut(.046,-.129,.046,.11,.172,.11,.209,.067,.209,.03,.174,-.006,.046,-.006);
+ cut(.122,-.006,.216,-.125);
+ cut(.266,.124,.354,.006,.443,.124);cut(.354,.006,.354,-.126);
+});
 const bonds=Set3D.arrange(l=>{
  for(const s of [-1,1]){
   const wood=s===1?'#815138':'#704232';
@@ -660,7 +692,7 @@ function PrisonCrossing({journey:{location,stop,guest,stage,history},reduced}:{j
     <StudioProp slot="rootbound-valve-housing" position={[0,0,0]} height={1.262} rotation={-1.57}><Set3D.SetPieces layout={pedestal}/></StudioProp>
     <StudioProp slot="rootbound-valve-wheel" position={[0,.353,.537]} height={1.04} rotation={-1.57}><Set3D.Flywheel radius={.465} position={[0,.89,.47]} reduced={turned||reduced} color="#a94d2b"/></StudioProp>
    </group>
-  </>:leaf?<>{!down&&<group position={[.008,0,-2.56]} rotation-y={.06} scale={.901}><Set3D.SetPieces layout={bonds}/></group>}
+  </>:leaf?<>{!down&&<group position={[.008,0,-2.56]} rotation-y={.06} scale={.901}><Set3D.SetPieces layout={turned&&outcome==='lost'?rescueMark:bonds}/></group>}
    <group position={[-1.34,0,-2.87]} rotation-y={.16}>
    <StudioProp slot="rootbound-key-tree" position={[0,0,0]} height={4.063} rotation={.217}><Set3D.SetPieces layout={keyTree}/></StudioProp>
    <Set3D.SetPieces layout={keys}/>
