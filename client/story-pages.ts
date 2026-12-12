@@ -84,6 +84,9 @@ export function splitText(text:string,budget=PAGE_CHARS):string[]{
  const put=(piece:string)=>{if(!page){page=piece;return;}if(page.length+1+piece.length<=budget)page+=' '+piece;else{pages.push(page);page=piece;}};
  for(const s of sentences){
   if(s.length<=budget){put(s);continue;}
+  // A long line of speech reads more naturally across two clauses than across a dangling article.
+  const pause=Math.max(s.lastIndexOf(', ',budget-1),s.lastIndexOf('; ',budget-1));
+  if(pause>=budget*.4&&s.length-pause-2<=budget){put(s.slice(0,pause+1));put(s.slice(pause+2));continue;}
   for(const word of s.split(/\s+/))put(word);
  }
  if(page)pages.push(page);

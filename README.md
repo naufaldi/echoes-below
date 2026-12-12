@@ -46,6 +46,10 @@ The preview route serves only on loopback during development. The production bui
 
 ### Audio
 
+In the local edition, use **Settings → Sound → Read the story aloud** for recorded narration. **Pause**, **Resume** and **Replay** work on the current passage. **Go on** and new choices can interrupt a line. Story voices and optional live dialogue share the voice volume. Recordings play from disk without a key or a live voice request.
+
+`npm run play` looks for `output/audio/seventh-chime-v1/play/pack.json` and its MP3 files. Keep that folder together. The launcher checks file sizes and SHA-256 hashes. A missing take leaves the text readable, and the bundled effects remain available without the pack. The owner’s original ElevenLabs recordings, the production index in `recordings.json` and the listening copies stay local. The public build keeps the audio below.
+
 Every shipped audio file is listed with its source, author, licence, retrieval date, changes and sha256 in [`public/assets/audio/manifest.json`](public/assets/audio/manifest.json). The build fails if a file is unlisted, its bytes change, or its licence is not CC0-1.0 or CC-BY-4.0. All files were transcoded to AAC (M4A).
 
 - Sound effects: [Kenney](https://kenney.nl) — Casino Audio, Impact Sounds, RPG Audio and Interface Sounds (CC0).

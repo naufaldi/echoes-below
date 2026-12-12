@@ -1,4 +1,6 @@
 import {rangedPresentation} from './rogue-preview';
+import {beatSounds} from './audio-cues';
+import {playEffect} from './audio';
 import {acidMissEnd,PROJECTILE_FLIGHT_SECONDS} from './projectile-presentation';
 import {useRef,useState} from 'react';
 import {useFrame} from '@react-three/fiber';
@@ -48,17 +50,25 @@ export default function CombatCues({cue,save,reduced}:{cue:TimedCue;save:PublicS
  const actors=[...save.party,...save.enemies],find=(id?:string)=>actors.find(a=>a.id===id);
  const attacker=find(cue.actorId),[visible,setVisible]=useState(true),[contact,setContact]=useState(false);
  const target=find(cue.targetId),{style,release,impact}=cue;
- const elapsed=useRef(0);
+ const elapsed=useRef(0),released=useRef(false),landed=useRef(false);
+ const sounds=beatSounds(cue,!!target?.guard);
+ const onContact=()=>{
+  if(landed.current)return;
+  landed.current=true;setContact(true);if(sounds.contact)playEffect(sounds.contact);
+ };
  useFrame((_,dt)=>{
   if(!visible)return;
   elapsed.current+=dt;
+  if(!released.current&&elapsed.current>=release){
+   released.current=true;if(sounds.launch)playEffect(sounds.launch);
+  }
   if(elapsed.current>impact+1.6)setVisible(false);
-  if(!contact&&!style&&elapsed.current>=impact)setContact(true);
+  if(!landed.current&&(!style||reduced||!target||!attacker)&&elapsed.current>=impact)onContact();
  });
  if(!visible)return null;
  const showResult=!impact||contact;
  return <>
-  {attacker&&target&&style&&<Projectile from={attacker} to={target} style={style} release={release} reduced={reduced} miss={cue.missTargetId===target.id} onImpact={()=>setContact(true)}/>}
+  {attacker&&target&&style&&<Projectile from={attacker} to={target} style={style} release={release} reduced={reduced} miss={cue.missTargetId===target.id} onImpact={onContact}/>}
   {cue.changes.map(c=>{const a=find(c.actorId);return a&&showResult&&<Floater key={c.actorId} actor={a} text={c.delta<0?`−${-c.delta}`:`+${c.delta}`} tone={c.delta<0?'damage':'heal'} reduced={reduced}/>;})}
   {showResult&&cue.missTargetId&&find(cue.missTargetId)&&<Floater actor={find(cue.missTargetId)!} text="Miss" tone="miss" reduced={reduced}/>}
  </>;

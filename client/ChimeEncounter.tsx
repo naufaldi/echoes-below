@@ -6,6 +6,7 @@ import {splitCloses} from './confirmation';
 import {OddsBand,type Choose} from './ActionPanel';
 import {BellMark,Flourish} from './BookArt';
 import GameButton from './GameButton';
+import {ReadControl,useReadingVoice} from './ReadingVoice';
 import {PortraitImage} from './Portrait';
 
 const numeral=['I','II','III','IV','V','VI'];
@@ -32,10 +33,15 @@ export function ChimeJournal({journey:j}:{journey:Journey}){
 }
 
 /** One page per decision. Only actions in the current server response get shortcuts or odds. */
-export default function ChimeEncounter({save,journey:j,enabled,busy,onChoose,onJournal}:{save:PublicSave;journey:Journey;enabled:boolean;busy:boolean;onChoose:Choose;onJournal:()=>void}){
+export default function ChimeEncounter({save,journey:j,enabled,busy,speaking,onChoose,onJournal}:{save:PublicSave;journey:Journey;enabled:boolean;busy:boolean;speaking:boolean;onChoose:Choose;onJournal:()=>void}){
  const page=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null);
  const {scene,party,actions}=save,stage=j.stage,last=save.logs.at(-1),check=(stage==='result'||stage==='setback')?last?.check:undefined;
  const outcome=stage==='result'?j.history.at(-1)?.result:undefined;
+ // Asking a companion changes just the line under the scene. Start on their answer.
+ const player=useReadingVoice([
+  ...(!j.guide||!j.voice?[{text:scene.description}]:[]),
+  ...(j.voice?[{text:j.voice.text,role:j.voice.who}]:[]),
+ ],enabled&&!busy&&!speaking);
  const rations=party.reduce((n,a)=>n+(!save.tactical?.actors[a.id]?.dead?a.rations:0),0);
  useEffect(()=>{page.current?.scrollTo(0,0);page.current?.closest('.app')?.scrollTo(0,0);heading.current?.focus({preventScroll:true});},[save.id,save.revision]);
  useEffect(()=>{
@@ -50,7 +56,7 @@ export default function ChimeEncounter({save,journey:j,enabled,busy,onChoose,onJ
  },[actions,enabled,onChoose]);
  return <section ref={page} className="chime-page" aria-labelledby="chime-title" data-stage={stage} aria-busy={busy}>
   <article>
-   <div className="chime-kicker"><BellMark/>{j.guest?.name??label[stage]}{stage==='fork'?' '+numeral[j.chapter-1]:''}<Flourish/></div>
+   <div className="chime-kicker"><BellMark/>{j.guest?.name??label[stage]}{stage==='fork'?' '+numeral[j.chapter-1]:''}<Flourish/><ReadControl player={player}/></div>
    <h1 id="chime-title" tabIndex={-1}>{scene.title}</h1>
    {check&&<p className="chime-roll" data-passed={check.success}>{check.success?'Success':'Miss'} · {check.natural} {signed(check.modifier)} = {check.total} vs DC {check.dc}</p>}
    <p className="chime-scene">{scene.description}</p>

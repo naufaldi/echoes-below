@@ -1,0 +1,88 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {once} from 'node:events';
+import {readSoundPack,serveSound} from '../scripts/sound-pack.js';
+import {matchVoice,passageTakes,recordingId} from '../client/recording-cues.js';
+import {beatSounds,travelEffect} from '../client/audio-cues.js';
+import {splitText} from '../client/story-pages.js';
+import type {TimedCue} from '../client/combat-cue.js';
+import type {PublicSave} from '../shared/types.js';
+
+test('narration uses only complete visible passages, including a changed choice and the correct speaker',async()=>{
+ const lead='“I am listening.”',tail='A bell answers.',combined=lead+' '+tail;
+ const a=await recordingId(lead,'Mira'),b=await recordingId(tail),c=await recordingId(lead);
+ const available=new Set([a,b,c].map(s=>s.slice(0,16)));
+ assert.equal((await passageTakes({text:lead,role:'Oren'},available)).length,0);
+ assert.deepEqual((await matchVoice([{text:' '+lead+' ',role:'Mira'},{text:tail}],available)).map(r=>r.slot),[a,b]);
+ assert.deepEqual((await passageTakes({text:combined},available)).map(r=>r.slot),[c,b]);
+ assert.deepEqual(await passageTakes({text:lead+' The stone stays quiet.'},available),[]);
+ assert.deepEqual(await passageTakes({text:'A bell answers.'}),[],'without a local index');
+ const full=await recordingId(combined);available.add(full.slice(0,16));
+ assert.deepEqual((await passageTakes({text:combined},available)).map(r=>r.slot),[full]);
+});
+test('large type keeps clauses intact and reuses their recordings on a longer page',async()=>{
+ const p='First the witness remembered;',q='then the keeper chose her post.';
+ const t=p+' '+q,parts=splitText(t,40);
+ assert.deepEqual(parts,[p,q]);assert.deepEqual(splitText(t,120),[t]);
+ const ids=await Promise.all(parts.map(text=>recordingId(text)));
+ assert.deepEqual((await passageTakes({text:t},new Set(ids.map(id=>id.slice(0,16))))).map(x=>x.slot),ids);
+});
+test('sound follows the already committed release, loss, guard, recovery or item',()=>{
+ const shot:TimedCue={key:'one',actorId:'mira',kind:'ranged',style:'arrow',targetId:'foe',release:.4,impact:.8,changes:[],missTargetId:'foe'};
+ assert.deepEqual(beatSounds(shot),{launch:'release',contact:'evade'});
+ assert.equal(beatSounds(shot,true).contact,'brace');
+ const hit={...shot,missTargetId:undefined,changes:[{actorId:'foe',delta:-3}]};
+ assert.equal(beatSounds(hit,true).contact,'strike');
+ assert.deepEqual(beatSounds({...hit,kind:'spell',style:'spell'}),{launch:'arcane',contact:'strike'});
+ const heal={...hit,style:undefined,changes:[{actorId:'hero',delta:4}]};
+ assert.equal(beatSounds({...heal,kind:'item'}).contact,'potion');
+ assert.equal(beatSounds({...heal,kind:'recover'}).contact,'blessing');
+ assert.equal(beatSounds({...heal,kind:'guard',changes:[]}).contact,'brace');
+});
+test('changes to an existing adventure can toll the bell or unfold a letter, loading a save cannot',()=>{
+ const page=(id:string,room:string,stage:string)=>({id,scene:{id:room},journey:{stage}} as unknown as PublicSave);
+ const a=page('a','prison','road'),b=page('a','bell','road');
+ assert.equal(travelEffect(null,b),undefined);
+ assert.equal(travelEffect(a,page('b','bell','road')),undefined);
+ assert.equal(travelEffect(a,b),'toll');assert.equal(travelEffect(b,b),undefined);
+ assert.equal(travelEffect(b,page('a','bell','mail')),'letter');
+});
+
+test('the local pack serves bounded same-origin clips, rejects path escapes and detects replacement',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'echoes-sound-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const data=Buffer.concat([Buffer.from('ID3'),Buffer.alloc(512,9)]),slot=await recordingId('A bell answers.');
+ const file=join(dir,slot+'.mp3'),clip={slot,bytes:data.length,sha256:createHash('sha256').update(data).digest('hex')};
+ const manifest=(clips:unknown[])=>writeFile(join(dir,'pack.json'),JSON.stringify({version:1,clips}));
+ assert.equal(await readSoundPack(dir),undefined);
+ await writeFile(file,data);await manifest([{...clip,slot:'../private'}]);
+ assert.equal(await readSoundPack(dir),undefined);
+ await manifest([clip,clip]);assert.equal(await readSoundPack(dir),undefined);
+ await manifest([clip,{...clip,slot:'fx-unavailable'}]);
+ const pack=await readSoundPack(dir);assert(pack);assert.equal(pack.clips.size,1);
+ const server=createServer((req,res)=>{void serveSound(pack,req,res);});
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ t.after(()=>{server.closeAllConnections();server.close();});
+ const address=server.address();assert(address&&typeof address==='object');
+ const base='http://127.0.0.1:'+address.port+'/',url=base+slot+'.mp3';
+ const partial=await fetch(url,{headers:{range:'bytes=2-8'}});
+ assert.equal(partial.status,206);assert.equal(partial.headers.get('content-range'),'bytes 2-8/'+data.length);
+ assert.deepEqual(Buffer.from(await partial.arrayBuffer()),data.subarray(2,9));
+ assert.deepEqual(Buffer.from(await (await fetch(url+'?retry=1')).arrayBuffer()),data);
+ assert.equal((await fetch(url+'?retry=1&path=pack.json')).status,404);
+ assert.equal((await fetch(url,{method:'HEAD'})).headers.get('content-length'),String(data.length));
+ assert.equal((await fetch(url,{headers:{range:'bytes=900-'}})).status,416);
+ assert.equal((await fetch(url,{headers:{origin:'https://example.invalid'}})).status,403);
+ assert.equal((await fetch(base+'pack.json')).status,404);
+ assert.equal((await fetch(base+'..%2Fmasters%2Ftake.mp3')).status,404);
+ assert.equal((await fetch(url,{method:'POST'})).status,404);
+ await writeFile(file,Buffer.alloc(data.length,1));
+ assert.equal((await fetch(url)).status,404);
+ assert.equal((await fetch(url+'?retry=2')).status,404);
+ assert.equal((await readSoundPack(dir))?.clips.size,undefined);
+});

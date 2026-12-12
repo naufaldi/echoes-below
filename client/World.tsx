@@ -1,6 +1,8 @@
 import {PrepareArrival,PrepareScene,RoomLighting} from './PrepareStages';
 import {createGuardContactProbe,guardPrivateDeathLift,guardV3PrivateContact,guardV3PrivateContactUrl} from './guard-private-contact';
 import {isRoguePreview,rangedPresentation,registerRangedSocket,registerPreviewAnimation} from './rogue-preview';
+import {useReadingRole} from './ReadingVoice';
+import {hasNarrator} from './recording-cues';
 import FieldMarker from './FieldMarker';
 import CrossingStage from './CrossingStage';
 import EndingStage from './EndingStage';
@@ -233,6 +235,7 @@ function TitleParty({party,reduced}:{party:Actor[];reduced:boolean}){
 function Scene({epilogue,onAction,save:state,selected,onSelect,reduced,heroClass,heroRace,heroAppearance,companions,focus,roll,cue,display,closer,chapterView}:{epilogue?:boolean;closer?:boolean;chapterView?:boolean;display?:Display;onAction?:(a:ActionOption)=>void;save:PublicSave|null,selected:string,onSelect:(id:string)=>void,reduced:boolean,heroClass:Actor['classId'],heroRace:Actor['raceId'],heroAppearance:string,companions:{mira:CompanionSetup;oren:CompanionSetup},focus:Speaker|null,roll?:WorldRoll|null,cue?:WorldCue|null}){
  const frameSamples=useRef<number[]>([]);useFrame((_,delta)=>{if(document.hidden||delta>.5)return;frameSamples.current.push(delta*1000);if(frameSamples.current.length>=180){const sorted=frameSamples.current.slice().sort((a,b)=>a-b);setFrameTime(sorted[Math.floor(sorted.length*.95)]);frameSamples.current=[];}});
  const save=useMemo(()=>tableView(state,cue?.changes),[state,cue]);
+ const voice=useReadingRole();
  const {camera,size}=useThree();const orbit=useRef<ElementRef<typeof OrbitControls>>(null);const cameraMotion=useRef(false),userMoved=useRef(false);const cameraTarget=useRef(new THREE.Vector3(6.8,10,14));const crossing=save?.journey&&save.journey.stage!=='road'?save.journey:undefined;
  const shot=useMemo(()=>closer&&!roll&&!chapterView?explorationShot(save,selected,size.width,size.height):undefined,[closer,roll,chapterView,save,selected,size.width,size.height]);
  useEffect(()=>{if(!save||crossing||epilogue){cameraMotion.current=false;return;}cameraTarget.current.copy(shot?new THREE.Vector3(...shot.eye):focus?new THREE.Vector3(4.9,7.5,10.1):save.mode==='combat'?(save.tactical?new THREE.Vector3(7,14,15):new THREE.Vector3(5.5,10.5,11.3)):raisedStage(save.scene.id)?new THREE.Vector3(3.8,9.75,17.4):new THREE.Vector3(6.8,10,14));if(save.mode==='combat'){
@@ -278,10 +281,10 @@ function Scene({epilogue,onAction,save:state,selected,onSelect,reduced,heroClass
   const post=tea?'pour':!guest&&crossing.stage==='fork'?(crossing.chapter===1?'letter':crossing.chapter===2?'map':undefined):undefined;
   const speaker=guest?{...demoActor('encounter',guest.modelClassId??'scout',nell.position),name:guest.name,side:'enemy' as const,appearanceId:guest.appearanceId??'ash'}:nell;
   return <CrossingStage closer={!!closer&&!roll} chapterView={chapterView} save={save} journey={crossing} reduced={reduced}>
-   <StreetWitness journey={crossing} reduced={reduced} Character={Character}/>
+   <StreetWitness speaking={hasNarrator?!!voice&&voice===crossing.voice?.who&&!crossing.guide:undefined} journey={crossing} reduced={reduced} Character={Character}/>
    <group visible={!(closer&&witness&&!roll&&!chapterView)}>
-   <group visible={!(tea&&closer&&!roll&&!chapterView)}><Character key={'lead-'+actor.id} actor={actor} selected={false} onSelect={()=>{}} face={witness?[1.23,.12]:[1.52,-1.56]} reduced={reduced} labelMode="none" talking={lead.id===crossing.guide}/></group>
-   <Character key={speaker.id} actor={speaker} pose={post} face={tea?[.137,-2.739]:witness?[-.6,.73]:[-1.07,-1.845]} selected={false} onSelect={()=>{}} reduced={reduced} labelMode="none" talking={!crossing.guide}/>
+   <group visible={!(tea&&closer&&!roll&&!chapterView)}><Character key={'lead-'+actor.id} actor={actor} selected={false} onSelect={()=>{}} face={witness?[1.23,.12]:[1.52,-1.56]} reduced={reduced} labelMode="none" talking={lead.id===crossing.guide&&(!hasNarrator||voice===lead.name)}/></group>
+   <Character key={speaker.id} actor={speaker} pose={post} face={tea?[.137,-2.739]:witness?[-.6,.73]:[-1.07,-1.845]} selected={false} onSelect={()=>{}} reduced={reduced} labelMode="none" talking={hasNarrator?voice===speaker.name:!crossing.guide}/>
    </group>
    {roll&&<WorldDie key={roll.key} roll={roll} save={{...save,party:[actor,speaker]}} reduced={reduced}/>}
   </CrossingStage>;
@@ -295,8 +298,8 @@ function Scene({epilogue,onAction,save:state,selected,onSelect,reduced,heroClass
  {save?.scene.infirmary&&save.mode!=='combat'&&<InfirmaryMechanism state={save.scene.infirmary} reduced={reduced}/>}
  {save?.scene.bellIndex&&save.mode!=='combat'&&<BellIndexConsole state={save.scene.bellIndex}/>}
  {save?.scene.counterweight&&<CounterweightMechanism state={save.scene.counterweight} reduced={reduced} onSelect={()=>onSelect('chain')}/>}
- {party.map(a=><Character activity={opening?(a.id==='mira'?'investigate':a.id==='oren'?'tend':undefined):undefined} key={(save?.scene.id??'creation')+a.id} actor={{...a,name:actorDisplayName(a,save?.enemies??[])}} cue={timed} talking={focus===a.id} face={face.get(a.id)} selected={a.id===selected||save?.turn?.actorId===a.id} onSelect={()=>onSelect(a.id)} reduced={reduced} labelMode="actor" showHp={save?.mode==='combat'}/>)}
- {save?.mode!=='combat'&&save?.scene.entities.filter(e=>e.kind==='npc'&&!(save.enemies.length&&['guards','vark'].includes(e.id))).map(e=><Witness key={save.scene.id+'-npc-'+e.id} entity={e} activity={witnessActivity(e,save.scene)} face={face.get('npc:'+e.id)} talking={focus===e.id} selected={selected===e.id} onSelect={()=>onSelect(e.id)} reduced={reduced}/>)}
+ {party.map(a=><Character activity={opening?(a.id==='mira'?'investigate':a.id==='oren'?'tend':undefined):undefined} key={(save?.scene.id??'creation')+a.id} actor={{...a,name:actorDisplayName(a,save?.enemies??[])}} cue={timed} talking={focus===a.id||((a.id==='mira'||a.id==='oren')&&voice===a.name)} face={face.get(a.id)} selected={a.id===selected||save?.turn?.actorId===a.id} onSelect={()=>onSelect(a.id)} reduced={reduced} labelMode="actor" showHp={save?.mode==='combat'}/>)}
+ {save?.mode!=='combat'&&save?.scene.entities.filter(e=>e.kind==='npc'&&!(save.enemies.length&&['guards','vark'].includes(e.id))).map(e=><Witness key={save.scene.id+'-npc-'+e.id} entity={e} activity={witnessActivity(e,save.scene)} face={face.get('npc:'+e.id)} talking={focus===e.id||voice===e.name||(e.id==='courier'&&voice==='Courier')||(e.id==='vark'&&voice==='Vark')} selected={selected===e.id} onSelect={()=>onSelect(e.id)} reduced={reduced}/>)}
  {save?.scene.id==='cookfire'&&save.scene.entities.some(e=>e.id==='guards')&&save.enemies.length===0&&<Character activity={save.scene.entities.some(e=>e.id==='passage'&&e.open)?undefined:'braced'} actor={{...demoActor('guard-extra','goblin',[2.738,2.41]),side:'enemy'}} face={face.get('npc:guards')} selected={false} onSelect={()=>onSelect('guards')} reduced={reduced} labelMode="entity"/>}
  {save?.scene.id==='bell'&&save.mode==='explore'&&!save.enemies.length&&<Character actor={{...demoActor('bell-sentry','goblin',[1.65,1.551]),side:'enemy',name:'Bell sentry'}} activity="braced" face={party[0].position} selected={false} onSelect={()=>onSelect('vark')} reduced={reduced} labelMode="entity"/>}
  {save?.enemies.map(a=><Character key={(save?.scene.id??'creation')+a.id} actor={{...a,name:actorDisplayName(a,save?.enemies??[])}} cue={timed} talking={focus===a.id} face={face.get(a.id)} selected={a.id===selected||save?.turn?.actorId===a.id} onSelect={()=>onSelect(a.id)} reduced={reduced} showHp={save?.mode==='combat'}/>)}

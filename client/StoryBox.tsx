@@ -1,11 +1,12 @@
 import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
 import type {Dialogue,PublicSave} from '../shared/types';
+import {ReadControl,useReadingVoice} from './ReadingVoice';
 import type {BarkEvent} from '../shared/companion-barks';
 import {PortraitImage} from './Portrait';
 import {portraitSubjectFor,privateStoryPortraitUrl} from './portrait-look';
 import NarrativePassage,{EventLines,MechTag,useOSReducedMotion,useReveal} from './NarrativePassage';
 import {PAGE_CHARS,combatLines,opensWithDescription,paginate,plateColour,readingDelay,storyPages} from './story-pages';
-import {pageBudget} from './reading-settings';
+import {pageBudget,PAUSE_SCALE} from './reading-settings';
 import {useReading} from './use-reading';
 
 type Cast=Pick<PublicSave,'party'|'enemies'>&{scene:Pick<PublicSave['scene'],'entities'>};
@@ -85,13 +86,15 @@ function StoryPages({storyId,save,dialogue,reduced,autoAdvance,active,bark,onBac
  const [skipped,setSkipped]=useState(false);
  const {count,done,complete}=useReveal(current.text,still||resumed||skipped);
  const more=page<last||boxed;
+ const player=useReadingVoice(!dialogue&&!combat&&!skipped?[{text:current.text,role:current.name??''}]:[],active&&!voice.speaking);
  useEffect(()=>{if(readAloud)markReadAloud(save.id,save.scene.id);},[]);// eslint-disable-line react-hooks/exhaustive-deps -- once, on the page's first showing
  useEffect(()=>{if(!bark)return;const t=setTimeout(()=>setBarkShown(false),BARK_MS);return()=>clearTimeout(t);},[bark]);
  /** First press completes the page; the next turns it. Past the last read-aloud page the box collapses to an ordinary page. */
- const advance=()=>{if(!done){complete();return;}if(page<last)setView({page:page+1,boxed:view.boxed});else if(boxed)setView({page,boxed:false});};
+ const advance=()=>{if(!done){complete();return;}player.stop();if(page<last)setView({page:page+1,boxed:view.boxed});else if(boxed)setView({page,boxed:false});};
  /** Escape leaves a read-aloud box for the passage after it; on an ordinary passage it turns to the last page, shown whole. */
- const skip=()=>{if(!boxed){setSkipped(true);setView({page:last,boxed:false});return;}const next=pages.findIndex((p,i)=>i>page&&!p.readAloud);setView({page:next>=0?next:page,boxed:false});if(next<0)complete();};
- const read=combat||page===last&&!boxed&&done,reported=useRef(onRead);reported.current=onRead;
+ const skip=()=>{player.stop();if(!boxed){setSkipped(true);setView({page:last,boxed:false});return;}const next=pages.findIndex((p,i)=>i>page&&!p.readAloud);setView({page:next>=0?next:page,boxed:false});if(next<0)complete();};
+ // The last question is answerable as soon as it is readable. A chapter transition should not cut the narrator off.
+ const read=combat||page===last&&!boxed&&done&&(save.mode!=='complete'||!player.hold),reported=useRef(onRead);reported.current=onRead;
  useEffect(()=>{if(read)reported.current?.(storyId);},[read,storyId]);
  const keys=useRef({advance,skip});keys.current={advance,skip};
  useEffect(()=>{
@@ -103,7 +106,11 @@ function StoryPages({storyId,save,dialogue,reduced,autoAdvance,active,bark,onBac
   };
   window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
  },[active,combat]);
- useEffect(()=>{if(!autoAdvance||!active||!done||!more)return;const t=setTimeout(()=>keys.current.advance(),readingDelay(current.text,reading.pause));return()=>clearTimeout(t);},[autoAdvance,active,done,more,current.text,reading.pause]);
+ const pause=player.state==='ended'?850*PAUSE_SCALE[reading.pause]:readingDelay(current.text,reading.pause);
+ useEffect(()=>{
+  if(player.hold||!autoAdvance||!active||!done||!more)return;
+  const t=setTimeout(()=>keys.current.advance(),pause);return()=>clearTimeout(t);
+ },[player.hold,autoAdvance,active,done,more,current.key,pause]);
  const speaker=current.voice==='character'&&current.speakerId?{id:current.speakerId,name:current.name??current.speakerId}:null;
  const journal=<button className="story-link" onClick={onBacklog} aria-keyshortcuts="J" title="Read everything so far (J)">Journal <kbd>J</kbd></button>;
  if(combat){
@@ -117,9 +124,10 @@ function StoryPages({storyId,save,dialogue,reduced,autoAdvance,active,bark,onBac
   <div className="story-foot">
    <span className="story-tags">{current.tags.map((t,i)=><MechTag key={i} parts={t}/>)}</span>
    <span className="story-controls">
+    <ReadControl player={player} small/>
     {pages.length>1&&<span className="page-indicator" role="status" aria-label={`Page ${page+1} of ${pages.length}`}>{page+1} / {pages.length}</span>}
     {dialogue&&<button className="story-link" disabled={!voice.speaking&&!voice.ready} title={!voice.ready?'Choose an AI mode in Settings to hear voices':undefined} onClick={voice.onToggle}>{voice.speaking?'■ Stop':voice.ready?'▷ Listen':'Voice unavailable'}</button>}
-    {narrate&&<button className="story-link" onClick={narrate}>Let the DM narrate ✧</button>}
+    {narrate&&<button className="story-link dm-description" onClick={narrate} title="Ask the DM for a new description" aria-label="Let the DM narrate"><span>Let the </span>DM<span> narrate</span> ✧</button>}
     {holding&&!read&&<button className="story-link" onClick={skip} title="Turn to the last page" aria-keyshortcuts="Escape">Skip <kbd>Esc</kbd></button>}
     {journal}
     {more&&<button className="story-next" onClick={advance}>Go on <span aria-hidden="true">›</span></button>}

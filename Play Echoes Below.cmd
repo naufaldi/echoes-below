@@ -10,7 +10,11 @@ if not exist "node_modules\.bin\tsx.cmd" (
   call npm ci
   if errorlevel 1 goto problem
 )
-call npm run play
+if "%~1"=="--no-open" (
+  call npm run play -- --no-open
+) else (
+  call npm run play
+)
 if errorlevel 1 goto problem
 exit /b 0
 :neednode

@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import type {PublicSave} from '../shared/types';
+import {ReadControl,useReadingVoice} from './ReadingVoice';
 import type {CampaignRecap} from '../shared/endings';
 import Credits from './Credits';
 import {Overlay} from './Modal';
@@ -23,18 +24,30 @@ function EndingCollection({found,current}:{found:FoundEnding[];current:string}){
 }
 /** Storage itself can be unreachable (blocked cookies); the page still shows this ending. */
 function remember(recap:CampaignRecap){const ending={id:recap.endingId,title:recap.title};try{return recordFound(localStorage,ending);}catch{return [ending];}}
-export default function EndingPage({save,recap,busy,onRead,onRestart}:{save:PublicSave;recap:CampaignRecap;busy:boolean;onRead:()=>void;onRestart:()=>void}){
+export default function EndingPage({save,recap,busy,active,onRead,onRestart}:{save:PublicSave;active:boolean;recap:CampaignRecap;busy:boolean;onRead:()=>void;onRestart:()=>void}){
  // Recording is idempotent, so a repeated initialiser (Strict Mode) writes the same list.
  const[found]=useState(()=>remember(recap)),{depths}=pathTaken(save);
+ const [letter,setLetter]=useState<number|null>(null),[credits,setCredits]=useState(false);
+ const paragraphs=endingParagraphs(save,recap.title),player=useReadingVoice(paragraphs.map(text=>({text})),active&&!busy&&!credits&&letter===null);
+ const note=letter===null?undefined:recap.epilogues?.[letter];
+ const post=useReadingVoice(note?[{text:note.text}]:[],active&&!busy&&!credits&&!!note);
  return <Overlay className="ending ending-page epilogue-page" labelledBy="ending-title">
   <header className="ending-cover">
     <div className="eyebrow">THE DESCENT IS OVER</div>
     <h2 id="ending-title" tabIndex={-1}>{recap.title}</h2>
   </header>
   <article className="ending-story">
-   {endingParagraphs(save,recap.title).map((p,i)=><p key={i}>{p}</p>)}
-   {recap.epilogues?.length&&<section className="final-letters"><h3>Letters after the last bell</h3>{recap.epilogues.map((note,i)=><details name="letters" key={i}><summary>{i===0?'You · ':''}{note.who}</summary><p>{note.text}</p></details>)}</section>}
-   <div className="ending-actions"><button className="primary" onClick={onRead}>Read your story →</button><Credits className="ending-quiet"/><button className="ending-quiet" disabled={busy} onClick={onRestart}>Begin another journey</button></div>
+   {player.state!=='none'&&<div className="ending-listen" inert={!!note}><ReadControl player={player}/></div>}
+   {paragraphs.map((p,i)=><p key={i}>{p}</p>)}
+   {recap.epilogues?.length&&<section className="final-letters"><h3>Letters after the last bell</h3>
+    {recap.epilogues.map((entry,i)=><details name="letters" key={i} onToggle={e=>{
+     if(e.currentTarget.open)setLetter(i);else setLetter(prev=>prev===i?null:prev);
+    }}>
+     <summary>{i===0?'You · ':''}{entry.who}</summary>
+     {letter===i&&<ReadControl player={post} small/>}<p>{entry.text}</p>
+    </details>)}
+   </section>}
+   <div className="ending-actions"><button className="primary" onClick={onRead}>Read your story →</button><Credits className="ending-quiet" onOpenChange={setCredits}/><button className="ending-quiet" disabled={busy} onClick={onRestart}>Begin another journey</button></div>
   </article>
   <aside className="ending-recap" aria-label="Your descent">
    <h3>Your descent</h3>

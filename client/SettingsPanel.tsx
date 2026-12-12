@@ -1,5 +1,7 @@
 import {useId,type ReactNode} from 'react';
 import {setAudioSettings,useAudioSettings} from './audio';
+import {hasNarrator} from './recording-cues';
+import {setReadAloud,useReadAloud} from './ReadingVoice';
 import type {AudioSettings as Levels} from './audio-cues';
 import {Dialog} from './Modal';
 import Credits from './Credits';
@@ -30,9 +32,17 @@ function ReadingSample({still}:{still:boolean}){
 
 /** Master, music, effects and mute; the voice level and automatic speech join them only where a voice can speak. */
 function SoundSettings({voiceMode,voice,onVoice}:{voiceMode:boolean;voice:boolean;onVoice:(on:boolean)=>void}){
- const s=useAudioSettings();
+ const s=useAudioSettings(),read=useReadAloud(),voices=hasNarrator||voiceMode;
  const slider=(key:'master'|'music'|'sfx'|'voice',label:string,hint?:string)=><label className="toggle"><span>{label}{hint&&<small>{hint}</small>}</span><input aria-label={label} type="range" min="0" max="1" step=".05" value={s[key]} disabled={s.muted} onChange={e=>setAudioSettings({[key]:Number(e.target.value)} as Partial<Levels>)}/></label>;
- return <>{slider('master','Master volume',voiceMode?'Also scales voices':undefined)}{slider('music','Music & ambience')}{slider('sfx','Sound effects','Dice, hits, footsteps, doors and buttons')}{voiceMode&&<>{slider('voice','Voice volume')}<label className="toggle"><span>Speak AI dialogue automatically<small>AI-generated voices by OpenAI</small></span><input type="checkbox" checked={voice} onChange={e=>onVoice(e.target.checked)}/></label></>}<label className="toggle"><span>Mute all sound</span><input aria-label="Mute all sound" type="checkbox" checked={s.muted} onChange={e=>setAudioSettings({muted:e.target.checked})}/></label></>;
+ return <>
+  {slider('master','Master volume',voices?'Also scales voices':undefined)}
+  {slider('music','Music & ambience')}
+  {slider('sfx','Sound effects','Dice, hits, footsteps, doors and buttons')}
+  {voices&&slider('voice','Voice volume')}
+  {hasNarrator&&<label className="toggle"><span>Read the story aloud<small>Hear the narrator and cast as you turn the page. Pause at any time.</small></span><input aria-label="Read the story aloud" type="checkbox" checked={read} onChange={e=>setReadAloud(e.target.checked)}/></label>}
+  {voiceMode&&<label className="toggle"><span>Speak AI dialogue automatically<small>AI-generated voices by OpenAI</small></span><input type="checkbox" checked={voice} onChange={e=>onVoice(e.target.checked)}/></label>}
+  <label className="toggle"><span>Mute all sound</span><input aria-label="Mute all sound" type="checkbox" checked={s.muted} onChange={e=>setAudioSettings({muted:e.target.checked})}/></label>
+ </>;
 }
 
 export interface SettingsProps{onClose:()=>void;

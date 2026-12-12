@@ -47,7 +47,7 @@ export function closeMark(j:Journey){
  const turn=place==='post'?.6:place==='belfry'?.357:place==='mint'?.18:place==='press'?.14:place==='switch'?.21:Math.max(.18,person.yaw);
  return {at,turn};
 }
-export function StreetWitness({journey:j,reduced,Character}:{journey:Journey;reduced:boolean;Character:ComponentType<Cast>}){
+export function StreetWitness({journey:j,speaking,reduced,Character}:{speaking?:boolean;journey:Journey;reduced:boolean;Character:ComponentType<Cast>}){
  const witness=witnessAt(j);
  if(!witness)return null;
  const {person,place,free}=witness;
@@ -55,6 +55,6 @@ export function StreetWitness({journey:j,reduced,Character}:{journey:Journey;red
  const actor={...demoActor(name==='Little Nell'?'little-nell':'local-'+place,role,[0,0]),side:'enemy' as const,name,appearanceId:dye};
  const pose=free?undefined:name==='Little Nell'||place==='hearth'?'worried':'struggle';
  return <group position={free?freed:at} rotation-y={free?1.197:yaw} scale={height}>
-  <Character actor={actor} selected={false} face={[0,-1]} onSelect={()=>{}} labelMode="none" reduced={reduced} talking={free} pose={pose}/>
+  <Character actor={actor} selected={false} face={[0,-1]} onSelect={()=>{}} labelMode="none" reduced={reduced} talking={speaking??free} pose={pose}/>
  </group>;
 }

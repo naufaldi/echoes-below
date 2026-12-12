@@ -1,9 +1,29 @@
 import type {Actor,OutcomeCheck,PublicSave} from '../shared/types.js';
+import type {TimedCue} from './combat-cue.js';
 
 /** Pure audio decisions, kept free of the DOM so they can be tested without a browser. */
 export type Sfx='dice-shake'|'die-throw'|'hit'|'miss'|'footstep'|'door-open'|'ui-click';
+export type Effect='toll'|'strike'|'evade'|'brace'|'release'|'arcane'|'blessing'|'potion'|'cast'|'land'|'gate'|'step'|'wet'|'letter'|'coin';
+export const effectFor:Record<Sfx,Effect>={'dice-shake':'cast','die-throw':'land',hit:'strike',miss:'evade',footstep:'step','door-open':'gate','ui-click':'coin'};
+
+/** The visible beat already knows the saved result. Visual frames decide when to play these two sounds. */
+export function beatSounds(cue:TimedCue,guarded=false):{launch?:Effect;contact?:Effect}{
+ const hurts=cue.changes.some(c=>c.delta<0),heals=cue.changes.some(c=>c.delta>0);
+ const launch=cue.style==='arrow'?'release':cue.style?'arcane':undefined;
+ const contact=hurts?'strike':cue.missTargetId?guarded?'brace':'evade':cue.kind==='guard'||cue.kind==='dodge'?'brace':
+  cue.kind==='item'?'potion':heals||cue.kind==='recover'?'blessing':cue.kind==='spell'&&!launch?'arcane':undefined;
+ return {launch,contact};
+}
+
+type Location=Pick<PublicSave,'scene'|'id'|'journey'>;
+export function travelEffect(a:Location|null,b:Location|null):Effect|undefined{
+ if(!a||!b||a.id!==b.id)return;
+ const step=b.journey?.stage;
+ if(a.scene.id!==b.scene.id&&(b.scene.id==='bell'||b.scene.id==='aftermath')||step==='vow'&&a.journey?.stage!==step)return 'toll';
+ if(step!==a.journey?.stage&&(step==='mail'||step==='sent'||step==='fork'))return 'letter';
+}
 export type MusicMode='silent'|'explore'|'combat'|'calm';
-/** `voice` is the AI voice's own level, under master (#68: kept with the rest instead of resetting each visit). */
+/** Dialogue and story recordings share the voice level. */
 export interface AudioSettings{master:number;music:number;sfx:number;voice:number;muted:boolean}
 export const DEFAULT_AUDIO_SETTINGS:AudioSettings={master:.8,music:.5,sfx:.8,voice:.8,muted:false};
 const unit=(value:unknown,fallback:number)=>typeof value==='number'&&Number.isFinite(value)?Math.min(1,Math.max(0,value)):fallback;
