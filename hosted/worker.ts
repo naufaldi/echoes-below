@@ -2,9 +2,10 @@ import {planningOnce} from './planning-once.js';
 import {creation} from '../shared/character-creation.js';
 import {commandSchema,speakerSchema} from '../shared/api-schemas.js';
 import {z} from 'zod';
-import {Store,hash,type Database} from './db.js';
+import {ADVENTURE_LIMIT,Store,hash,type Database} from './db.js';
 import {applyAction,createSave,GameError,legalActions,log,publicSave,adventureTitle,wantsCompanionPlans,type Save} from '../server/game.js';
 import {cryptoDice} from '../server/rules.js';
+import {restoreCheckpoint} from '../server/restore-checkpoint.js';
 import {dialogue,plans,provider,structured,type AIEnv} from './ai.js';
 import {narrativeContext,voices} from '../shared/ai-context.js';
 import type {Preview} from '../shared/types.js';
@@ -36,15 +37,21 @@ export default {async fetch(request:Request,env:Env):Promise<Response>{
   if(request.method==='POST'&&request.headers.get('x-csrf-token')!==csrf)throw new GameError(403,'CSRF','Refresh your adventure before retrying.');
   const store=new Store(env.DB,owner);
   const body=request.method==='POST'?await readBody(request):null;
-  if(path==='/api/saves'&&request.method==='GET'){const rows=await env.DB.prepare('SELECT body FROM saves WHERE owner=? ORDER BY updated_at DESC LIMIT 30').bind(store.owner).all<{body:string}>();return json({saves:rows.results.map(row=>{const s=JSON.parse(row.body) as Save;return{id:s.id,name:s.name,sceneTitle:adventureTitle(s),mode:s.mode};})});}
-  if(path==='/api/saves'&&request.method==='POST'){const count=await env.DB.prepare('SELECT count(*) AS n FROM saves WHERE owner=?').bind(store.owner).first<{n:number}>();if((count?.n??0)>=30)throw new GameError(429,'SAVE_LIMIT','This device has reached 30 adventures. Continue an existing adventure.');return json(await store.create(createSave(creation.parse(body))));}
+  if(path==='/api/saves'&&request.method==='GET'){const rows=await env.DB.prepare('SELECT body FROM saves WHERE owner=? ORDER BY updated_at DESC LIMIT ?').bind(store.owner,ADVENTURE_LIMIT).all<{body:string}>();return json({saves:rows.results.map(row=>{const s=JSON.parse(row.body) as Save;return{id:s.id,name:s.name,sceneTitle:adventureTitle(s),mode:s.mode};})});}
+  if(path==='/api/saves'&&request.method==='POST')return json(await store.create(createSave(creation.parse(body))));
   const match=path.match(/^\/api\/saves\/([^/]+)(?:\/(.*))?$/);
   if(match){const id=uuid.parse(match[1]),suffix=match[2];if(suffix==='actions'&&request.method==='POST')return json(await execute(env,store,id,body));const save=await store.read(id);
    if(!suffix&&request.method==='GET')return json(publicSave(save));
    if(suffix==='dialogue'&&request.method==='POST'){const b=say.parse(body);return json(await dialogue(env,store,save,b.speaker,b.text));}
    if(suffix==='dialogue/local'&&request.method==='POST'){const b=say.extend({reply:z.string().trim().min(1).max(1200)}).parse(body);return json(await store.dialogue(id,b.speaker,b.text,b.reply));}
    if((suffix==='dialogues'||suffix==='dialogue')&&request.method==='GET'){const history=await store.history(id);const speaker=url.searchParams.get('speaker');return json({history:suffix==='dialogue'&&speaker?history.filter(h=>h.speaker===speakerSchema.parse(speaker)):history});}
-   const restore=suffix?.match(/^checkpoints\/([^/]+)\/restore$/);if(restore&&request.method==='POST'){const checkpoint=await env.DB.prepare('SELECT body FROM checkpoints WHERE id=? AND owner=? AND save_id=?').bind(uuid.parse(restore[1]),store.owner,id).first<{body:string}>();if(!checkpoint)throw new GameError(404,'CHECKPOINT','Checkpoint unavailable.');const branch=JSON.parse(checkpoint.body) as Save;branch.id=crypto.randomUUID();branch.campaignId=save.campaignId??save.id;branch.name=save.name+' · restored';branch.checkpointIds=[];branch.revision=0;branch.presentation=[];branch.updatedAt=new Date().toISOString();return json(await store.create(branch));}
+   const restore=suffix?.match(/^checkpoints\/([^/]+)\/restore$/);
+   if(restore&&request.method==='POST'){
+    z.object({}).strict().parse(body??{});
+    const checkpoint=await env.DB.prepare('SELECT body FROM checkpoints WHERE id=? AND owner=? AND save_id=?').bind(uuid.parse(restore[1]),store.owner,id).first<{body:string}>();
+    if(!checkpoint)throw new GameError(404,'CHECKPOINT','Checkpoint unavailable.');
+    return json(await store.create(restoreCheckpoint(checkpoint.body,save)));
+   }
   }
   if(path==='/api/actions/preview'&&request.method==='POST'){
    const b=z.object({saveId:uuid,expectedRevision:z.number().int(),actionId:z.string().max(100).optional(),text:z.string().min(1).max(1000).optional()}).strict().parse(body),s=await store.read(b.saveId);if(s.revision!==b.expectedRevision)throw new GameError(409,'STALE','Reload before trying that action.');

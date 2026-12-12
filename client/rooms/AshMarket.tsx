@@ -8,7 +8,8 @@ import {fixed,slabs} from './parts';
 import {useEffect,useMemo,useRef,type ReactNode} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
-import {Solid,SolidKit,type RoomCtx,mapTint,Instances,KitInstances,Prop,Flame,chain,mat,decal,geo,noRaycast,rand,type Part,type RoomProps} from './kit';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {Solid,SolidKit,type RoomCtx,mapTint,Instances,KitInstances,Prop,Flame,chain,mat,cached,decal,geo,noRaycast,rand,type Part,type RoomProps,type Vec3} from './kit';
 
 // Ash Market (#48): a burned market in a cavern around the old furnace. Every room shares the same four anchors
 // (evidence -2,0 · way forward 0,-3.5 · supplies 3,0 · camp -3,2 in world x,z), so each room's identity lives on the
@@ -202,21 +203,130 @@ function WellUnderForge({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
 
 // ── 5 · The Ember Theatre: a raised stage, red curtains, the painted fall of Briarwatch, footlights and the east wing ──
 const stage:Part[]=[[0,.45,-7.5,11,.9,3.8]],apron:Part[]=[[0,.93,-5.63,11,.06,.08]],proscenium:Part[]=[[-5.6,2.7,-6.1,.7,5.4,.7],[5.6,2.7,-6.1,.7,5.4,.7],[0,5.3,-6.1,11.9,.7,.7]];
-const curtains:Part[]=[[-4.5,3.1,-6,1.5,4.4,.3],[4.5,3.1,-6,1.5,4.4,.3],[0,4.65,-5.95,9.6,.7,.18]];
-const backdrop:Part[]=[[0,3.2,-9.25,11,5,.1]],painted:Part[]=[[-2.6,2.6,-9.18,.9,2.6,.01],[-2.6,4.15,-9.18,.5,.5,.01,0,0,Math.PI/4],[1.8,1.8,-9.18,3.2,.8,.01],[3.4,2.3,-9.18,.7,1.1,.01],[-.6,1.6,-9.18,1.6,.4,.01]],flames:Part[]=[[1.4,2.5,-9.17,.5,.9,.01,0,0,.2],[3.6,3.1,-9.17,.4,.7,.01,0,0,-.2],[-1.4,2.1,-9.17,.35,.6,.01]];
-const footlights:Part[]=Array.from({length:10},(_,i)=>[-4.5+i,1.08,-5.78,.45,.45,.45] as Part),footCups:Part[]=Array.from({length:10},(_,i)=>[-4.5+i,.98,-5.78,.12,.08,.12] as Part);
+const backdrop:Part[]=[[0,3.2,-9.25,11,5,.1]],painted:Part[]=[[-2.6,2.6,-9.18,.9,2.6,.01],[-2.6,4.15,-9.18,.5,.5,.01,0,0,Math.PI/4],[1.8,1.8,-9.18,3.2,.8,.01],[3.4,2.3,-9.18,.7,1.1,.01],[-.6,1.6,-9.18,1.6,.4,.01]];
 const wing:Part[]=[[6,1.6,-3.6,.12,3.2,1.8],[6.05,1.6,-1,.12,3,1.4,.2]],costumeRack:Part[]=[[6.8,1.8,.6,.06,.06,1.6,0,Math.PI/2],[6.8,.9,-.2,.06,1.8,.06],[6.8,.9,1.4,.06,1.8,.06]];
 const costumes:Part[]=[[6.8,1.25,.1,.12,1,.42],[6.8,1.3,.6,.12,.9,.38],[6.8,1.2,1.05,.12,1.1,.4]],masks:Part[]=[[6.05,2.4,-3.9,.16,.03,.16,0,0,Math.PI/2],[6.05,2.4,-3.3,.16,.03,.16,0,0,Math.PI/2]];
 const writerDesk:Part[]=[[7,0,-4.8,1.6,2.2,1.4,0]],scripts:Part[]=[[6.9,.84,-5.1,.3,1,.4,.3],[7.1,.84,-4.6,.28,1,.36,-.2]];
 const audience:Part[]=[[-6.9,0,-3.2,2.4,2.4,2.4,Math.PI/2],[-6.9,0,-1.2,2.4,2.4,2.4,Math.PI/2],[-6.9,0,.8,2.4,2.4,2.4,Math.PI/2],[-6.9,0,2.8,2.4,2.4,2.4,Math.PI/2],[-1.4,0,6.6,2.4,2.4,2.4,0],[1.6,0,6.6,2.4,2.4,2.4,0]];
 const aisle:Part[]=[[0,.005,.6,2.2,.01,11.6]];
+// The company plays downstage of the flying scenery. All three finishes are
+// baked once on entry, including the folds, footlights and the gold leaf.
+function theatreScenery(){
+ const wood:THREE.BufferGeometry[]=[],gilt:THREE.BufferGeometry[]=[],lit:THREE.BufferGeometry[]=[];
+ const brass='#d99845',cord='#cfaa72',dark='#432230',lemon='#ffe598',walnut='#673827';
+ const add=(batch:THREE.BufferGeometry[],colour:string,shape:THREE.BufferGeometry,at:Vec3,scale:Vec3=[1,1,1],turn=0)=>{
+  const g=shape.index?shape.toNonIndexed():shape;
+  g.deleteAttribute('uv');g.scale(...scale).rotateZ(turn).translate(...at);
+  const paint=new THREE.Color(colour),rgb=new Float32Array(g.getAttribute('position').count*3);
+  for(let i=0;i<rgb.length;i+=3)paint.toArray(rgb,i);
+  g.setAttribute('color',new THREE.BufferAttribute(rgb,3));batch.push(g);
+ };
+ const box=(colour:string,at:Vec3,size:Vec3,angle=0)=>add(wood,colour,geo.box,at,size,angle);
+ const curve=(colour:string,r:number,points:Vec3[],batch=wood)=>add(batch,colour,new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p))),points.length*2,r,5),[0,0,0]);
+ const stud=(colour:string,at:Vec3,r:number,batch=wood)=>add(batch,colour,new THREE.CylinderGeometry(r,r,.049,12).rotateX(Math.PI/2),at);
+ const relief=(shape:THREE.Shape,depth:number,b:number)=>new THREE.ExtrudeGeometry(shape,{depth,bevelThickness:b,bevelSize:b,bevelSegments:1,curveSegments:10});
+ const star=new THREE.Shape(Array.from({length:10},(_,i)=>{const a=i*Math.PI/5,r=i%2?.42:1;return new THREE.Vector2(Math.sin(a)*r,Math.cos(a)*r);}));
+ star.closePath();
+ // Two lines over sheaves on a wooden batten, returning to a cleat in the right wing.
+ const rail=-7.82;
+ box(walnut,[0,4.76,rail],[9.91,.21,.21]);
+ for(const s of [-1,1]){
+  box(walnut,[s*4.84,2.81,rail],[.19,3.82,.22]);
+  box(walnut,[s*4.84,4.82,-7.61],[.21,.19,3.16]);
+  box(walnut,[s*4.5,4.38,rail],[.14,1.1,.15],s*.78);
+ }
+ const mx=2.36,my=2.1,z=rail+.109;
+ for(const [i,dx,dy] of [[0,-.58,.666],[1,-.082,.872]]){
+  const x=mx+dx,y=my+dy,lift=4.71+i*.06,pulley=x+.115,returnWheel=4.227+i*.339;
+  add(wood,brass,new THREE.TorusGeometry(.063,.018,5,12),[x,y,z]);
+  box(cord,[x,(y+.05+lift)/2,z],[.031,lift-y-.05,.031]);
+  for(const px of [pulley,returnWheel]){
+   stud(dark,[px,lift,z],.144);stud(brass,[px,lift,z+.04],.081);
+  }
+  box(cord,[(pulley+returnWheel)/2,lift+.116,z],[returnWheel-pulley,.029,.029]);
+  box(cord,[returnWheel+.115,(lift+1.68)/2,z],[.03,lift-1.68,.03]);
+ }
+ box(walnut,[4.553,1.68,z],[.731,.1,.16],.15);
+ // The carved profile faces the little star hanging from its upper horn.
+ const crescent=new THREE.Shape().moveTo(.49,.73).bezierCurveTo(-.15,1.03,-.88,.6,-.896,0)
+  .bezierCurveTo(-.92,-.69,-.135,-1.14,.52,-.68)
+  .bezierCurveTo(.185,-.68,-.07,-.48,-.088,-.284)
+  .quadraticCurveTo(.005,-.229,-.074,-.18).lineTo(.047,-.117).quadraticCurveTo(.109,-.072,-.047,.057)
+  .bezierCurveTo(-.151,.334,.092,.606,.49,.73);
+ add(gilt,'#bf7129',relief(crescent,.117,.034),[mx,my,z-.04]);
+ add(gilt,'#ffca58',relief(crescent,.047,.018),[mx-.033,my,z+.102],[.919,.915,1]);
+ const face=z+.169;
+ curve('#773719',.023,[[mx-.46,my+.226,face],[mx-.35,my+.267,face],[mx-.21,my+.24,face]],gilt);
+ curve('#572538',.026,[[mx-.466,my+.137,face],[mx-.34,my+.081,face],[mx-.18,my+.139,face]],gilt);
+ curve('#92351e',.022,[[mx-.29,my-.18,face],[mx-.214,my-.234,face],[mx-.105,my-.232,face]],gilt);
+ stud('#ec7d38',[mx-.389,my-.053,face],.085,gilt);
+ for(let i=-4;i<=4;i++){
+  const a=i*.271;
+  stud(i%2?lemon:brass,[mx-.102-.672*Math.cos(a),my+.681*Math.sin(a),face],i%2?.021:.035,gilt);
+ }
+ for(const [x,y,r,top] of [[mx+.328,my+.005,.171,my+.73],[-3.29,2.626,.196,4.71],[-1.185,3.164,.283,4.71],[-.354,2.639,.174,4.71],[.509,3.38,.222,4.71]]){
+  box(cord,[x,(y+r+top)/2,z],[.017,top-y-r+.029,.017]);
+  add(gilt,'#edaa46',relief(star,.22,.074),[x,y,z],[r,r,r]);
+  add(lit,lemon,relief(star,.045,.018),[x,y,z+r*.295],[r*.7,r*.7,r]);
+ }
+ // A gathered pair of velvet drops. The pleats narrow at the tiebacks.
+ for(const s of [-1,1]){
+  const drape=new THREE.PlaneGeometry(1,1,40,14),p=drape.attributes.position;
+  for(let i=0;i<p.count;i++){
+   const u=p.getX(i)+.5,v=.5-p.getY(i),tuck=Math.exp(-((v-.61)**2)/.041),fold=Math.cos(10*Math.PI*u);
+   const width=1.916-.327*v-1.003*tuck;
+   p.setXYZ(i,s*(5.304-width*(s>0?1-u:u)),5.093-v*4.144+.039*fold*v,-5.854+fold*(.137-.073*tuck));
+  }
+  drape.computeVertexNormals();add(wood,'#ac2037',drape,[0,0,0]);
+  for(const y of [2.481,2.55])curve(brass,.034,[[s*4.53,y+.164,-5.913],[s*4.635,y+.071,-5.744],[s*5.021,y,-5.703],[s*5.31,y+.148,-5.818]]);
+  curve(brass,.027,[[s*5.065,2.53,-5.706],[s*5.148,2.37,-5.646],[s*5.103,2.158,-5.637]]);
+  add(wood,brass,new THREE.CylinderGeometry(.054,.117,.25,9),[s*5.1,2.04,-5.642]);
+  stud(lemon,[s*5.081,2.504,-5.662],.105);
+ }
+ const swag=new THREE.PlaneGeometry(1,1,66,9),p=swag.attributes.position;
+ const hem=(u:number)=>4.816-.509*Math.sin(Math.PI*3*u)**2;
+ for(let i=0;i<p.count;i++){
+  const u=p.getX(i)+.5,v=.5-p.getY(i);
+  p.setXYZ(i,(u-.5)*10.48,5.141*(1-v)+hem(u)*v,-5.639+.048*Math.cos(v*Math.PI*4)+.019*Math.cos(u*60*Math.PI));
+ }
+ swag.computeVertexNormals();add(wood,'#96142d',swag,[0,0,0]);
+ curve(brass,.034,Array.from({length:37},(_,i)=>[(i/36-.5)*10.48,hem(i/36),-5.569]));
+ // The glowing city in the painted fall of Briarwatch and a row of hooded footlights.
+ const fire=new THREE.Shape().moveTo(0,0).quadraticCurveTo(-.5,.02,-.33,.69).lineTo(-.14,.49)
+  .quadraticCurveTo(.068,.673,-.06,1).quadraticCurveTo(.756,.114,0,0);
+ for(const [x,y,r] of [[.42,2.17,.572],[3.6,2.76,.776],[-1.4,1.79,.612]]){
+  add(lit,'#e26a35',relief(fire,.017,.005),[x,y,-9.145],[r,r,1]);
+  add(lit,'#ffb74e',relief(fire,.014,.003),[x,y,-9.119],[r*.55,r*.63,1]);
+ }
+ for(let i=-5;i<5;i++){
+  const x=i+.5;
+  box(walnut,[x,.48,-5.587],[.947,.598,.048]);
+  box('#48212a',[x,.48,-5.557],[.86,.517,.027]);
+  box(brass,[x,.48,-5.528],[.192,.192,.028],Math.PI/4);
+  box(dark,[x,.48,-5.509],[.109,.109,.026],Math.PI/4);
+  add(wood,brass,new THREE.CylinderGeometry(.142,.105,.109,10),[x,.962,-5.789]);
+  stud(walnut,[x,1.052,-5.903],.162);
+  add(lit,'#ffc557',new THREE.SphereGeometry(1,9,5),[x,1.065,-5.785],[.091,.118,.09]);
+  add(lit,'#fff4b4',new THREE.SphereGeometry(1,7,4),[x,1.067,-5.724],[.066,.081,.04]);
+ }
+ // Let label rays reject the whole set before testing individual triangles.
+ return [wood,gilt,lit].map(parts=>{const g=mergeGeometries(parts);g.computeBoundingBox();return g;});
+}
+function TheatreScenery(){
+ const pieces=useMemo(theatreScenery,[]);
+ useEffect(()=>()=>pieces.forEach(g=>g.dispose()),[pieces]);
+ const paint=cached('theatre:paint',()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.84,side:THREE.DoubleSide}));
+ const gold=cached('theatre:gold',()=>new THREE.MeshStandardMaterial({vertexColors:true,roughness:.47,metalness:.17,emissive:'#502209'}));
+ const bright=cached('theatre:light',()=>new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false}));
+ return <><mesh geometry={pieces[0]} material={paint}/><mesh geometry={pieces[1]} material={gold}/><mesh geometry={pieces[2]} material={bright} raycast={noRaycast}/></>;
+}
 function EmberTheatre({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
  const rock=useMemo(()=>cavern(53,[-6.8,6.8],1.2,8.2),[]);
  return <>
   <Floor parts={grid12} color="#4d3f3a" jitter={.25} ground="#1a1314"/><Ash ctx={ctx} seed={5} n={7}/>
   <group userData={{blocksLabels:true}}>
    <Solid ctx={ctx} parts={rock} geometry={geo.rock} color="#463d3a" flat jitter={.2} radius={round}/>
-   <Solid ctx={ctx} parts={stage} color="#3d2a20" radius={back}/><Solid ctx={ctx} parts={proscenium} color="#5a3b2a" radius={fixed(.4)}/><Solid ctx={ctx} parts={curtains} color="#7c1f24" jitter={.08} radius={back}/>
+   <Solid ctx={ctx} parts={stage} color="#3d2a20" radius={back}/><Solid ctx={ctx} parts={proscenium} color="#5a3b2a" radius={fixed(.4)}/><TheatreScenery/>
    <Solid ctx={ctx} parts={backdrop} color="#40303d" radius={back} shadow={false}/>
    <Solid ctx={ctx} parts={wing} color="#56473b" radius={side}/><Solid ctx={ctx} parts={costumeRack} geometry={geo.cyl} color="#3c3027" radius={fixed(.1)}/><Solid ctx={ctx} parts={costumes} color="#8a4a5c" jitter={.6} radius={side}/>
    <SolidKit ctx={ctx} url={TOWN.stall} parts={writerDesk} radius={fixed(.8)} material={mapTint('/assets/env/kenney-fantasy-town/Textures/colormap.png','#a08a78',.92)}/>
@@ -224,8 +334,7 @@ function EmberTheatre({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
   </group>
   <group>
    <Instances parts={apron} color="#b4904c" roughness={.4} metalness={.6} shadow={false}/>
-   <Instances parts={painted} color="#1c1418" material={decal('#1d1519')} shadow={false}/><Instances parts={flames} color="#e0703a" material={decal('#e2733b')} shadow={false}/>
-   <Instances parts={footCups} geometry={geo.cyl} color="#3a3330" roughness={.5} metalness={.5} shadow={false}/><Instances parts={footlights} geometry={geo.flame} color="#ffc070" material={decal('#ffc070')} shadow={false}/>
+   <Instances parts={painted} color="#1c1418" material={decal('#1d1519')} shadow={false}/>
    <Instances parts={masks} geometry={geo.cyl} color="#e8dcc2" shadow={false}/>
    <Instances parts={scripts} geometry={geo.disc} color="#e6dcc4" material={decal('#e3d9c0')} shadow={false}/>
    <Instances parts={aisle} color="#5a1c20" material={decal('#4c1a1d',.55)} shadow={false}/>

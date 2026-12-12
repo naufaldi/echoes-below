@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,statSync} from 'node:fs';
 import {previewSlot,creditedModel} from '../client/character-preview.js';
+import {arrivalModels} from '../client/room-arrival.js';
 import {releasedModel,releaseCast,CAST_ROOT,VOICE_ROOT,releaseCues} from '../client/release-media.js';
 import {hasNarrator,hasEffect,RECORDING_ROOT,passageTakes} from '../client/recording-cues.js';
 
@@ -19,6 +20,21 @@ test('the release selects 16 distinct heroes and keeps the two default companion
  }
  for(const invalid of ['../fighter','user','__proto__','constructor','rogue/../rogue','file:rogue','rogue.glb','rogue?'])assert.equal(releasedModel(invalid),undefined);
  assert.equal(releaseCast.length,94);
+});
+
+test('only fixed neighbouring rooms prepare local files, respecting data saver and slow links',()=>{
+ for(const scene of ['title','gallery','bell','archive-4','__proto__','hall/../archive-2','https://example.com'])assert.deepEqual(arrivalModels(scene),[]);
+ for(const connection of [{saveData:true},{effectiveType:'slow-2g'},{effectiveType:'2g'},{effectiveType:'3g'}])assert.deepEqual(arrivalModels('hall',connection),[]);
+ const camp=arrivalModels('hall',{effectiveType:'4g'});
+ assert.deepEqual(camp.filter(file=>file.startsWith(CAST_ROOT)),['goblin-guard','scrit','goblin-scout','goblin-cookpot'].map(releasedModel));
+ for(const scene of ['approach','hall','cookfire','prison','archive-1','archive-2','archive-3']){
+  const files=arrivalModels(scene);
+  assert.ok(files.length&&files.length<=8);assert.equal(new Set(files).size,files.length);
+  for(const url of files){
+   assert.match(url,/^\/assets\/(cast-v1|expansion)\/[a-z0-9_-]+\.(glb|gltf)$/i);
+   assert.ok(statSync('public'+url).size);
+  }
+ }
 });
 
 test('released sound matches only a visible passage and its speaker and ships no script index',async()=>{

@@ -3,7 +3,9 @@ import {log,type Save} from './game.js';
 /** #95: each living member carries at most two healing potions, so the pack holds two per living member. Gains clamp; an older, fuller pack is never reduced. */
 export const POTION_CAP=2;
 const carriers=(s:Save)=>s.party.filter(a=>!s.tactical?.actors[a.id]?.dead);
-export const packFull=(s:Save)=>carriers(s).every(a=>a.potions>=POTION_CAP);
+/** Empty slots, counted per carrier so an overfilled legacy pack never cancels someone else's room. */
+export const potionRoom=(s:Save)=>carriers(s).reduce((n,a)=>n+Math.max(0,POTION_CAP-a.potions),0);
+export const packFull=(s:Save)=>potionRoom(s)===0;
 /** Adds up to `count` potions. `each` gives one to every living member with room; otherwise each potion goes to the member carrying the least (`first` is served first while it has room). Returns how many were added and how many were left behind. */
 export function gainPotions(s:Save,count:number,{each=false,first}:{each?:boolean;first?:string}={}){
  let given=0;

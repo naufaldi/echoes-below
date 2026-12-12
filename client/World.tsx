@@ -29,6 +29,7 @@ import CounterweightMechanism from './CounterweightMechanism';
 import {advanceMovement,type Point} from '../shared/movement';
 import {explorationShot,raisedStage} from './exploration-shot';
 import {atBrokenCart,tableView} from './echo-formation';
+import {companionScene,type Conversation} from './companion-scene';
 import {facePoints,yawToward,turnToward} from './actor-facing';
 import {WorldLabel,WorldLabelProvider,WorldLabelSilhouette} from './WorldLabels';
 import IsolatedAsset from './IsolatedAsset';
@@ -111,7 +112,7 @@ function CharacterModel({url,customPreview=false,actor,selected,onSelect,reduced
   const name=performanceClip(Object.keys(actions),state,actor),death=state==='death';
   // The bundled chair clip places its seat behind the figure's feet.
   const chairOffset=state==='seated'&&name==='Sit_Chair_Idle'&&!customPreview;
-  const event=death?undefined:live?.key,once=death||!!event||name==='Pour';
+  const event=death?undefined:live?.key,once=death||!!event||name==='Pour'||name==='Nod';
   // Use the renderer's clock for both the projectile and reactions. A throttled tab
   // must not show the character falling before the visible shot arrives.
   const progress=useRef({key:'',elapsed:0});
@@ -170,7 +171,7 @@ function CharacterModel({url,customPreview=false,actor,selected,onSelect,reduced
     else if(!death)r.y=turnToward(r.y,goal,1-Math.exp(-delta*(walking?14:live?12:5)));
     facing.current=true;
   });
-  return <group ref={group} onPointerOver={labelMode==='actor'?()=>setHovered(true):undefined} onPointerOut={labelMode==='actor'?()=>setHovered(false):undefined} position={initialPosition.current} onClick={labelMode==='none'?undefined:e=>{e.stopPropagation();onSelect();}}>
+  return <group ref={group} onPointerOver={labelMode==='actor'?()=>setHovered(true):undefined} onPointerOut={labelMode==='actor'?()=>setHovered(false):undefined} position={initialPosition.current} onClick={labelMode==='none'?undefined:e=>{e.stopPropagation();if(e.delta<5)onSelect();}}>
     {state==='pour'&&<Suspense fallback={null}><TeaService action={!reduced&&name==='Pour'?actions[name]??undefined:undefined} spout={object.getObjectByName('Spout')}/></Suspense>}
     {state==='tap'&&!reduced&&name==='Tap'&&actions[name]&&<TapRipple action={actions[name]!}/>}
     {handle&&<IsolatedAsset url={chaliceUrl} id={actor.id+'-cup'} name="Cup" position={[0,0,0]} loading={<></>} fallback={<></>}><HealingCup hand={handle} action={actions[name!]!}/></IsolatedAsset>}
@@ -187,13 +188,15 @@ function Character(props:Omit<Parameters<typeof CharacterModel>[0],'url'|'custom
  // The animation mixer binds clips to a particular dressed skeleton. A new palette
  // clones that skeleton even when the asset URL and all clip names stay the same.
  const outfit=actor.classId+':'+actor.appearanceId+':'+stockDetail(actor);
- const loading=props.labelMode==='none'?<></>:undefined;
+ // NPCs already have a selectable field marker. Keep combatants selectable
+ // while their bodies stream in, without a second label over each witness.
+ const loading=props.labelMode==='none'||props.labelMode==='entity'?null:<WorldLabel id={'actor:'+actor.id} text={actor.name} priority={30} position={position} onSelect={props.onSelect}/>;
  const fallback=<IsolatedAsset loading={loading} url={baseline.asset} id={actor.id} name={actor.name} position={position}><CharacterModel key={outfit} {...props} url={baseline.asset}/></IsolatedAsset>;
  return primary!==baseline?<IsolatedAsset loading={loading} url={primary.asset} id={actor.id} name={actor.name} position={position} fallback={fallback}><CharacterModel key={outfit} {...props} url={primary.asset} customPreview/></IsolatedAsset>:fallback;
 }
 /** Keep a captive on the cot until it lands. A fresh visit to an open
  * room starts in its final state, without replaying the rescue. */
-function Witness({entity,activity,face,talking,selected,reduced,onSelect}:{entity:Entity;activity?:Activity;face?:Point;talking:boolean;selected:boolean;reduced:boolean;onSelect:()=>void}){
+function Witness({entity,activity,face,talking,selected,reduced,onSelect,farewell}:{entity:Entity;farewell?:boolean;activity?:Activity;face?:Point;talking:boolean;selected:boolean;reduced:boolean;onSelect:()=>void}){
  const platform=useRef<THREE.Group>(null),start=useRef(entity),[released,release]=useState(false);
  const {id,elevation=0}=entity,delay=useRef(0);
  const leaving=!reduced&&!released&&((start.current.elevation??0)>elevation||id==='courier'&&start.current.position[1]>2&&entity.position[1]<2);
@@ -213,7 +216,7 @@ function Witness({entity,activity,face,talking,selected,reduced,onSelect}:{entit
  // Place the medic by the front lip of his cot without changing the playable grid.
  const pos:Point=trapped?[-3,1.788]:leaving?start.current.position:entity.position;
  return <group ref={platform} position-y={start.current.elevation??0}>
-  <Character activity={activity} actor={{...demoActor(id,subject.classId,pos),...subject}} face={trapped?[-3,0]:face} talking={talking} selected={selected} onSelect={onSelect} reduced={reduced} labelMode="entity"/>
+  <Character activity={activity} actor={{...demoActor(id,subject.classId,pos),...subject}} face={trapped?[-3,0]:face} talking={talking} selected={selected} onSelect={onSelect} reduced={reduced} labelMode={farewell?'none':'entity'}/>
  </group>;
 }
 
@@ -233,20 +236,27 @@ function TitleParty({party,reduced}:{party:Actor[];reduced:boolean}){
   {party.map((a,i)=><Character key={a.id} actor={{...a,position:[[.42,-.61],[-1.27,.23],[1.85,.89]][i] as Point}} selected={false} onSelect={()=>{}} face={[1.1,-5]} reduced={reduced} labelMode="none"/>)}
  </>;
 }
-function Scene({epilogue,onAction,save:state,selected,onSelect,reduced,heroClass,heroRace,heroAppearance,companions,focus,roll,cue,display,closer,chapterView}:{epilogue?:boolean;closer?:boolean;chapterView?:boolean;display?:Display;onAction?:(a:ActionOption)=>void;save:PublicSave|null,selected:string,onSelect:(id:string)=>void,reduced:boolean,heroClass:Actor['classId'],heroRace:Actor['raceId'],heroAppearance:string,companions:{mira:CompanionSetup;oren:CompanionSetup},focus:Speaker|null,roll?:WorldRoll|null,cue?:WorldCue|null}){
+function Scene({conversation,epilogue,onAction,save:state,selected,onSelect,reduced,heroClass,heroRace,heroAppearance,companions,focus,roll,cue,display,closer,chapterView}:{conversation?:Conversation;epilogue?:boolean;closer?:boolean;chapterView?:boolean;display?:Display;onAction?:(a:ActionOption)=>void;save:PublicSave|null,selected:string,onSelect:(id:string)=>void,reduced:boolean,heroClass:Actor['classId'],heroRace:Actor['raceId'],heroAppearance:string,companions:{mira:CompanionSetup;oren:CompanionSetup},focus:Speaker|null,roll?:WorldRoll|null,cue?:WorldCue|null}){
  const frameSamples=useRef<number[]>([]);useFrame((_,delta)=>{if(document.hidden||delta>.5)return;frameSamples.current.push(delta*1000);if(frameSamples.current.length>=180){const sorted=frameSamples.current.slice().sort((a,b)=>a-b);setFrameTime(sorted[Math.floor(sorted.length*.95)]);frameSamples.current=[];}});
  const save=useMemo(()=>tableView(state,cue?.changes),[state,cue]);
  const voice=useReadingRole();
  const {camera,size}=useThree();const orbit=useRef<ElementRef<typeof OrbitControls>>(null);const cameraMotion=useRef(false),userMoved=useRef(false);const cameraTarget=useRef(new THREE.Vector3(6.8,10,14));const crossing=save?.journey&&save.journey.stage!=='road'?save.journey:undefined;
- const shot=useMemo(()=>closer&&!roll&&!chapterView?explorationShot(save,selected,size.width,size.height):undefined,[closer,roll,chapterView,save,selected,size.width,size.height]);
+ const who=roll||cue?undefined:conversation;
+ const exchange=useMemo(()=>save&&who?companionScene(save,who,size.width,size.height):undefined,[save,who,size.width,size.height]);
+ const shot=useMemo(()=>exchange?.shot??(closer&&!roll&&!chapterView?explorationShot(save,selected,size.width,size.height):undefined),[exchange,closer,roll,chapterView,save,selected,size.width,size.height]);
  useEffect(()=>{if(!save||crossing||epilogue){cameraMotion.current=false;return;}cameraTarget.current.copy(shot?new THREE.Vector3(...shot.eye):focus?new THREE.Vector3(4.9,7.5,10.1):save.mode==='combat'?(save.tactical?new THREE.Vector3(7,14,15):new THREE.Vector3(5.5,10.5,11.3)):raisedStage(save.scene.id)?new THREE.Vector3(3.8,9.75,17.4):new THREE.Vector3(6.8,10,14));if(save.mode==='combat'){
    // Leave room for the far squares on a phone or in a narrow desktop split.
    const target=cameraTarget.current;
    const distance=Math.min(24.6,(save.tactical?21:18)/Math.max(.7,size.width/size.height));
    if(distance>target.length())target.setLength(distance);
+  }else if(!shot&&!focus&&save.mode==='explore'){
+   // Keep the party and its witnesses together in a tall viewport. Leave
+   // the original desktop composition, close looks and manual orbit alone.
+   const target=cameraTarget.current,distance=Math.min(23.8,10.9*size.height/size.width);
+   if(distance>target.length())target.setLength(distance);
   }
   cameraMotion.current=true;},[epilogue,focus,shot,save?.scene.id,save?.mode,!!crossing,save?.tactical!==undefined,size.width,size.height]);useFrame((_,delta)=>{if(epilogue||crossing||!cameraMotion.current)return;if(reduced)camera.position.copy(cameraTarget.current);else camera.position.lerp(cameraTarget.current,Math.min(1,delta*3));orbit.current?.update();if(camera.position.distanceTo(cameraTarget.current)<.05)cameraMotion.current=false;});
- const party=save?.party??[{...demoActor('hero',heroClass,[0,1]),raceId:heroRace,appearanceId:heroAppearance},{...demoActor('mira',companions.mira.classId,[-2,2]),...companions.mira},{...demoActor('oren',companions.oren.classId,[2,2]),...companions.oren}];
+ const party=exchange?.party??save?.party??[{...demoActor('hero',heroClass,[0,1]),raceId:heroRace,appearanceId:heroAppearance},{...demoActor('mira',companions.mira.classId,[-2,2]),...companions.mira},{...demoActor('oren',companions.oren.classId,[2,2]),...companions.oren}];
  const opening=atBrokenCart(state);
  const timed=useMemo(()=>save&&cue?timeCue(cue,[...save.party,...save.enemies],reduced,rangedPresentation):undefined,[save,cue,reduced]);
  const face=useMemo(()=>{
@@ -258,12 +268,13 @@ function Scene({epilogue,onAction,save:state,selected,onSelect,reduced,heroClass
     points.set('mira',[-2.135,1.065]);
     points.set('oren',[2,-1]);
    }
+   if(exchange)for(const [actor,target] of exchange.face)points.set(actor,target);
    if(cue?.targetId){
     const cast=[...save.party,...save.enemies],source=cast.find(a=>a.id===cue.actorId),target=cast.find(a=>a.id===cue.targetId);
     if(source&&target){points.set(source.id,target.position);points.set(target.id,source.position);}
    }
    return points;
- },[save,selected,cue,opening]);
+ },[save,selected,cue,opening,exchange]);
  if(!save&&display){
   const {page:{actor},view,onModel}=display;
   return <CastStage display={display} reduced={reduced}>
@@ -293,7 +304,10 @@ function Scene({epilogue,onAction,save:state,selected,onSelect,reduced,heroClass
   </CrossingStage>;
  }
  const sceneId=save.scene.id,room=roomFor(sceneId),mood={...chapterMood(sceneId),...room.mood?.(sceneId)};
- return <><RoomLighting mood={mood}/><Suspense fallback={null}><CompanyPlayer.Provider value={Character}><room.Room scene={sceneId} save={save} reduced={reduced}/></CompanyPlayer.Provider><PrepareScene stage={sceneId}/></Suspense>
+ const witnesses=save.scene.entities.filter(e=>e.kind==='npc'&&!(save.enemies.length&&['guards','vark'].includes(e.id)));
+ const farewell=exchange?.farewell;
+ if(farewell)witnesses.push(farewell);
+ return <><RoomLighting mood={mood} conversation={typeof who==='object'} reduced={reduced}/><Suspense fallback={null}><CompanyPlayer.Provider value={Character}><room.Room scene={sceneId} save={save} reduced={reduced}/></CompanyPlayer.Provider><PrepareScene stage={sceneId} exploring={save.mode==='explore'}/></Suspense>
 
  {save?.tactical&&save.mode==='combat'&&<TacticalTerrain grid={save.tactical.grid} scene={save.scene.id}/>}
  {save?.tactical&&save.mode==='combat'&&<TacticalOverlay save={save} onAction={onAction}/>}
@@ -302,8 +316,8 @@ function Scene({epilogue,onAction,save:state,selected,onSelect,reduced,heroClass
  {save?.scene.bellIndex&&save.mode!=='combat'&&<BellIndexConsole state={save.scene.bellIndex}/>}
  {save?.scene.counterweight&&<CounterweightMechanism state={save.scene.counterweight} reduced={reduced} onSelect={()=>onSelect('chain')}/>}
  {sceneId==='hall'&&save.journey?.paperWing==='thread'&&save.mode==='explore'&&<PaperWren at={[.66,.99,.21]} size={.865} mark="thread" reduced={reduced} turn={-.54}/>}
- {party.map(a=><Character activity={opening?(a.id==='mira'?'investigate':a.id==='oren'?'tend':undefined):undefined} key={(save?.scene.id??'creation')+a.id} actor={{...a,name:actorDisplayName(a,save?.enemies??[])}} cue={timed} talking={focus===a.id||((a.id==='mira'||a.id==='oren')&&voice===a.name)} face={face.get(a.id)} selected={a.id===selected||save?.turn?.actorId===a.id} onSelect={()=>onSelect(a.id)} reduced={reduced} labelMode="actor" showHp={save?.mode==='combat'}/>)}
- {save?.mode!=='combat'&&save?.scene.entities.filter(e=>e.kind==='npc'&&!(save.enemies.length&&['guards','vark'].includes(e.id))).map(e=><Witness key={save.scene.id+'-npc-'+e.id} entity={e} activity={witnessActivity(e,save.scene)} face={face.get('npc:'+e.id)} talking={focus===e.id||voice===e.name||(e.id==='courier'&&voice==='Courier')||(e.id==='vark'&&voice==='Vark')} selected={selected===e.id} onSelect={()=>onSelect(e.id)} reduced={reduced}/>)}
+ {party.map(a=><Character activity={exchange&&a.id==='hero'?'listen':opening&&exchange?.who!==a.id?(a.id==='mira'?'investigate':a.id==='oren'?'tend':undefined):undefined} key={(save?.scene.id??'creation')+a.id} actor={{...a,name:actorDisplayName(a,save?.enemies??[])}} cue={timed} talking={exchange?.who===a.id||focus===a.id||((a.id==='mira'||a.id==='oren')&&voice===a.name)} face={face.get(a.id)} selected={a.id===selected||save?.turn?.actorId===a.id} onSelect={()=>onSelect(a.id)} reduced={reduced} labelMode={exchange?'none':'actor'} showHp={save?.mode==='combat'}/>)}
+ {save.mode!=='combat'&&witnesses.map(e=><Witness key={save.scene.id+'-npc-'+e.id} entity={e} farewell={e===farewell} activity={witnessActivity(e,save.scene)} face={face.get('npc:'+e.id)} talking={exchange?.who===e.id||focus===e.id||voice===e.name||(e.id==='courier'&&voice==='Courier')||(e.id==='vark'&&voice==='Vark')} selected={selected===e.id} onSelect={()=>onSelect(e.id)} reduced={reduced}/>)}
  {save?.scene.id==='cookfire'&&save.scene.entities.some(e=>e.id==='guards')&&save.enemies.length===0&&<Character activity={save.scene.entities.some(e=>e.id==='passage'&&e.open)?undefined:'braced'} actor={{...demoActor('guard-extra','goblin',[2.738,2.41]),side:'enemy'}} face={face.get('npc:guards')} selected={false} onSelect={()=>onSelect('guards')} reduced={reduced} labelMode="entity"/>}
  {save?.scene.id==='bell'&&save.mode==='explore'&&!save.enemies.length&&<Character actor={{...demoActor('bell-sentry','goblin',[1.65,1.551]),side:'enemy',name:'Bell sentry'}} activity="braced" face={party[0].position} selected={false} onSelect={()=>onSelect('vark')} reduced={reduced} labelMode="entity"/>}
  {save?.enemies.map(a=><Character key={(save?.scene.id??'creation')+a.id} actor={{...a,name:actorDisplayName(a,save?.enemies??[])}} cue={timed} talking={focus===a.id} face={face.get(a.id)} selected={a.id===selected||save?.turn?.actorId===a.id} onSelect={()=>onSelect(a.id)} reduced={reduced} showHp={save?.mode==='combat'}/>)}
@@ -315,4 +329,4 @@ function Scene({epilogue,onAction,save:state,selected,onSelect,reduced,heroClass
  <OrbitControls ref={orbit} onStart={()=>{cameraMotion.current=false;userMoved.current=true;}} makeDefault target={[0,.4,-.5]} enablePan={false} minDistance={shot?3.32:12} maxDistance={25} minPolarAngle={.45} maxPolarAngle={shot?1.48:1.15} enableDamping={!reduced} maxAzimuthAngle={Math.PI*(shot?.9:.6)} minAzimuthAngle={-Math.PI*(shot?.9:.6)}/>
  </>;
 }
-export default memo(function World(props:{epilogue?:boolean;closer?:boolean;chapterView?:boolean;display?:Display;playingTurn?:boolean;onAction?:(a:ActionOption)=>void;save:PublicSave|null,selected:string,onSelect:(id:string)=>void,reduced:boolean,heroClass:Actor['classId'],heroRace:Actor['raceId'],heroAppearance:string,companions:{mira:CompanionSetup;oren:CompanionSetup},focus:Speaker|null,roll?:WorldRoll|null,cue?:WorldCue|null}){return <Canvas shadows dpr={[1,1.5]} camera={{position:[6.8,10,14],fov:43}} gl={{antialias:true,alpha:true}}>{(!props.save||props.save.scene.id==='approach'&&props.save.journey&&props.save.journey.stage!=='road')&&<PrepareArrival/>}<WorldLabelProvider muteActors={!!(props.roll||props.cue)}><Scene {...props}/><PrepareScene stage={props.save?[props.save.scene.id,props.save.mode,props.save.journey?.stage].join(':'):props.display?'gallery':'title'}/><PortraitStudio paused={!!(props.roll||props.cue||props.playingTurn)}/></WorldLabelProvider></Canvas>;});
+export default memo(function World(props:{conversation?:Conversation;epilogue?:boolean;closer?:boolean;chapterView?:boolean;display?:Display;playingTurn?:boolean;onAction?:(a:ActionOption)=>void;save:PublicSave|null,selected:string,onSelect:(id:string)=>void,reduced:boolean,heroClass:Actor['classId'],heroRace:Actor['raceId'],heroAppearance:string,companions:{mira:CompanionSetup;oren:CompanionSetup},focus:Speaker|null,roll?:WorldRoll|null,cue?:WorldCue|null}){return <Canvas shadows dpr={[1,1.5]} camera={{position:[6.8,10,14],fov:43}} gl={{antialias:true,alpha:true}}>{(!props.save||props.save.scene.id==='approach'&&props.save.journey&&props.save.journey.stage!=='road')&&<PrepareArrival/>}<WorldLabelProvider muteActors={!!(props.roll||props.cue)}><Scene {...props}/><PrepareScene stage={props.save?[props.save.scene.id,props.save.mode,props.save.journey?.stage].join(':'):props.display?'gallery':'title'}/><PortraitStudio paused={!!(props.roll||props.cue||props.playingTurn)}/></WorldLabelProvider></Canvas>;});

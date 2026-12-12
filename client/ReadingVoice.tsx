@@ -117,7 +117,9 @@ export function useReadingVoice(parts:Passage[],allowed=true,autoplay=true){
  useEffect(()=>reader.mount(JSON.parse(signature)),[reader,signature]);
  useEffect(()=>reader.allow(allowed&&!muted),[reader,allowed,muted,auto]);
  const hold=!muted&&(state==='playing'||(state==='looking'&&auto)||(state==='paused'&&(auto||reader.pausedByUser)));
- return {state,toggle:reader.toggle,stop:reader.stop,hold,muted};
+ // Only the media element's playing event signals a voice actually started.
+ const audible=useSyncExternalStore(listen,()=>active===reader);
+ return {state,toggle:reader.toggle,stop:reader.stop,hold,muted,audible};
 }
 
 export function ReadControl({player,small=false}:{player:ReturnType<typeof useReadingVoice>;small?:boolean}){

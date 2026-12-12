@@ -38,6 +38,7 @@ export function performanceClip(names:string[],motion:Motion,actor:Performer){
  const first=(...options:string[])=>options.map(n=>names.find(m=>m===n||m.endsWith('|'+n))).find(Boolean);
  const fallback=animationClip(names,'idle',actor);
  const rest=()=>first('Rest')??fallback??first('Unarmed_Idle');
+ if(motion==='listen'&&actor.id==='hero')return first('Nod','Listen')??rest();
  if(isStory(motion))return first(socialClips[motion])??(motion==='struggle'?first('Worried'):motion==='pour'?first('Talk','Speak','Interact'):undefined)??rest();
  switch(motion){
   case 'talk':return first('Talk','Speak','Interact')??rest();

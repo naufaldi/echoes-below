@@ -1,4 +1,7 @@
 import test from 'node:test';
+import {companionScene,questSpeaker} from '../client/companion-scene.js';
+import {SIDE_ADVENTURES} from '../server/side-adventures.js';
+import {portraitKey,portraitLook} from '../client/portrait-look.js';
 import assert from 'node:assert/strict';
 import {characterSlot,CHARACTER_PREVIEW_SLOTS,previewCharacterUrl,previewSlot} from '../client/character-preview';
 import {animationClip} from '../shared/animation-cues';
@@ -87,6 +90,58 @@ test('Curated Ink Garden world, authored dialogue and Bell Index resolve the sam
  assert.equal(previewSlot(librarian,['ilyra']),'ilyra');
  for(const id of ['ink-apprentice',speaker,'index-librarian'])assert.equal(resolveOverride(id,'neutral',['ilyra-neutral.png']),'/assets/portraits/ilyra-neutral.png');
  assert.equal(portraitSubjectFor(speaker,bellIndex),null,'do not attach dialogue to an unrelated or off-scene entity');
+});
+
+test('Each speaking resident has a released rig, an isolated portrait key and one farewell',()=>{
+ const original=Object.getOwnPropertyDescriptor(globalThis,'window');
+ // Release cast is active in a browser. Avoid enabling any private review route.
+ Object.defineProperty(globalThis,'window',{value:{},configurable:true});
+ try{
+  const looks=new Set<string>();
+  for(const adventure of SIDE_ADVENTURES){
+   const {name,start}=adventure,id='side:'+adventure.id;
+   let state=previewSave(start,'curated',0);
+   const act=(action:string)=>state=applyAction(state,action,n=>n);
+   const view=publicSave(state),npc=portraitSubjectFor(id,view)!;
+   const look=portraitLook(npc),key=portraitKey(look);
+   assert.match(look.asset,/^\/assets\/cast-v1\/[a-z-]+\.glb$/);
+   assert.notEqual(characterSlot(npc),'cleric',name);
+   assert.notEqual(characterSlot({...npc,name:'Someone else'}),characterSlot(npc));
+   assert.notEqual(characterSlot({...npc,entityKind:undefined}),characterSlot(npc));
+   assert.notEqual(plainHero(name),characterSlot(npc));
+   assert.equal(looks.has(key),false,name);looks.add(key);
+   assert.deepEqual(portraitSubjectFor(name,view),npc);
+   act(id+':accept');
+   const startView=publicSave(state);
+   assert.equal(questSpeaker(startView)?.id,id);
+   act('exp_choice:0');act('exp_next');
+   const clue=publicSave(state);assert.equal(portraitSubjectFor(name,clue),null);assert.equal(portraitSubjectFor(id,clue),null);
+   act(id+':investigate');assert.equal(questSpeaker(publicSave(state),clue),undefined);
+   act('exp_choice:0');act('exp_next');
+   const before=publicSave(state);act(id+':choose-0');
+   const farewell=publicSave(state),original=JSON.stringify(farewell);
+   assert.equal(questSpeaker(farewell),undefined);
+   assert.equal(questSpeaker(farewell,{...before,id:'other'}),undefined);
+   assert.equal(questSpeaker(farewell,{...before,revision:before.revision-1}),undefined);
+   const guest=questSpeaker(farewell,before)!;assert.equal(guest.id,id);
+   for(const [width,height] of [[1440,900],[390,844]]){
+    const stage=companionScene(farewell,guest,width,height)!;
+    assert.ok(stage.face.has('npc:'+id)&&stage.face.has('hero'));
+    assert.ok(stage.shot.eye.every(Number.isFinite));
+    assert.equal(stage.farewell?.id,id);
+    assert.notDeepEqual(stage.farewell?.position,guest.position);
+    assert.equal(companionScene(startView,questSpeaker(startView)!,width,height)!.farewell,undefined);
+   }
+   assert.equal(JSON.stringify(farewell),original);
+   assert.equal(portraitSubjectFor(id,farewell),null);
+   assert.equal(portraitKey(portraitLook(portraitSubjectFor(name,farewell)!)),key,name);
+   assert.equal(portraitSubjectFor(name,{...farewell,revision:farewell.revision+1}),null);
+   assert.equal(portraitSubjectFor(name,{...farewell,logs:farewell.logs.map(l=>({...l,source:'ai' as const}))}),null);
+  }
+ }finally{
+  if(original)Object.defineProperty(globalThis,'window',original);else Reflect.deleteProperty(globalThis,'window');
+ }
+ function plainHero(name:string){return characterSlot(actor({name,classId:'cleric'}));}
 });
 
 test('Archive side character override uses current NPC kind and exact identity, never the clue or player',()=>{

@@ -2,6 +2,7 @@ import {Sparkles} from '@react-three/drei';
 import type {Entity} from '../shared/types';
 import SpeakingMask from './SpeakingMask';
 import StudioProp from './StudioProp';
+import CampHearth from './CampHearth';
 import {arrange,SetPieces,woodTable,letter,brass,volume} from './rooms/SetPieces';
 import {WorldLabel} from './WorldLabels';
 import {Model,Prop,Flame,Instances,geo,type Part} from './rooms/kit';
@@ -91,6 +92,7 @@ const ledger=arrange(l=>{
 function Landmark({entity,reduced,room,broken}:{broken:boolean;entity:Entity;reduced:boolean;room:string}){
  const {kind,id}=entity;
  if(kind==='npc'||id==='chain'||id==='index-console'||id.startsWith('infirmary-')||id.startsWith('ink-'))return null;
+ if(kind==='camp'&&room==='approach')return <CampHearth reduced={reduced}/>;
  if(kind==='camp')return <>
   <Instances parts={fireStones} geometry={geo.rock} color="#594d47" jitter={.43} shadow={false}/>
   <Flame size={1.14} position={[0,.34,0]} reduced={reduced}/>
@@ -120,7 +122,7 @@ function Landmark({entity,reduced,room,broken}:{broken:boolean;entity:Entity;red
 export default function FieldMarker({entity,selected,onSelect,reduced,room,broken=false}:{room:string;broken?:boolean;entity:Entity;selected:boolean;onSelect:()=>void;reduced:boolean}){
  const {kind,id,position}=entity,route=kind==='door'||kind==='exit',height=kind==='npc'?2.2:kind==='camp'?1.4:id==='chain'?3.86:id==='tracks'?.58:id==='evidence'?(room==='archive-5'?1.966:1.44):1.1;
  const hue=selected?'#ffdfa0':route?'#ffe297':'#ffe5ac';
- return <group position={[position[0],entity.elevation??0,-position[1]]} onClick={e=>{e.stopPropagation();onSelect();}}>
+ return <group position={[position[0],entity.elevation??0,-position[1]]} onClick={e=>{e.stopPropagation();if(e.delta<5)onSelect();}}>
   <Landmark broken={broken} room={room} entity={entity} reduced={reduced}/>
   {/* The whole footprint is clickable even when a clue is painted on the ground. */}
   <mesh rotation-x={-Math.PI/2} position={[0,.03,0]}><circleGeometry args={[.71,32]}/><meshBasicMaterial color={hue} transparent opacity={selected?.17:.045} depthWrite={false}/></mesh>

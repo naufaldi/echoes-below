@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,type RefObject} from 'react';
 import {Dialog} from './Modal';
-import {confirmationFor,splitCloses} from './confirmation';
+import {confirmationFor,decisionNote,splitCloses} from './confirmation';
+import GameButton from './GameButton';
 import {oddsFor,checkBreakdown} from '../shared/odds';
 import {OddsBand} from './ActionPanel';
 import type {ActionOption,PublicSave,Preview} from '../shared/types';
@@ -21,8 +22,20 @@ export default function ConfirmCard({pending,save,busy,instantConfirm,lock,confi
   place();addEventListener('resize',place);document.addEventListener('scroll',place,true);document.addEventListener('pointerdown',down);document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',cancel);return()=>{removeEventListener('resize',place);document.removeEventListener('scroll',place,true);document.removeEventListener('pointerdown',down);document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',cancel);};},[pending]);
  if(!pending)return null;
  const strong=confirmationFor(pending)==='strong',copy=splitCloses(pending.description),check=pending.check,odds=oddsFor(check),breakdown=check?checkBreakdown(check):[],attack=check?.attribute==='attack',note=check&&!attack?(save?.party.some(m=>pending.id.endsWith(':'+m.id))?'One try each. The roll stands.':'One try. The roll stands.'):'';
-  const body=<><h2 id="confirm-title">{pending.label}</h2>{copy.text&&<p>{copy.text}</p>}{copy.closes&&<div className="confirm-closes"><b>THIS PATH CLOSES</b>{copy.closes.replace(/^Closes:\s*/i,'')}</div>}{check&&<div className="check-preview"><div className="check-head"><span>{attack?<>Attack · <b>Defense {check.dc}</b></>:<>{check.attribute.charAt(0).toUpperCase()+check.attribute.slice(1)} check · <b>DC {check.dc}</b></>}</span>
-{odds&&<OddsBand odds={odds} always/>}</div>{breakdown.length>0&&<div className="breakdown">{breakdown.join(' · ')}</div>}</div>}{note&&<small>{note}</small>}<div className="modal-actions"><button onClick={reconsider} disabled={!!busy}>Reconsider</button><button className="primary" disabled={!!busy} onClick={()=>void confirm()} autoFocus>{busy?'Resolving…':check?'Roll':'Go on'}</button></div></>;
+ const decision=decisionNote(pending);
+ const body=<><h2 id="confirm-title">{pending.label}</h2>{copy.text&&<p>{copy.text}</p>}
+  {decision&&<div className="decision-note" id="decision-note">
+   <svg aria-hidden="true" viewBox="0 0 28 30" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M14 22v-4C14 11 5 14 5 6V4M1 8l4-4 4 4M14 18c0-7 9-4 9-12V4m-4 4 4-4 4 4"/><path d="m14 22 3 3-3 3-3-3z"/>
+   </svg>
+   <div><b>{decision.title}</b>{decision.lines.map((line,i)=><span key={i}>{line}</span>)}</div>
+  </div>}
+  {check&&<div className="check-preview"><div className="check-head"><span>{attack?<>Attack · <b>Defense {check.dc}</b></>:<>{check.attribute.charAt(0).toUpperCase()+check.attribute.slice(1)} check · <b>DC {check.dc}</b></>}</span>
+   {odds&&<OddsBand odds={odds} always/>}</div>{breakdown.length>0&&<div className="breakdown">{breakdown.join(' · ')}</div>}</div>}{note&&<small>{note}</small>}
+  <div className="modal-actions">
+   <GameButton onClick={reconsider} disabled={!!busy}>{decision?.back??(pending.kind==='quest'?'Keep quest':'Go back')}</GameButton>
+   <GameButton className="primary" aria-describedby={decision?'decision-note':undefined} disabled={!!busy} onClick={()=>void confirm()} autoFocus>{busy?'Resolving…':check?'Roll':decision?.accept??(pending.kind==='quest'?'Leave aside':'Go on')}</GameButton>
+  </div></>;
   return strong?<Dialog key={pending.id} className={instantConfirm?'confirm instant':'confirm'} labelledBy="confirm-title" initial=".primary" onClose={()=>{if(!lock.current)reconsider();}}>{body}</Dialog>:<section key={pending.id} ref={confirmPop} className="confirm-pop" data-instant={instantConfirm||undefined} role="dialog" aria-labelledby="confirm-title">{body}</section>;
 
 }
