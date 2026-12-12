@@ -56,6 +56,38 @@ test('the first camp puts the companions by the tracks and hearth until an appro
  }
 });
 
+test('switching the active explorer leaves room to pass at the tracks, hall, cookfire and cell',()=>{
+ const start=createSave({name:'Sola',classId:'cleric',raceId:'dwarf',appearanceId:'moss',backgroundId:'delver'});
+ const paths=[
+  ['tracks:mira','tracks:hero','tracks:oren'],
+  ['enter','inspect:oren','inspect:mira','inspect:hero'],
+  ['enter','chain:mira','chain:oren'],
+  ['enter','ledge','distract','offer','prison','pick','unlock','ledger']
+ ];
+ for(const path of paths){
+  let state=structuredClone(start);
+  for(const id of path){
+   const save=publicSave(state),a=tableView(save)!;
+   state=applyAction(state,id,()=>1);
+   const update=publicSave(state),original=structuredClone(update),b=tableView(update)!;
+   assert.deepEqual(update,original);
+   assert.equal(b.actions,update.actions);
+   if(a.scene.id!==b.scene.id)continue;
+   // The three miniatures walk independently at the same speed, stopping
+   // on arrival. Checking only the endpoints misses two actors swapping.
+   const at=(i:number,d:number)=>{
+    const [x,y]=a.party[i].position,[u,v]=b.party[i].position;
+    const t=Math.min(1,d/(Math.hypot(u-x,v-y)||1));
+    return [x+t*(u-x),y+t*(v-y)];
+   };
+   for(let d=0;d<=7;d+=.04)for(let i=1;i<3;i++)for(let j=0;j<i;j++){
+    const [x,y]=at(i,d),[u,v]=at(j,d);
+    assert.ok(Math.hypot(x-u,y-v)>1,`${id} crosses ${b.party[i].id} and ${b.party[j].id}`);
+   }
+  }
+ }
+});
+
 function assertClear(party:Actor[]){
  for(const a of party)for(const b of party)if(a!==b)assert.ok(Math.hypot(a.position[0]-b.position[0],a.position[1]-b.position[1])>=1.48,a.name+' overlaps '+b.name);
 }
