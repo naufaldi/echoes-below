@@ -1,3 +1,7 @@
+import StudioProp from '../StudioProp';
+import {CrossingFloor} from './CrossingFloor';
+import {StoneSlabs} from './StoneSurface';
+import type {Journey} from '../../shared/journey';
 import {fixed} from './parts';
 import {useEffect,useMemo,type ReactElement,type ReactNode} from 'react';
 import {useFrame} from '@react-three/fiber';
@@ -141,7 +145,7 @@ const inkLamps:Lamp[]=[[-6.9,1.7,5.6],[6.9,1.3,-5.2],[-2.8,3.4,-6.6,true],[2.8,3
 function InkGarden({p}:{p:P}){
  return <>
   <Basin plinth={inkPlinth} color="#2e2a22" water="#09130f" edge="#93a98c" reduced={p.reduced}/>
-  <Tint parts={inkFloor} colors={['#3b3326','#342d22','#40372a','#2f2a20','#3a3a2a']} roughness={1}/>
+  <StoneSlabs parts={inkFloor} color="#696343" roughness={.72} jitter={.36} shadow={false}/>
   <group><Marks parts={inkBed} color="#141c17" opacity={.92}/><Marks parts={inkStubble} color="#0b100d"/><Marks parts={inkPages} color="#8f8a74" opacity={.6}/></group>
   <group userData={{blocksLabels:true}}>
    <Solid ctx={p} parts={inkFrames} color="#3c2e22" radius={fixed(.3)}/>
@@ -200,7 +204,7 @@ const infLamps:Lamp[]=[[7.6,1.6,3.8],[2.6,1.5,7.6]];
 function FloodedInfirmary({p}:{p:P}){
  return <>
   <Basin plinth={infPlinth} color="#46524f" water="#0a1b20" edge="#9fcfcf" reduced={p.reduced}/>
-  <Instances parts={infA} color="#a9b8ab" jitter={.08} roughness={.5} shadow={false}/><Instances parts={infB} color="#c9d0c2" jitter={.08} roughness={.5} shadow={false}/>
+  <StoneSlabs parts={infA} color="#a3beaf" jitter={.08} roughness={.5} shadow={false}/><StoneSlabs parts={infB} color="#d0dfcd" jitter={.08} roughness={.5} shadow={false}/>
   <KitInstances url={K.grate} parts={infGrates} shadow={false}/>
   <group><Marks parts={infPuddles} color="#2b5560" material={sheen('#24505b',.55)}/><Marks parts={current(1.05,.003)} color="#2b5560" material={sheen('#1f4650',.45)}/></group>
   <group userData={{blocksLabels:true}}>
@@ -350,4 +354,32 @@ function FerryOfNames({p}:{p:P}){
 }
 
 const ROOMS:Record<string,(props:{p:P})=>ReactElement>={'archive-1':SluiceStair,'archive-2':InkGarden,'archive-3':BellIndex,'archive-4':FloodedInfirmary,'archive-5':WitnessVault,'archive-6':GlassCauseway,'archive-7':KeeperOfDebts,'archive-8':FerryOfNames};
-export default function DrownedArchive(props:RoomProps){const Room=ROOMS[props.scene]??SluiceStair;return <Room key={props.scene} p={props}/>;}
+export default function DrownedArchive(props:RoomProps){if(props.save?.journey&&props.save.journey.stage!=='road')return <ArchiveCrossing journey={props.save.journey} reduced={props.reduced}/>;const Room=ROOMS[props.scene]??SluiceStair;return <Room key={props.scene} p={props}/>;}
+
+function CrossingFerry({reduced,moored}:{reduced:boolean;moored:boolean}){
+ const vessel=useMemo(()=>new THREE.Group(),[]);
+ useFrame(({clock})=>{
+  const t=reduced?0:clock.elapsedTime;
+  vessel.position.y=Math.sin(t*1.7)*.038;vessel.rotation.z=Math.sin(t*.83)*.014;
+ });
+ return <primitive object={vessel}>
+  <StudioProp slot="archive-ferry" position={[moored?-.58:0,.51,-5.4]} rotation={moored?.62:-.38} height={moored?1.02:1.48}>
+   <Boat position={[0,.55,-5.03]} ry={moored?1.03:1.34} list={.05}/>
+  </StudioProp>
+ </primitive>;
+}
+function ArchiveCrossing({journey:{location,stop},reduced}:{journey:Journey;reduced:boolean}){
+ if(stop==='roost')return <>
+  <CrossingFloor/>
+  <StudioProp slot="archive-lantern" position={[-2.15,0,-.76]} height={.58} rotation={.45}/>
+  <pointLight position={[-2,.56,-.52]} color="#ffc776" intensity={3.6} distance={3.8}/>
+ </>;
+ const press=location==='press';
+ return <>
+  <CrossingFloor/>
+  {press?<StudioProp slot="archive-cabinet" position={[.09,0,-3.14]} rotation={-PI/2+.26} height={1.24}/>:<CrossingFerry reduced={reduced} moored={!location}/>}
+  <StudioProp slot="archive-lantern" position={[-1.94,0,-.73]} height={.79} rotation={.42}/>
+  <pointLight position={[-1.85,.67,-.37]} color="#ffb96d" intensity={4.2} distance={4.8}/>
+  <pointLight position={[1.9,1,-2.6]} color="#5ed9f5" intensity={5.4} distance={6}/>
+ </>;
+}

@@ -3,7 +3,7 @@ import {creation} from '../shared/character-creation.js';
 import {commandSchema,speakerSchema} from '../shared/api-schemas.js';
 import {z} from 'zod';
 import {Store,hash,type Database} from './db.js';
-import {applyAction,createSave,GameError,legalActions,log,publicSave,sceneTitle,wantsCompanionPlans,type Save} from '../server/game.js';
+import {applyAction,createSave,GameError,legalActions,log,publicSave,adventureTitle,wantsCompanionPlans,type Save} from '../server/game.js';
 import {cryptoDice} from '../server/rules.js';
 import {dialogue,plans,provider,structured,type AIEnv} from './ai.js';
 import {narrativeContext,voices} from '../shared/ai-context.js';
@@ -36,7 +36,7 @@ export default {async fetch(request:Request,env:Env):Promise<Response>{
   if(request.method==='POST'&&request.headers.get('x-csrf-token')!==csrf)throw new GameError(403,'CSRF','Refresh your adventure before retrying.');
   const store=new Store(env.DB,owner);
   const body=request.method==='POST'?await readBody(request):null;
-  if(path==='/api/saves'&&request.method==='GET'){const rows=await env.DB.prepare('SELECT body FROM saves WHERE owner=? ORDER BY updated_at DESC LIMIT 30').bind(store.owner).all<{body:string}>();return json({saves:rows.results.map(row=>{const s=JSON.parse(row.body) as Save;return{id:s.id,name:s.name,sceneTitle:sceneTitle(s.sceneId),mode:s.mode};})});}
+  if(path==='/api/saves'&&request.method==='GET'){const rows=await env.DB.prepare('SELECT body FROM saves WHERE owner=? ORDER BY updated_at DESC LIMIT 30').bind(store.owner).all<{body:string}>();return json({saves:rows.results.map(row=>{const s=JSON.parse(row.body) as Save;return{id:s.id,name:s.name,sceneTitle:adventureTitle(s),mode:s.mode};})});}
   if(path==='/api/saves'&&request.method==='POST'){const count=await env.DB.prepare('SELECT count(*) AS n FROM saves WHERE owner=?').bind(store.owner).first<{n:number}>();if((count?.n??0)>=30)throw new GameError(429,'SAVE_LIMIT','This device has reached 30 adventures. Continue an existing adventure.');return json(await store.create(createSave(creation.parse(body))));}
   const match=path.match(/^\/api\/saves\/([^/]+)(?:\/(.*))?$/);
   if(match){const id=uuid.parse(match[1]),suffix=match[2];if(suffix==='actions'&&request.method==='POST')return json(await execute(env,store,id,body));const save=await store.read(id);

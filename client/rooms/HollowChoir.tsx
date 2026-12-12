@@ -1,3 +1,7 @@
+import StudioProp from '../StudioProp';
+import {StoneSlabs} from './StoneSurface';
+import {CrossingFloor} from './CrossingFloor';
+import type {Journey} from '../../shared/journey';
 import {fixed,slabs} from './parts';
 import {useEffect,useMemo,useRef,type ReactNode} from 'react';
 import {useFrame} from '@react-three/fiber';
@@ -77,7 +81,7 @@ const grid12=slabs(1.2,{gap:.04,jitter:.015,seed:(i,j)=>i*31+j}),checkA=slabs(1.
 const inside=(p:Part)=>Math.abs(p[0])<5.4&&Math.abs(p[2])<5.4,aisle=(parts:Part[])=>parts.filter(p=>!inside(p)).map(p=>[p[0],p[1]-.06,p[2],p[3],p[4],p[5]] as Part);
 function Slabs({parts,color,jitter}:{parts:Part[];color:string;jitter:number}){
  const [inner,outer]=useMemo(()=>[parts.filter(inside),aisle(parts)],[parts]),dim=useMemo(()=>'#'+new THREE.Color(color).multiplyScalar(.62).getHexString(),[color]);
- return <><Instances parts={inner} color={color} jitter={jitter} shadow={false}/><Instances parts={outer} color={dim} jitter={jitter} shadow={false}/></>;
+ return <><StoneSlabs parts={inner} color={color} jitter={jitter} shadow={false}/><StoneSlabs parts={outer} color={dim} jitter={jitter} shadow={false}/></>;
 }
 function Floor({parts,color,jitter=.16,ground:groundColor='#121524',extra}:{parts:Part[];color:string;jitter?:number;ground?:string;extra?:[Part[],string]}){
  return <><mesh geometry={ground} material={mat(groundColor,1)} position={[0,-.12,0]} receiveShadow raycast={noRaycast}/><Slabs parts={parts} color={color} jitter={jitter}/>{extra&&<Slabs parts={extra[0]} color={extra[1]} jitter={jitter}/>}</>;
@@ -375,4 +379,18 @@ function DoorBeneathSong({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
 }
 
 const ROOMS:Record<string,(p:{ctx:RoomCtx;reduced:boolean})=>ReactNode>={'choir-1':HallOfBreaths,'choir-2':ResonanceLibrary,'choir-3':SilentRefectory,'choir-4':ChoirOfStone,'choir-5':PilgrimStair,'choir-6':UnfinishedDuet,'choir-7':LastConductor,'choir-8':DoorBeneathSong};
-export default function HollowChoir({scene,save,reduced}:RoomProps){const Room=ROOMS[scene]??HallOfBreaths;return <Room key={scene} ctx={{save,scene}} reduced={reduced}/>;}
+export default function HollowChoir({scene,save,reduced}:RoomProps){if(save?.journey&&save.journey.stage!=='road')return <ChoirCrossing journey={save.journey} reduced={reduced}/>;const Room=ROOMS[scene]??HallOfBreaths;return <Room key={scene} ctx={{save,scene}} reduced={reduced}/>;}
+
+function ChoirCrossing({journey:{location}}:{journey:Journey;reduced:boolean}){
+ const crypt=location==='crypt';
+ return <>
+  <CrossingFloor/>
+  {!crypt&&<>
+   {[-3.4,-2.68,2.68,3.4].map(x=><StudioProp key={x} slot="choir-stone-breath-pipe" height={Math.abs(x)>3?4.28:3.2} rotation={x>0?-.45:.45} position={[x,-.93,-4.95]}/>)}
+   {location==='balcony'?<StudioProp slot="choir-hanging-manuscript" position={[0,1.41,-3.9]} height={2.01} rotation={-1.42}/>:
+    <StudioProp slot="choir-six-socket-plinth" height={.93} position={[0,-.86,-2.4]} rotation={.48}/>}
+  </>}
+  <pointLight position={[-1.63,1.62,-1.2]} intensity={7.5} distance={4} color={crypt?'#dda6ff':'#a5a6ff'}/>
+  <pointLight position={[1.6,1.1,-.83]} intensity={4.5} distance={4} color="#ffab63"/>
+ </>;
+}

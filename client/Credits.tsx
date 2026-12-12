@@ -11,16 +11,18 @@ export default function Credits({className}:{className?:string}){
  const[open,setOpen]=useState(false),opener=useRef<HTMLButtonElement>(null);
  // Escape closes only this page and focus returns to its button (the shared modal contract, #97).
  const close=()=>setOpen(false);
+ const tripo=import.meta.env.DEV&&location.hostname==='127.0.0.1'&&new URLSearchParams(location.search).get('studio')==='local'&&document.querySelector('meta[name="echoes-tripo"]');
  const shell=opener.current?.closest('.app')??document.body;
  return <><button ref={opener} className={className??'credits-link'} onClick={()=>setOpen(true)}>Credits</button>{open&&createPortal(<Dialog backdrop="modal-backdrop credits-backdrop" className="credits-page" labelledBy="credits-title" onClose={close} onBackdrop={close}>
   <button data-autofocus aria-label="Close credits" className="close" onClick={close}>×</button>
   <div className="eyebrow">THE HANDS BEHIND THE DESCENT</div><h2 id="credits-title">Credits</h2>
+  {tripo&&<section className="credit-section" aria-label="Studio collection"><h3>Studio collection</h3><ul><li><strong>The party and the world of Briarwatch</strong><p className="credit-line">The Echoes Below team created character and scenery models with Tripo 3D. Selected models were posed, animated and finished in Blender.</p><small><a href="https://www.tripo3d.ai/" target="_blank" rel="noreferrer">Tripo 3D</a> · <a href="https://www.blender.org/" target="_blank" rel="noreferrer">Blender</a></small></li></ul></section>}
   {SECTIONS.map(({section,credits})=><section key={section} className="credit-section" aria-label={section}><h3>{section}</h3><ul>{credits.map(c=><li key={c.work+c.author}>
    <strong>{c.work}</strong> <span>by {c.author}</span>
    <small>{c.licenceUrl?<a href={c.licenceUrl} target="_blank" rel="noreferrer">{c.licence}</a>:c.licence} · {plural(c.files.length,'file')}{c.source&&<> · <a href={c.source.startsWith('http')?c.source:'https://'+c.source} target="_blank" rel="noreferrer">source</a></>}</small>
    {c.credit&&<p className="credit-line">{c.credit}</p>}
   </li>)}</ul></section>)}
   <section className="credit-section" aria-label="Rules"><h3>Rules</h3><p className="credit-line">{SRD_NOTICE}</p><small><a href="/SRD-NOTICE.txt" target="_blank" rel="noreferrer">Rules attribution</a></small></section>
-  <p className="credit-colophon">Echoes Below · Six-chapter expedition v0.2</p>
+  <p className="credit-colophon">Echoes Below · The Seventh Chime</p>
  </Dialog>,shell)}</>;
 }

@@ -1,0 +1,34 @@
+import {existsSync,readdirSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createServer,type ViteDevServer} from 'vite';
+import {buildApp} from '../server/app.js';
+import {verifiedSlots} from './studio-pack.js';
+
+// Run the game and its API together. The development-only preview route stays on loopback.
+export async function startGame({database,open=true,port=5187}:{database?:string;open?:boolean;port?:number}={}){
+ const local=process.env.LOCALAPPDATA,custom=process.env.ECHOES_CHARACTER_PREVIEW_DIR;
+ const directory=custom||(local&&join(local,'EchoesBelow','SeventhChime-v1','play'));
+ const verified=directory&&!custom?await verifiedSlots(directory):undefined;
+ const slots=verified?[...verified.keys()].sort():custom&&existsSync(custom)?
+  readdirSync(custom,{withFileTypes:true}).filter(f=>f.isFile()&&/^[a-z0-9-]+\.glb$/.test(f.name)).map(f=>f.name.slice(0,-4)):[];
+ const app=await buildApp({database});
+ let web:ViteDevServer|undefined;
+ const close=async()=>{try{await web?.close();}finally{await app.close();}};
+ try{
+  const host='127.0.0.1',target=await app.listen({host,port:0}),path=slots.length?'/?studio=local':'/';
+  web=await createServer({plugins:slots.length?[{name:'echoes-local-cast',apply:'serve',api:verified?{directory,verified}:undefined,transformIndexHtml:()=>
+   (custom?['echoes-local-cast']:['echoes-local-cast','echoes-tripo']).map(name=>({tag:'meta',attrs:{name,content:slots.join(',')},injectTo:'head'}))}]:[],
+   server:{host,port,open:open?path:false,cors:false,proxy:{'/api':{target}}}});
+  await web.listen();
+  return {url:(web.resolvedUrls?.local[0]??'').replace(/\/$/,'')+path,slots,close};
+ }catch(error){await close();throw error;}
+}
+
+if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const {url,slots,close}=await startGame({open:!process.argv.includes('--no-open')});
+ console.log('Echoes Below · '+url);
+ console.log(slots.length?`Local art enabled · ${slots.length} models available`:'Playing with the bundled cast.');
+ console.log('Keep this window open while playing. Press Ctrl+C to close the game.');
+ for(const signal of ['SIGINT','SIGTERM'] as const)process.once(signal,()=>{void close().then(()=>process.exit(0));});
+}

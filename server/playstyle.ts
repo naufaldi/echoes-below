@@ -1,5 +1,7 @@
 import {EXPEDITION,expeditionRoom,type ExpeditionId,type ExpeditionRoom} from '../shared/campaign.js';
 import {CURATED_ENCOUNTERS} from './encounters.js';
+import {promisedTrust} from './chime-guests.js';
+import {chimeEpilogues} from './chime-endings.js';
 import type {Save} from './game.js';
 import type {CampaignRecap,EndingId} from '../shared/endings.js';
 
@@ -80,8 +82,11 @@ export function playstyleLedger(s:Save,before?:string):PlaystyleLedger{
  const varkFought=chapterOneDone(s)&&!f.negotiated;
  const mercy=+!!f.fed+ +!!f.negotiated+ +(!!f.passage&&!f.guardsDefeated&&!f.fed)+rooms.filter(id=>f[`${id}:resolved`]&&!f[`${id}:defendersDefeated`]&&fightOffered(s,id)).length;
  const force=+!!f.guardsDefeated+ +varkFought+rooms.filter(id=>f[`${id}:defendersDefeated`]).length;
- const mira=MIRA_TRUST.filter(k=>f[`trust:${k}`]).length+earned(f,rooms,'mira');
- const oren=OREN_TRUST.filter(k=>f[`trust:${k}`]).length+earned(f,rooms,'oren');
+ // Each crossing precedes the chapter's first room. A chapter recap stops BEFORE the next crossing.
+ const through=end>=0&&end<EXPEDITION.length?EXPEDITION[end].chapter-(EXPEDITION[end].id.endsWith('-1')?1:0):6;
+ const guides=s.chime?.visits.slice(0,through)??[];
+ const mira=promisedTrust(s,rooms,'mira')+guides.filter(v=>v?.guide==='mira').length+MIRA_TRUST.filter(k=>f[`trust:${k}`]).length+earned(f,rooms,'mira');
+ const oren=promisedTrust(s,rooms,'oren')+guides.filter(v=>v?.guide==='oren').length+OREN_TRUST.filter(k=>f[`trust:${k}`]).length+earned(f,rooms,'oren');
  const scrit=f.guardsDefeated?'scattered':f.fed?(chapterOneDone(s)&&!s.inventory.seal?'guardian':'friend'):'stranger';
  return {mercy,force,stance:force>mercy?'force':'mercy',mira,oren,companion:oren>mira?'oren':'mira',scrit};
 }
@@ -132,6 +137,11 @@ export function projectFork(s:Save,scene:{id:string;description:string;entities:
 
 export interface CampaignEnding {id:EndingId;title:string;text:string;}
 export const ENDINGS:Record<CampaignEnding['id'],CampaignEnding>={
+ 'night-post':{id:'night-post',title:'The Night Post',text:'Nell empties her bag onto the steps. Sixty houses ask to come up. Forty ask to stay. The cat votes twice. For a long time nobody speaks. Then the bakers bring down a bench and the miners bring up a table, and they meet halfway to set the hours of the post. Some mornings the street is in two places at once. A child can cross between them for the price of a stamp.'},
+ 'street-of-lamps':{id:'street-of-lamps',title:'The Street of Lamps',text:'The first lamp goes up on a broom handle. A second appears across the ravine. Then every hand you freed on the way down finds something to carry a flame in. By dawn there is a crooked street of light all the way to Briarwatch. The old deeds stay locked in the council vault. Next winter the Row gets its first bill for lamp oil. Harl Vale hangs it proudly over the mantel.'},
+ 'brass-verdict':{id:'brass-verdict',title:'The Brass Verdict',text:'Every scrap of testimony sounds in a different voice. At noon the bell repeats a councillor’s promise to trade one street for another year of safety. By dusk the town has voted to give the houses back. Then the bell goes on ringing. A private quarrel. An apology at a bedside. A love letter someone took to the grave. Nell climbs the tower herself and ties the clapper still.'},
+ 'wandering-house':{id:'wandering-house',title:'The Wandering House',text:'Nell turns the key in a stretch of empty air. Beyond it the neighbours are holding a meeting in a kitchen. They take a vote. By a margin of one, Larkspur Row resigns from Briarwatch. On the first wet night of every month a blue door appears wherever someone has no roof. A man in an apron asks how many places to set.'},
+ 'seventh-door':{id:'seventh-door',title:'The Seventh Door',text:'The six stones fall quiet. In the space where a keeper used to stand, you set down the key. A hundred hands turn it from the other side. Larkspur Row comes through one house at a time, laundry still out, a cat asleep on a sill. The neighbours carry their evidence straight to the square. They keep the originals. From now on the council gets a copy.'},
  'open-relay':{id:'open-relay',title:'The Open Relay',text:'Scrit’s cookfire burns at the top of the stairs, and the relay is a crossroads again instead of a border. Market workers, freed prisoners and goblin cooks share the same road to Briarwatch. Every fight you could have started and did not is someone walking home. When the Bell rings now, it announces arrivals.'},
  'long-way-home':{id:'long-way-home',title:'The Long Way Home',text:'The people you spared walk ahead of you: prisoners, singers, a ferryman with his boat. The relay is quiet, and the goblins who kept it have gone somewhere no one thought to ask about. Briarwatch will learn a gentle story of the descent with one conversation still unfinished. The Bell stays silent until someone goes back down to finish it.'},
  'broken-chain':{id:'broken-chain',title:'The Broken Chain',text:'You fought your way to the heart of the machine, and at the end you broke the oldest bargain instead of another enemy. No keeper remains below. Briarwatch is safe, and wary of the party who made it so; the market tells your story with the weapons left in. Some below will remember the cost. Neris will remember the morning.'},
@@ -139,6 +149,8 @@ export const ENDINGS:Record<CampaignEnding['id'],CampaignEnding>={
 };
 /** The whole run decides the ending: the ledger's stance, Scrit's fate and the Heart Below decision. The final room's choice closes it. */
 export function selectEnding(s:Save):CampaignEnding{
+ const vow=s.chime?.vow;
+ if(vow&&vow!=='relay')return ENDINGS[({post:'night-post',door:'seventh-door',lamps:'street-of-lamps',court:'brass-verdict',house:'wandering-house'} as const)[vow]];
  const l=playstyleLedger(s);
  if(l.stance==='mercy')return ENDINGS[scritAlly(l)?'open-relay':'long-way-home'];
  return ENDINGS[s.flags['depth-7:choice:0']?'broken-chain':'iron-watch'];
@@ -148,5 +160,5 @@ export function endingText(s:Save){const ending=selectEnding(s),last=EXPEDITION.
 export function campaignRecap(s:Save):CampaignRecap|undefined{
  if(s.mode!=='complete'||s.sceneId!==EXPEDITION.at(-1)!.id)return;
  const ending=selectEnding(s);if(!s.ending?.startsWith(`${ending.title}. `))return;
- const l=playstyleLedger(s);return {endingId:ending.id,title:ending.title,stance:l.stance,spared:l.mercy,fought:l.force,companion:l.companion,mira:l.mira,oren:l.oren,scrit:l.scrit};
+ const l=playstyleLedger(s);return {endingId:ending.id,title:ending.title,stance:l.stance,spared:l.mercy,fought:l.force,companion:l.companion,mira:l.mira,oren:l.oren,scrit:l.scrit,...(s.chime?.vow?{epilogues:chimeEpilogues(s,s.chime,l)}:{})};
 }

@@ -26,6 +26,7 @@ function crackTexture(){
 }
 /** Rolls the die in the world above the acting character, so the roll never covers the scene. A natural 20 bursts with light; a natural 1 cracks with a short jolt. Reduced motion keeps only the colour change. */
 export default function WorldDie({roll,save,reduced}:{roll:WorldRoll;save:PublicSave;reduced:boolean}) {
+ const closeup=save.journey?.stage==='site';
  const actor=[...save.party,...save.enemies].find(a=>a.id===roll.actorId);
  const crack=useRef<Sprite>(null),group=useRef<Group>(null),mesh=useRef<Mesh>(null),material=useRef<MeshStandardMaterial>(null),burst=useRef<Mesh>(null),burstMaterial=useRef<MeshBasicMaterial>(null),settled=useRef(0),eventAge=useRef(0);
  const geometry=useMemo(()=>createDieGeometry(roll.sides),[roll.sides]);useEffect(()=>()=>geometry.dispose(),[geometry]);
@@ -37,7 +38,7 @@ export default function WorldDie({roll,save,reduced}:{roll:WorldRoll;save:Public
   const spinning=roll.rolling&&!reduced;
   if(spinning){mesh.current.rotation.x+=delta*7;mesh.current.rotation.y+=delta*9;group.current.position.y=Math.abs(Math.sin(clock.elapsedTime*5))*.25;}
   else {mesh.current.rotation.x*=Math.exp(-delta*9);mesh.current.rotation.y*=Math.exp(-delta*9);group.current.position.y*=Math.exp(-delta*12);settled.current=Math.min(1,settled.current+delta*2.5);}
-  if(material.current)material.current.emissiveIntensity=event==='natural-20'?.9:event==='natural-1'?.05:roll.kept===null?.15:.15+(reduced?.6:.6*(1-settled.current));
+  if(material.current)material.current.emissiveIntensity=event==='natural-20'?.35:event==='natural-1'?.05:roll.kept===null||still?.08:.08+.52*(1-settled.current);
   if(!event)return;eventAge.current+=delta;const t=Math.min(1,eventAge.current/EVENT_SECONDS);
   if(burst.current&&burstMaterial.current){burst.current.visible=event==='natural-20'&&!still&&t<1;burst.current.scale.setScalar(.35+1.25*easeOut(t));burstMaterial.current.opacity=.8*(1-t);}
   group.current.position.x=event==='natural-1'&&!still&&t<1?Math.sin(eventAge.current*80)*.06*(1-t):0;
@@ -45,7 +46,7 @@ export default function WorldDie({roll,save,reduced}:{roll:WorldRoll;save:Public
   if(crack.current)crack.current.scale.set(.62*(still?1:easeOut(t)),.62,1);
  });
  if(!actor)return null;
- return <group position={[actor.position[0],actorHeight(actor)+.85,-actor.position[1]]}>
+ return <group scale={closeup?.63:1} position={[actor.position[0],actorHeight(actor)+(closeup?.52:.85),-actor.position[1]]}>
   <group ref={group}><mesh ref={mesh} geometry={geometry} scale={.32} castShadow><meshStandardMaterial ref={material} color={event==='natural-1'?'#2a2220':'#173a34'} emissive={GOLD} emissiveIntensity={.15} metalness={.75} roughness={event==='natural-1'?.7:.23}/><Edges color={event==='natural-1'?CRACK:GOLD}/></mesh>
    {fracture&&<sprite ref={crack} raycast={()=>null} scale={[still?.62:0,.62,1]} renderOrder={21}><spriteMaterial map={fracture} transparent depthTest={false} depthWrite={false} toneMapped={false}/></sprite>}
    <mesh ref={burst} visible={false} raycast={()=>null} renderOrder={19}><sphereGeometry args={[.5,24,16]}/><meshBasicMaterial ref={burstMaterial} color={GOLD_STRONG} transparent opacity={0} blending={AdditiveBlending} depthWrite={false} toneMapped={false}/></mesh></group>

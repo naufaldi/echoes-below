@@ -1,4 +1,7 @@
 import {EXPEDITION,expeditionRoom} from '../shared/campaign.js';
+import {remembers} from './chime-guests.js';
+import {postalHistory} from './chime-post.js';
+import {SITES} from './chime-story.js';
 import {CHAPTER_PAGES,type ChapterRecap} from '../shared/chapter-pages.js';
 import type {SceneId} from '../shared/types.js';
 import {CAMPAIGN_CONSEQUENCES} from './campaign-consequences.js';
@@ -68,6 +71,23 @@ export function chapterRecaps(s:Save):ChapterRecap[]|undefined{
  const recaps:ChapterRecap[]=[];let before={mira:0,oren:0,mercy:0,force:0};
  for(let chapter=1;chapter<=done;chapter++){
   const l=ledgerAt(s,chapter),story=chapter===1?chapterOne(s):expeditionChapter(s,chapter);
+  const visit=s.chime?.visits[chapter-1];
+  if(story&&visit){
+   const site=SITES[visit.site],r=visit.result;
+   const choice=r==='both'?site.move[s.party[0].classId as keyof typeof site.move]:r==='lost'?'Leave empty-handed':site[r][0];
+   story.choices.unshift({room:'chime:'+visit.site,title:site.title,choice});
+   story.changes.unshift(firstSentence(r==='both'||r==='lost'?site[r]:site[r][1]));
+  }
+  if(story)for(const p of s.chime?.promises??[]){
+   const answer=remembers(p);if(answer.chapter!==chapter)continue;
+   const at=story.choices.findIndex(c=>c.room===p.at);
+   story.choices.splice(at<0?story.choices.length:at,0,{room:'chime:meet:'+p.at,title:answer.title,choice:answer.choice});
+  }
+  const letter=postalHistory(s).letters?.find(r=>r.chapter===chapter);
+  if(story&&letter){
+   story.choices.push({room:'chime:letter:'+chapter,title:letter.title,choice:letter.choice});
+   story.changes.push(firstSentence(letter.text));
+  }
   if(story)recaps.push({chapter,title:CHAPTER_PAGES[chapter-1]!.name,choices:story.choices,trust:{mira:l.mira,oren:l.oren},trustDelta:{mira:l.mira-before.mira,oren:l.oren-before.oren},mercy:l.mercy-before.mercy,force:l.force-before.force,xp:xp[chapter]!,changes:story.changes});
   before=l;
  }

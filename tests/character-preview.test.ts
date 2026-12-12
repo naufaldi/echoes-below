@@ -31,6 +31,16 @@ test('spell presentation accepts the contract name and preserves stock compatibi
  assert.equal(animationClip(['Spellcast_Shoot'],'spell',actor({classId:'adept'})),'Spellcast_Shoot');
 });
 
+test('Mira’s optional performance only changes her own Elf Rogue model',()=>{
+ const options=['mira-pathfinder','rogue','human-rogue','cleric'];
+ const elf=actor({id:'mira',classId:'scout',raceId:'elf'});
+ assert.equal(previewSlot(elf,options),'mira-pathfinder');
+ assert.equal(previewSlot(elf,['rogue']),'rogue');
+ assert.equal(previewSlot({...elf,id:'hero',name:'Mira'},options),'rogue');
+ assert.equal(previewSlot({...elf,raceId:'human'},options),'human-rogue');
+ assert.equal(previewSlot({...elf,classId:'cleric'},options),'cleric');
+});
+
 test('named boss slots are assigned only at their precise encounter positions',()=>{
  for(const [id,enemyRole,slot] of [
   ['vark','hobgoblin_commander','commander-vark'],['archive-7-foe-1','bone_warden','archivist-sel'],

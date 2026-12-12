@@ -38,6 +38,8 @@ export function portraitSubjectFor(id:string,save:{party:Actor[];enemies:Actor[]
  * No preview slot, no baked portrait. All other looks use the existing studio. */
 export function privateStoryPortraitUrl(subject:PortraitSubject|undefined|null){
  if(!import.meta.env?.DEV||!subject)return;
+ // The verified launcher pack contains models only. Use the live model portrait.
+ if(new URLSearchParams(window.location.search).get('studio')==='local')return;
  const slot=archiveSideNpcSlot(subject);
  if(slot&&previewCharacterUrl(subject)==='/__echoes_character_review/'+slot+'.glb')return '/__echoes_character_review/'+slot+'-neutral.png';
 }

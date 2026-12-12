@@ -1,7 +1,11 @@
 import {useEffect,useMemo} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
-import {Prop,Instances,Flame,WallTorch,chain,mat,decal,geo,noRaycast,rand,smooth,type Part} from './rooms/kit';
+import type {Journey} from '../shared/journey';
+import StudioProp,{StudioGrove} from './StudioProp';
+import {CrossingFloor,Candlelight} from './rooms/CrossingFloor';
+import {GroundPaint,StoneSlabs} from './rooms/StoneSurface';
+import {Model,TintedKit,Prop,Instances,Flame,WallTorch,chain,mat,decal,geo,noRaycast,rand,smooth,type Part} from './rooms/kit';
 
 // Each Chapter I room owns its layout. Server anchors map to world (x,0,-y); the curated
 // tactical footprint is ±5.4 (nine 1.2 m cells), so solid shells stay outside it and floors
@@ -9,61 +13,87 @@ import {Prop,Instances,Flame,WallTorch,chain,mat,decal,geo,noRaycast,rand,smooth
 function Chest(){return <Prop file="Chest_O72u4Drp8k.glb" position={[4.6,0,.7]} height={.8}/>;}
 
 // ── Broken Approach: an exterior hillside in rain ──
-const track:[number,number][]=[[-.4,9],[-1.3,4.2],[-2.1,.4],[-1.4,-2.6],[0,-4.4]];
-function trackDistance(x:number,z:number){let best=Infinity;for(let i=1;i<track.length;i++){const [ax,az]=track[i-1],[bx,bz]=track[i],dx=bx-ax,dz=bz-az,t=Math.max(0,Math.min(1,((x-ax)*dx+(z-az)*dz)/(dx*dx+dz*dz)));best=Math.min(best,Math.hypot(x-ax-dx*t,z-az-dz*t));}return best;}
 export function groundHeight(x:number,z:number){
  const n=Math.sin(x*.55+z*.31)*.5+Math.sin(x*.21-z*.47)*.6,edge=8.6+Math.sin(x*.45)*.7;
  const hill=smooth(-z,5.8,8.8)*(5.2+n)+smooth(-z,9,17)*3,west=smooth(-x,9.5,18)*(2+n*.6),east=smooth(x,10.5,16)*(3+n*.5),drop=smooth(z,edge,edge+1.3)*9;
  return hill+west-east-drop+n*.3*Math.max(smooth(Math.abs(x),8,10),smooth(-z,5.4,6.6),smooth(z,7.4,8.4));
 }
 function Hillside(){
- const geometry=useMemo(()=>{const g=new THREE.PlaneGeometry(72,64,72,64).rotateX(-Math.PI/2);const p=g.attributes.position,colors:number[]=[],c=new THREE.Color(),grass=new THREE.Color('#566343'),mud=new THREE.Color('#5d4b37'),rock=new THREE.Color('#5f605a');
-  for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i),y=groundHeight(x,z);p.setY(i,y);const steep=Math.abs(groundHeight(x+.6,z)-y)+Math.abs(groundHeight(x,z+.6)-y);
-   c.copy(grass).multiplyScalar(.86+rand(i)*.22).lerp(mud,smooth(1.9-trackDistance(x,z),0,1)*.85).lerp(rock,smooth(steep,.35,1));colors.push(c.r,c.g,c.b);}
-  g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();return g;},[]);
+ const geometry=useMemo(()=>{
+  const g=new THREE.PlaneGeometry(72,64,120,112).rotateX(-Math.PI/2),p=g.attributes.position,shade=new THREE.Color(),colors:number[]=[],shadow=new THREE.Color('#485369');
+  for(let i=0;i<p.count;i++){
+   const x=p.getX(i),z=p.getZ(i),y=groundHeight(x,z);
+   p.setY(i,y);
+   const margin=Math.min(1,.24*Math.abs(y));
+   shade.set('#f4f5ff').lerp(shadow,margin);
+   colors.push(shade.r,shade.g,shade.b);
+   g.attributes.uv.setXY(i,.5+(x-.65)/17.8,.5-(z-y*.87-2)/17.8);
+  }
+  g.setAttribute("color",new THREE.Float32BufferAttribute(colors,3));g.computeVertexNormals();return g;
+ },[]);
  useEffect(()=>()=>geometry.dispose(),[geometry]);
- return <mesh geometry={geometry} receiveShadow raycast={noRaycast}><meshStandardMaterial vertexColors roughness={1} flatShading/></mesh>;
+ return <mesh geometry={geometry} receiveShadow raycast={noRaycast}><GroundPaint paint="hillside" color="#f4f5ff" fallback="#566343"/></mesh>;
 }
 const pines:[number,number,number][]=[[-7.4,-2,1.1],[-8.6,1.6,1.3],[-7.2,4.8,1],[-9.8,-4.8,1.2],[-11.2,3.8,1.4],[-6.4,-7.6,1.1],[-3.4,-9.8,1.2],[4.6,-8.8,1.3],[7.4,-6.6,1.1],[9.6,-3.4,1.2],[11.8,-7.4,1.4],[-12.6,-.8,1.3],[-4.8,-12.6,1.5],[1.4,-13,1.3],[8.2,-11.8,1.4],[-9.4,8.4,1.1]];
+const grove:Part[]=pines.map(([x,z,s],i)=>[x,groundHeight(x,z)-.09,z,s*3.8,s*4.52,s*3.8,i*1.33]);
 const trunks:Part[]=pines.map(([x,z,s])=>[x,groundHeight(x,z)+.8*s,z,.2*s,1.6*s,.2*s]);
 const needles:Part[]=pines.flatMap(([x,z,s],i)=>[1.7,2.5,3.2].map((h,k)=>[x,groundHeight(x,z)+h*s,z,(1.5-k*.35)*s,1.6*s,(1.5-k*.35)*s,i+k] as Part));
 const hillRocks:Part[]=Array.from({length:48},(_,i)=>{const a=rand(i)*Math.PI*2,r=7.2+rand(i+40)*9,x=Math.cos(a)*r,z=Math.sin(a)*r*.9-2,s=.25+rand(i+80)*.75;return [x,groundHeight(x,z)+s*.3,z,s*1.3,s,s*1.1,i,rand(i+9),0] as Part;}).filter(([x,,z])=>!(Math.abs(x)<7.5&&z>-6.5&&z<9)&&!(x>3&&z>3));
-const ruts:Part[]=track.slice(1).flatMap(([bx,bz],i)=>{const [ax,az]=track[i],len=Math.hypot(bx-ax,bz-az),ry=Math.atan2(bx-ax,bz-az),nx=Math.cos(ry)*.42,nz=-Math.sin(ry)*.42;return [-1,1].map(s=>[(ax+bx)/2+nx*s,.006,(az+bz)/2+nz*s,.13,.01,len,ry] as Part);});
-const puddleMaterial=new THREE.MeshStandardMaterial({color:'#8a9ba3',roughness:.1,metalness:.35,polygonOffset:true,polygonOffsetFactor:-2});
+// Small plants at the tree line and around the camp leave the combat footprint clear.
+const fringe:Part[]=Array.from({length:188},(_,i)=>{
+ const radius=6.3+rand(i+41)*5.1,angle=rand(i+200)*Math.PI*2;
+ const x=Math.sin(angle)*radius,z=Math.cos(angle)*radius,h=.75+rand(i+21)*1.85;
+ return [x,groundHeight(x,z)-.03,z,h,h,h,i] as Part;
+}).filter(([x,,z])=>(Math.abs(x)>6||z>5.85||z< -6.4)&&!(Math.abs(x)<2.4&&z<0));
+const undergrowth:Part[]=pines.flatMap(([px,pz],n)=>[0,1,2].map(i=>{
+ const x=px+Math.cos(i*2+n),z=pz+Math.sin(i*2+n),s=1.4+rand(n*21+i)*1.35;
+ return [x,groundHeight(x,z)-.14,z,s,s,s,i+n] as Part;
+})).filter(([x,,z])=>Math.abs(x)>6.1||z< -6.7);
 const approachSteps:Part[]=[[0,.02,-4.95,2.3,.08,.5],[0,.01,-5.4,2.1,.06,.45]];
-const puddles:Part[]=[[-1.5,.012,3.4,.9,1,.5,.3],[-2.6,.012,-.6,.6,1,.4,1],[-.9,.012,-3,.7,1,.45,2],[.8,.012,6.2,1.1,1,.6,.8],[3.6,.012,3.8,.5,1,.35,1.4]];
 const relayRuin:Part[]=[[-2.4,groundHeight(-2.4,-10.4)+1.2,-10.4,3.2,2.4,.7,.1],[1.6,groundHeight(1.6,-10.8)+.8,-10.8,2.2,1.6,.7,-.15],[-.4,groundHeight(-.4,-10.6)+.25,-9.8,1.4,.5,1,.4]];
 function Rain({reduced}:{reduced:boolean}){
  const lines=useMemo(()=>{const n=650,p=new Float32Array(n*12);for(let i=0;i<n;i++){const x=-16+rand(i)*32,y=rand(i+999)*12,z=-14+rand(i+555)*27;for(const [k,o] of [[0,0],[1,12]]){const b=(i*2+k)*6;p.set([x,y+o,z,x+.07,y+o-.6,z+.05],b);}}
-  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#b5c4cc',transparent:true,opacity:.4}));l.raycast=noRaycast;l.frustumCulled=false;return l;},[]);
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));const l=new THREE.LineSegments(g,new THREE.LineBasicMaterial({color:'#b8d6ee',transparent:true,opacity:.31}));l.raycast=noRaycast;l.frustumCulled=false;return l;},[]);
  useEffect(()=>()=>{lines.geometry.dispose();(lines.material as THREE.Material).dispose();},[lines]);
  useFrame(({clock})=>{lines.position.y=reduced?-4:-((clock.elapsedTime*11)%12);});
  return <primitive object={lines}/>;
 }
 function BrokenApproach({reduced}:{reduced:boolean}){
- const tarp=mat('#6a6247'),wood=mat('#5f4a33');
+ const tarp=mat('#a15c35'),wood=mat('#54351f');
  return <>
   <Hillside/>
+  <TintedKit url="/assets/env/kenney-nature-kit/plant_flatTall.glb" parts={fringe} tint="#9cac79" shadow={false}/>
+  <TintedKit url="/assets/env/kenney-nature-kit/plant_bushLarge.glb" parts={undergrowth} tint="#98c696" shadow={false}/>
+  <pointLight position={[-3.1,2.68,-5.05]} intensity={14} distance={7} color="#ffaa4c"/>
+  <pointLight position={[.5,.97,-5.1]} intensity={8} distance={4.7} color="#ffb254"/>
+  <WallTorch reduced={reduced} position={[-1.72,.6,-4.98]}/>
+  <WallTorch reduced={reduced} position={[1.72,.6,-4.98]}/>
   <group userData={{blocksLabels:true}}>
-   <Instances parts={trunks} geometry={geo.cyl} color="#574b37"/><Instances parts={needles} geometry={geo.cone} color="#36503a" flat/>
-   <Instances parts={hillRocks} geometry={geo.rock} color="#6a6b62" flat/><Instances parts={relayRuin} color="#727166" flat/>
+   <StudioGrove parts={grove}><Instances parts={trunks} geometry={geo.cyl} color="#574b37"/><Instances parts={needles} geometry={geo.cone} color="#1a4140" flat/></StudioGrove>
+   <Instances parts={hillRocks} geometry={geo.rock} color="#6a6b62" flat/><StoneSlabs parts={relayRuin} color="#727166"/>
    {/* The relay entrance: a stone portal cut into the foot of the hill, steps sinking into the dark. */}
    <Prop file="Arch_QwWdOcNIMh.glb" position={[0,0,-5.9]} height={3.4}/>
    {[-1,1].map(s=><Prop key={s} file="Wall_Modular_itasw0GWNf.glb" position={[s*2.75,0,-5.5]} height={2.3} rotation={s*.32}/>)}
-   <Prop file="Column_wLubNpOTX4.glb" position={[-2.4,groundHeight(-2.4,-11.2)-.3,-11.2]} height={3.6}/><Prop file="Column_6y1EFzpRI9.glb" position={[1.2,groundHeight(1.2,-11.4)-.3,-11.4]} height={2.2}/>
+   <StudioProp slot="briarwatch-belfry" position={[-5.68,groundHeight(-5.68,-6.08)-.13,-6.08]} height={4.2} rotation={.55}><Prop file="Column_wLubNpOTX4.glb" position={[-2.4,groundHeight(-2.4,-11.2)-.3,-11.2]} height={3.6}/></StudioProp><Prop file="Column_6y1EFzpRI9.glb" position={[1.2,groundHeight(1.2,-11.4)-.3,-11.4]} height={2.2}/>
    {/* Broken supply cart beside the tracks: one wheel lies in the mud. */}
-   <group position={[-3.7,0,-.1]} rotation={[0,.6,.09]}><mesh position={[0,.6,0]} castShadow material={wood}><boxGeometry args={[1.8,.15,1.1]}/></mesh><mesh position={[0,.86,.5]} material={wood}><boxGeometry args={[1.8,.5,.1]}/></mesh><mesh position={[.7,.4,.62]} rotation={[0,0,Math.PI/2]} castShadow><torusGeometry args={[.4,.08,5,10]}/><meshStandardMaterial color="#8b7553"/></mesh></group>
-   <mesh position={[-2.75,.07,.95]} rotation={[-Math.PI/2,0,.4]}><torusGeometry args={[.4,.08,5,10]}/><meshStandardMaterial color="#8b7553"/></mesh>
-   <Prop file="Crate_SfJtdV8GDr.glb" position={[-4.6,0,1]} height={.55} rotation={.5}/><Prop file="Barrel_ONdghDBByN.glb" position={[3.4,0,-.7]} height={.9}/>
+   <StudioProp slot="broken-supply-cart" position={[-4.28,-.01,-.76]} height={1.45} rotation={1.08}>
+   <group position={[-3.94,.04,-.61]} rotation={[.08,.6,.16]}>
+    <Model url="/assets/env/kenney-fantasy-town/cart.glb" position={[0,-.13,0]} height={1.13}/>
+   </group>
+   <mesh position={[-2.76,.07,.9]} rotation={[-Math.PI/2,0,.4]}><torusGeometry args={[.43,.059,6,16]}/><meshStandardMaterial color="#62462c"/></mesh>
+   </StudioProp>
+   <Prop file="Crate_SfJtdV8GDr.glb" position={[-4.6,0,1]} height={.55} rotation={.5}/><Prop file="Barrel_ONdghDBByN.glb" position={[3.4,0,-1.6]} height={.9}/>
    {/* Sheltered camp: a lean-to east of the fire, sloping away so neither camera loses the party behind it. */}
+   <StudioProp slot="wayfarer-shelter" position={[3.5,0,.48]} height={1.5} rotation={-.58}>
    {[.5,1.9].map(z=><mesh key={z} position={[3,.75,z]} material={wood} castShadow><cylinderGeometry args={[.05,.06,1.5,6]}/></mesh>)}
    <mesh position={[3.45,.8,1.2]} rotation={[0,0,-1]} material={tarp} castShadow><boxGeometry args={[1.7,.04,1.7]}/></mesh>
    <mesh position={[2.6,.12,2.1]} rotation={[0,.3,Math.PI/2]} material={tarp}><cylinderGeometry args={[.16,.16,1.2,8]}/></mesh>
+   </StudioProp>
    <group position={[2.3,0,-4.4]} rotation={[0,-.35,0]}><mesh position={[0,.75,0]} material={wood} castShadow><boxGeometry args={[.1,1.5,.1]}/></mesh><mesh position={[.28,1.3,0]} rotation={[0,0,-.1]} material={wood}><boxGeometry args={[.75,.24,.05]}/></mesh></group>
    <Instances parts={approachSteps} color="#6c6c62" flat/>
    <mesh position={[0,1.3,-6.05]}><planeGeometry args={[1.9,2.6]}/><meshBasicMaterial color="#090c0c"/></mesh>
   </group>
-  <group><Instances parts={ruts} color="#3e3226" jitter={0} shadow={false}/><Instances parts={puddles} geometry={geo.disc} color="#7d8c94" shadow={false} material={puddleMaterial}/><Rain reduced={reduced}/></group>
+  <Rain reduced={reduced}/>
  </>;
 }
 
@@ -78,7 +108,7 @@ const hallChains:Part[]=[...chain(2,-2.25,2.9,13),...chain(8.3,-5.2,-7,13),...ch
 function CounterweightHall({reduced}:{reduced:boolean}){
  return <>
   <group userData={{blocksLabels:true}}>
-   <Instances parts={hallSlabs} color="#6c695d" jitter={.18}/><Instances parts={hallWalls} color="#4d5450"/><Instances parts={hallLedge} color="#666a5f"/><Instances parts={hallRail} color="#5b5f58"/>
+   <StoneSlabs parts={hallSlabs} color="#6c695d" jitter={.18}/><StoneSlabs parts={hallWalls} color="#4d5450"/><StoneSlabs parts={hallLedge} color="#666a5f"/><Instances parts={hallRail} color="#5b5f58"/>
    {[-5.3,-1.5,2.3].map(x=><Prop key={x} file="Column_6y1EFzpRI9.glb" position={[x,0,-6.6]} height={6}/>)}
    <WallTorch position={[-6.7,.9,-3.8]} reduced={reduced}/><WallTorch position={[-6.7,.9,2.8]} reduced={reduced}/>
   </group>
@@ -101,12 +131,12 @@ const hearthStones:Part[]=Array.from({length:9},(_,i)=>{const a=i/9*Math.PI*2;re
 const campFloor:Part[]=[[-3.2,0,-1.9,1.5,1,1.4],[-6.2,0,-1.2,1.3,1,.9,.4],[6.1,0,-3.8,1.5,1,1.2]];
 function GoblinCookfire({reduced}:{reduced:boolean}){
  return <>
-  <mesh position={[0,-.02,0]} geometry={caveFloor} material={mat('#4b3b2b',1)} receiveShadow raycast={noRaycast}/>
+  <mesh position={[0,-.02,0]} geometry={caveFloor} receiveShadow raycast={noRaycast}><GroundPaint paint="cave" color="#d4bc9d" fallback="#4b3b2b"/></mesh>
   <group><Instances parts={campFloor} geometry={geo.disc} color="#2f251c" material={decal('#33281e',.35)} shadow={false}/></group>
   <group userData={{blocksLabels:true}}>
    <Instances parts={caveRocks} geometry={geo.rock} color="#4f4a42" flat jitter={.25}/>
    <Instances parts={hearthStones} geometry={geo.rock} color="#5d5a50" flat/>
-   <Prop file="Cauldron.gltf" position={[-3.2,.12,-1.9]} height={.75}/>
+   <StudioProp slot="goblin-cookpot" position={[-3.2,.12,-1.9]} height={.88}><Prop file="Cauldron.gltf" position={[-3.2,.12,-1.9]} height={.75}/></StudioProp>
    <Instances parts={tents} geometry={geo.tent} color="#7b6243" flat/>
    <Instances parts={furs} geometry={geo.rock} color="#6e5844" flat/>
    <Prop file="Banner_svYG8KZxjq.glb" position={[-5.9,0,-5.4]} height={2.6} rotation={.6}/><Prop file="Banner_svYG8KZxjq.glb" position={[5.2,0,-6.2]} height={2.4} rotation={-.5}/>
@@ -130,7 +160,7 @@ const straw:Part[]=[[-1,.006,-4.3,1.3,.01,.8,.3],[-4,.006,-3.4,1,.01,.7,1],[1.4,
 function PrisonAlcove({gateOpen,reduced}:{gateOpen:boolean;reduced:boolean}){
  return <>
   <group userData={{blocksLabels:true}}>
-   <Instances parts={prisonSlabs} color="#5a5f5b" jitter={.2}/><Instances parts={prisonWalls} color="#4a4f4c"/>
+   <StoneSlabs parts={prisonSlabs} color="#5a5f5b" jitter={.2}/><StoneSlabs parts={prisonWalls} color="#4a4f4c"/>
    <Prop file="Bed_Twin1.gltf" position={[-3.9,0,-4.1]} height={.7} rotation={Math.PI/2}/><Prop file="Bucket_83obI9bNun.glb" position={[-2.9,0,-2.9]} height={.4}/>
    <Prop file="Cage_Small.gltf" position={[4.4,0,-4.4]} height={1.2}/><Prop file="Chain_Coil.gltf" position={[3.4,0,-3.2]} height={.2}/>
    <Prop file="Small_Table_rAEBvfb1FT.glb" position={[-3.2,0,.1]} height={.8}/><Prop file="Chair_zMmKNm8w4a.glb" position={[-3.7,0,1.3]} height={1} rotation={2.6}/>
@@ -155,7 +185,7 @@ const bellChain=chain(0,-4.6,3.9,13);
 const fittings:Part[]=[[-6.4,1.6,-1.8,.07,3.2,.07],[-6.4,1.6,-1.2,.07,3.2,.07],[-6.4,1.6,-.6,.07,3.2,.07],[-6.4,2.5,-1.2,.07,1.6,.07,0,Math.PI/2],[-7.9,2.5,-1.2,.07,3,.07,0,0,Math.PI/2],[-6.1,.35,-1.2,.25,.7,.25]];
 function BellChamber({reduced}:{reduced:boolean}){
  return <>
-  <mesh position={[0,-.17,0]} material={mat('#596064')} receiveShadow raycast={noRaycast}><cylinderGeometry args={[8.9,8.9,.3,48]}/></mesh>
+  <mesh position={[0,-.17,0]} receiveShadow raycast={noRaycast}><cylinderGeometry args={[8.9,8.9,.3,48]}/><GroundPaint paint="vaultfloor" color="#b3c3ce" fallback="#596064"/></mesh>
   <group>
    {[[2.9,3],[5.6,5.7],[8.2,8.3]].map(([a,b])=><mesh key={a} position={[0,.004,0]} rotation={[-Math.PI/2,0,0]} material={decal('#8aa1b5',.45)}><ringGeometry args={[a,b,64]}/></mesh>)}
    <Instances parts={bellInlays} color="#3e4549" material={decal('#3a4145')} shadow={false}/>
@@ -167,7 +197,7 @@ function BellChamber({reduced}:{reduced:boolean}){
    <Instances parts={fittings} geometry={geo.cyl} color="#8a7a58" roughness={.45} metalness={.65}/>
    {[[-5.95,1.2,-1.8],[-5.95,1.7,-.6]].map(([x,y,z])=><mesh key={z} position={[x,y,z]} rotation={[0,Math.PI/2,0]}><torusGeometry args={[.2,.04,5,12]}/><meshStandardMaterial color="#9b4b3c" metalness={.4}/></mesh>)}
    <mesh position={[-6.1,1.95,-1.2]}><boxGeometry args={[.08,.5,.5]}/><meshStandardMaterial color="#c5a35e" metalness={.6}/></mesh>
-   <group position={[0,0,-4.6]}><mesh position={[0,.35,0]}><cylinderGeometry args={[1.7,1.9,.7,8]}/><meshStandardMaterial color="#67705c"/></mesh><mesh position={[0,3,0]} geometry={geo.bell} castShadow><meshStandardMaterial color="#927547" metalness={.7} roughness={.4} side={THREE.DoubleSide}/></mesh><mesh position={[0,3.8,0]}><torusGeometry args={[.16,.04,6,12]}/><meshStandardMaterial color="#ad8c50" metalness={.7}/></mesh><pointLight position={[0,1,0]} color="#72d9c0" intensity={9} distance={6}/></group>
+   <group position={[0,0,-4.6]}><mesh position={[0,.35,0]}><cylinderGeometry args={[1.7,1.9,.7,8]}/><meshStandardMaterial color="#67705c"/></mesh><StudioProp slot="briarwatch-bell" position={[0,2.08,0]} height={1.73} rotation={.34}><mesh position={[0,3,0]} geometry={geo.bell} castShadow><meshStandardMaterial color="#927547" metalness={.7} roughness={.4} side={THREE.DoubleSide}/></mesh></StudioProp><mesh position={[0,3.8,0]}><torusGeometry args={[.16,.04,6,12]}/><meshStandardMaterial color="#ad8c50" metalness={.7}/></mesh><pointLight position={[0,1,0]} color="#72d9c0" intensity={9} distance={6}/></group>
    {[-1,1].map(s=><group key={s} position={[s*6.4,0,-4.4]}><mesh position={[0,.5,0]} material={mat('#3f3a34',.6,.5)}><cylinderGeometry args={[.12,.2,1,6]}/></mesh><mesh position={[0,1.05,0]} material={mat('#3f3a34',.6,.5)}><cylinderGeometry args={[.45,.25,.25,8]}/></mesh><Flame position={[0,1.35,0]} size={.9} reduced={reduced}/><pointLight position={[0,1.9,0]} color="#ffb067" intensity={8} distance={7}/></group>)}
   </group>
  </>;
@@ -181,7 +211,7 @@ const hatchCurb:Part[]=[[0,.1,-4.75,2.6,.2,.25],[-1.2,.1,-5.75,.2,.2,2.1],[1.2,.
 const stairs:Part[]=[0,1,2,3].map(i=>[0,.004,-5.1-i*.42,2,.01,.4]);
 function Aftermath({reduced}:{reduced:boolean}){
  return <>
-  <mesh position={[0,-.17,0]} rotation={[0,Math.PI/8,0]} material={mat('#6b675a')} receiveShadow raycast={noRaycast}><cylinderGeometry args={[8.7,8.7,.3,8]}/></mesh>
+  <mesh position={[0,-.17,0]} rotation={[0,Math.PI/8,0]} receiveShadow raycast={noRaycast}><cylinderGeometry args={[8.7,8.7,.3,8]}/><GroundPaint paint="vaultfloor" color="#d9cab3" fallback="#6b675a"/></mesh>
   <group>
    <Instances parts={cracks} color="#24221d" material={decal('#3a372e',.55)} shadow={false}/>
    {/* A stairwell opens in the floor behind the deeper-door marker; rising strips fake its depth. */}
@@ -204,4 +234,26 @@ function Aftermath({reduced}:{reduced:boolean}){
 
 export default function ChapterOneRoom({scene,gateOpen=false,reduced=false}:{scene:string;gateOpen?:boolean;reduced?:boolean}){
  return <>{scene==='approach'?<BrokenApproach reduced={reduced}/>:scene==='hall'?<CounterweightHall reduced={reduced}/>:scene==='cookfire'?<GoblinCookfire reduced={reduced}/>:scene==='prison'?<PrisonAlcove gateOpen={gateOpen} reduced={reduced}/>:scene==='bell'?<BellChamber reduced={reduced}/>:<Aftermath reduced={reduced}/>}<Chest/></>;
+}
+
+/** A street-level view of the relay. The chosen detour replaces the court behind the speakers. */
+export function WatchCrossing({journey:{location},reduced}:{journey:Journey;reduced:boolean}){
+ return <>
+  <CrossingFloor/>
+  {location==='post'?<>
+   <Candlelight at={[-1.95,0,-.74]} reduced={reduced}/>
+   <pointLight position={[1.8,1.8,-2.5]} color="#75afff" intensity={5.7} distance={5}/>
+  </>:<>
+   <Rain reduced={reduced}/>
+   {location==='belfry'&&<>
+    <StudioProp slot="briarwatch-belfry" position={[0,0,-2.92]} height={3.63} rotation={.32}>
+     <Prop file="Arch_QwWdOcNIMh.glb" position={[0,0,-3.04]} height={3.7}/>
+     <group position={[0,2.12,-2.91]} scale={.87}><mesh geometry={geo.bell} castShadow><meshStandardMaterial color="#b78947" metalness={.57} roughness={.38} side={THREE.DoubleSide}/></mesh></group>
+     <Instances parts={chain(0,-2.91,2.74,3.35)} geometry={geo.link} color="#a88a59"/>
+    </StudioProp>
+    <pointLight position={[0,1.57,-1.35]} color="#ffbd65" intensity={4.8} distance={5}/>
+   </>}
+   <pointLight position={[-2.44,.78,-.85]} color="#ffb857" intensity={2.4} distance={4}/>
+  </>}
+ </>;
 }

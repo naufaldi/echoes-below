@@ -5,6 +5,7 @@ import {mkdtemp,rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {Storage} from '../server/storage.js';
+import {ENDING_IDS} from '../shared/endings.js';
 import {CHOICE_TRUST,ENDINGS,ROOM_FORKS,playstyleLedger,roomFork,selectEnding} from '../server/playstyle.js';
 import {EXPEDITION,expeditionRoom} from '../shared/campaign.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
@@ -72,7 +73,7 @@ test('ending comes from the whole run, while the final room still writes its clo
  const {fed:_fed,...unfed}=mercy;assert.match(finish(unfed,true,0,0).ending!,/^The Long Way Home\. /);
  const last=EXPEDITION.at(-1)!;const home=finish(mercy,false,0,0).ending!,below=finish(mercy,false,0,1).ending!;
  assert.ok(home.endsWith(last.outcomes[0]));assert.ok(below.endsWith(last.outcomes[1]));assert.notEqual(home,below);
- assert.equal(new Set(Object.values(ENDINGS).map(e=>e.title)).size,4);
+ assert.equal(new Set(Object.values(ENDINGS).map(e=>e.title)).size,ENDING_IDS.length);
 });
 
 test('Release 1 saves load from storage, map into the ledger and continue to a computed ending',async()=>{

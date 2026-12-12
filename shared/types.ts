@@ -131,6 +131,7 @@ export interface Scene {
   index: number;
 }
 export interface PublicSave {
+  journey?: import('./journey.js').Journey;
   /** Client presentation only; never a pending rules action. */
   activeReaction?: string;
   tacticalProposal?:{actorId:string;directive:string;actions:ActionOption[]};
@@ -175,6 +176,7 @@ export interface PublicSave {
 }
 export interface CompanionSetup {classId:ClassId;raceId:RaceId;appearanceId:'ember'|'moss'|'moon';}
 export interface CreateSaveRequest {
+  campaign?: 'seventh-chime';
   rulesVersion?: "echo-v1" | "curated-srd-5.2.1-v1";
   companions?: {mira:CompanionSetup;oren:CompanionSetup};
   raceId?: RaceId;

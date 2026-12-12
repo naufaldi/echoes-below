@@ -1,3 +1,6 @@
+import StudioProp from '../StudioProp';
+import {CrossingFloor} from './CrossingFloor';
+import type {Journey} from '../../shared/journey';
 import {thin,wallRow,wallColumn} from './parts';
 import * as THREE from 'three';
 import {Solid,SolidKit,type RoomCtx,TintedKit,Light,Instances,KitInstances,Prop,Flame,chain,mat,decal,geo,noRaycast,rand,type Part,type RoomProps,type Vec3} from './kit';
@@ -395,7 +398,28 @@ function PlaceWithoutLocks({room}:{room:RoomCtx;reduced:boolean}){
 }
 
 /** The eight Rootbound rooms, chosen by scene id. */
-export default function RootboundPrison({scene,save,reduced}:RoomProps){
+export default function RootboundPrison({scene,save,reduced}:RoomProps){if(save?.journey&&save.journey.stage!=='road')return <PrisonCrossing journey={save.journey} reduced={reduced}/>;
  const room={save,scene},n=Number(scene.split('-')[1]);
  return n===1?<GardenOfLocks room={room} reduced={reduced}/>:n===2?<NurseryOfEchoes room={room} reduced={reduced}/>:n===3?<ThornInfirmary room={room} reduced={reduced}/>:n===4?<SurveyCamp room={room} reduced={reduced}/>:n===5?<SapReservoir room={room} reduced={reduced}/>:n===6?<WardensTable room={room} reduced={reduced}/>:n===7?<HangingBridge room={room} reduced={reduced}/>:<PlaceWithoutLocks room={room} reduced={reduced}/>;
+}
+
+function PrisonCrossing({journey:{location,stop}}:{journey:Journey;reduced:boolean}){
+ if(stop==='junction')return <><CrossingFloor/><Light position={[0,1.25,-2]} color="#ffda6e" intensity={4.4}/></>;
+ return <>
+  <CrossingFloor/>
+  {location==='switch'?<>
+   <StudioProp slot="rootbound-cell-shell" position={[1.52,.6,-4.39]} height={2.18} rotation={-.33}/>
+   <Instances geometry={geo.link} parts={chain(1.52,-4.39,2.72,5.2)} color="#5a4933"/>
+   <StudioProp slot="rootbound-valve-housing" position={[-.36,0,-2.72]} height={1.66} rotation={-1.39}/>
+   <StudioProp slot="rootbound-valve-wheel" position={[-.21,.13,-1.87]} height={1.18} rotation={-1.39}/>
+   <Light position={[-.03,1.82,-1.43]} color="#a7ffb1" intensity={4.4}/>
+  </>:location==='orchard'?<>
+   <StudioProp slot="rootbound-living-lock" position={[0,1.58,-4.13]} height={1.03} rotation={-1.43}/>
+   <Light position={[.41,2.32,-2.15]} color="#fff38a" intensity={5}/>
+  </>:<>
+   <StudioProp slot="prison-gate-surround" height={3.62} position={[0,0,-3.92]} rotation={-Math.PI/2}/>
+   <StudioProp slot="prison-gate-leaf" height={2.76} position={[0,.12,-3.66]} rotation={-Math.PI/2}/>
+   <Light position={[0,1.98,-2.44]} color="#5eecf0" intensity={6.42}/>
+  </>}
+ </>;
 }

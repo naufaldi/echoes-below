@@ -7,6 +7,7 @@
     "node": ">=24"
   },
   "scripts": {
+    "play": "tsx --env-file-if-exists=.env scripts/play.ts",
     "dev": "vite --host 127.0.0.1",
     "dev:server": "tsx watch --env-file-if-exists=.env server/index.ts",
     "start": "tsx --env-file-if-exists=.env server/index.ts",

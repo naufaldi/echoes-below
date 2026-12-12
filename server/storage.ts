@@ -2,7 +2,7 @@ import {DatabaseSync} from"node:sqlite";
 import {randomUUID,createHash} from"node:crypto";
 import {mkdirSync} from"node:fs";
 import {dirname} from"node:path";
-import {GameError,publicSave,sceneTitle,assertSaveVersion,type Save} from"./game.js";
+import {GameError,publicSave,adventureTitle,assertSaveVersion,type Save} from"./game.js";
 import type {PublicSave,Preview,Dialogue} from"../shared/types.js";
 export class Storage{
  db:DatabaseSync;
@@ -43,7 +43,7 @@ export class Storage{
  list(){
   return this.db.prepare("SELECT snapshot FROM saves").all().map((row)=>{
    const s=JSON.parse(row.snapshot as string)as Save;
-   return{id:s.id,name:s.name,sceneTitle:sceneTitle(s.sceneId),mode:s.mode,updatedAt:s.updatedAt,};
+   return{id:s.id,name:s.name,sceneTitle:adventureTitle(s),mode:s.mode,updatedAt:s.updatedAt,};
   }).sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt));
  }
  duplicate(id:string,saveId:string,payload:unknown):PublicSave|null{ const row=this.db.prepare("SELECT * FROM commands WHERE id=?").get(id); if(!row)return null; if(row.save_id!==saveId||row.hash!==this.hash(payload))throw new GameError(409,"COMMAND_REUSED","This command ID was already used for a different action.",); return JSON.parse(row.result as string); }

@@ -9,6 +9,7 @@ import {scritActions,resolveScrit,canSpeakToScrit} from'./scrit-inquiry.js';
 import {parleyActions,resolveParley,parleyDC} from'./vark-parley.js';
 import {counterweightActions,resolveCounterweight} from'./counterweight-puzzle.js';
 import {checkInActions,resolveCheckIn} from'./party-checkin.js';
+import {nameDefenders} from './echo-defenders.js';
 import {CURATED_ENCOUNTERS,encounterEnemies} from'./encounters.js';
 import {speakerLabel} from'../shared/speaker-label.js';
 import {feetFromMetres} from'../shared/movement.js';
@@ -21,6 +22,10 @@ import {makeCharacter,restoreClassResources,classResources} from'../shared/curat
 import {projectTactical,initializeTactical,startTacticalCombat,tacticalActions,applyTactical,tacticalProposal} from'./tactical.js';
 import {CAMPAIGN_CONSEQUENCES,availableConsequences,campaignEffects} from'./campaign-consequences.js';
 import {playedRoom,projectFork,endingText,campaignRecap} from'./playstyle.js';
+import {evidenceX,projectObjective,roomHeading} from './room-objectives.js';
+import {meetingActions,placeGuest,roomGuest} from './chime-guests.js';
+import {offeredLetter} from './chime-post.js';
+import {chimeActions,chimeStage,chimeHelp,projectChime,resolveChime,type ChimeState} from'./chime.js';
 import {chapterRecaps,experienceAward} from'./chapter-recap.js';
 import {COMPANION_STORIES} from'../shared/companion-stories.js';
 import {EXPEDITION,expeditionRoom,expeditionScene} from"../shared/campaign.js";
@@ -32,6 +37,7 @@ export class GameError extends Error{
  constructor(public status:number,public code:string,message:string,){ super(message); }
 }
 export interface Save extends Omit<PublicSave,"scene"|"actions"|"checkpoints">{
+ chime?:ChimeState;
  sceneId:SceneId;
  flags:Record<string,boolean>;
  attempts:string[];
@@ -121,7 +127,7 @@ const baseScenes:Record<SceneId,Scene>={
 export function log(s:Save,text:string,speaker="dm",rolls:Roll[]=[],source:GameLog["source"]="rules",animation?:GameLog["animation"],actionKind?:GameLog["actionKind"],outcome?:Outcome,extra:Pick<GameLog,"levelUp"|"xp">={},){
  s.logs.push({id:randomUUID(),revision:s.revision+1,speaker,...(animation?{animation}:{}),...(actionKind?{actionKind}:{}),speakerName:speakerLabel({speaker,source},s.party,s.enemies),text,source,rolls,...(outcome?.prose?{prose:outcome.prose}:{}),...(outcome?.check?{check:outcome.check}:{}),...extra,});
  if(s.logs.length>250)s.logs.shift();
- if(s.presentation&&(animation||rolls.length||/moves|guards|aims|runs|restores/.test(text))){
+ if(s.presentation&&(animation||rolls.length||(/moves|guards|aims|runs|restores/.test(text)&&chimeStage(s)==='road'))){
   s.presentation.push({...(s.tactical?{tactical:structuredClone(s.tactical)}:{}),mode:s.mode,turn:structuredClone(s.turn),actorId:speaker,sceneId:s.sceneId,party:structuredClone(s.party),enemies:structuredClone(s.enemies),log:structuredClone(s.logs.at(-1)!)});
  }
 }
@@ -134,6 +140,10 @@ export function createSave(input:CreateSaveRequest):Save{
  s.party[0]!.raceId=input.raceId??"human";
  s.party[1]!.raceId=input.companions?.mira.raceId??"elf";
  s.party[2]!.raceId=input.companions?.oren.raceId??"dwarf";
+ if(input.campaign==='seventh-chime'){
+  s.chime={visits:[]};
+  log(s,publicSave(s).scene.description,'dm',[],'authored');
+ }
  s.logs.forEach(entry=>{
   entry.revision=0;
  });
@@ -164,6 +174,14 @@ function placeExplorationParty(s:Save,leader:Actor,anchor:[number,number]){
 }
 export const wantsCompanionPlans=(s:Save,actionId:string)=>s.mode==='combat'&&(!s.tactical||s.party.some(a=>a.id===s.turn?.actorId&&a.id!=='hero'&&a.hp>0))&&!s.flags.retreatRequested&&['end_turn','continue','tactical:auto'].includes(actionId);
 export const sceneTitle=(id:SceneId)=>baseScenes[id].title;
+/** A detour shares its parent room's id. Show the actual page in the save list
+ * without cloning the entire party, log or set of tactical frames. */
+export function adventureTitle(s:Save){
+ if(!s.chime)return sceneTitle(s.sceneId);
+ const scene={...baseScenes[s.sceneId]};
+ projectChime(s,scene);
+ return 'The Seventh Chime · '+scene.title;
+}
 // Authored interaction anchors stay inside each room's walkable approach area.
 // In the hall, inspection never steps across the unresolved pressure-plate line.
 function approachTarget(s:Save,option:ActionOption){
@@ -172,7 +190,7 @@ function approachTarget(s:Save,option:ActionOption){
  if(!entity)return;
  const leader=s.party.find((a)=>a.id===(option.actorId??"hero")&&a.hp>0)??s.party.find((a)=>a.hp>0);
  if(!leader)return;
- const x=Math.max(-2.3,Math.min(2.3,entity.position[0]));
+ const x=Math.max(-2.3,Math.min(2.3,s.chime&&entity.id==='evidence'?evidenceX:entity.position[0]));
  let z=Math.max(-2.3,Math.min(2.8,entity.position[1]-1.2));
  if(s.sceneId==="hall"&&!s.flags.trapSpent)z=Math.min(z,-1.2);
  if(s.tactical){ placeExplorationParty(s,leader,[x,z]); return; }
@@ -182,6 +200,7 @@ function approachTarget(s:Save,option:ActionOption){
 }
 export function legalActions(s:Save):ActionOption[]{ return offeredActions(s).map(a=>withOdds(s,a)); }
 function offeredActions(s:Save):ActionOption[]{
+ if(chimeStage(s)!=='road')return chimeActions(s);
  const actions=[...baseActions(s),...checkInActions(s),...counterweightActions(s),...parleyActions(s),...scritActions(s),...indexActions(s),...infirmaryActions(s),...courierActions(s),...inkActions(s)];
  return s.tactical?[...actions.filter(a=>a.id!=='rest'&&a.id!=='exp_rest'&&!a.id.startsWith('campheal:')&&a.id!=='potion'),...logisticsActions(s),...advancementActions(s),...questActions(s),...sideActions(s),...explorationHealingActions(s)]:actions;
 }
@@ -234,40 +253,47 @@ function baseActions(s:Save):ActionOption[]{
  if(expedition){
   const prefix=s.sceneId;
   const effects=campaignEffects(prefix,f);
-  const dc=expedition.dc-effects.dcReduction;
+  const reduction=effects.dcReduction+chimeHelp(s),dc=expedition.dc-reduction;
   const defeated=!!f[`${prefix}:defendersDefeated`];
   if(!f[`${prefix}:resolved`])for(const help of availableConsequences(prefix,f))a.push(opt('exp_ally:'+help.id,help.label,help.arrival,'interact',help.name==='Mira'?'mira':'ally:'+help.id));
+  const meetings=meetingActions(s);
+  a.push(...meetings);
+  const clue=roomHeading(s)?.[0];
   const reading=f[`${prefix}:evidence`]?undefined:evidenceCheck(s);
   if(reading?.actor){
-   const terms=expeditionTerms(s,reading.actor,'insight',false),o=opt('exp_evidence','Examine the evidence',`One try. An Insight check, DC ${reading.dc}. ${f[`${prefix}:resolved`]?'Success reveals the whole clue; failure only part of it.':'Success reveals the clue and grants advantage on this room’s check; failure leaves only part of it.'}`,'inspect','evidence',reading.actor.id,reading.dc,
+   const terms=expeditionTerms(s,reading.actor,'insight',false),o=opt('exp_evidence',clue?'Inspect the '+clue.toLowerCase():'Examine the evidence',`One try. An Insight check, DC ${reading.dc}. ${f[`${prefix}:resolved`]?'Success reveals the whole clue; failure only part of it.':'Success reveals the clue and grants advantage on this room’s check; failure leaves only part of it.'}`,'inspect','evidence',reading.actor.id,reading.dc,
    'insight');
    o.check={...o.check!,modifier:terms.modifier,parts:terms.parts};
    a.push(o);
   }
-  if(!f[`${prefix}:talk`])a.push(opt('exp_talk','Hear your companions','Listen to the party’s personal response.','interact','encounter'));
+  if(!f[`${prefix}:talk`])a.push(opt('exp_talk',s.chime?'Listen to '+(expedition.voice.startsWith('Mira')?'Mira':'Oren'):'Hear your companions','Listen to the party’s personal response.','interact','encounter'));
   if(!f[`${prefix}:supplies`])a.push(opt('exp_supplies','Search the supplies',expeditionSupplyReward(s).description,'inspect','supplies'));
   if(!f[`${prefix}:resolved`]){
    const named=prefix==='archive-3'&&!!f['index:solved'],prepared=infirmaryPrepared(s),garden=inkPrepared(s),certain=defeated||named||prepared||garden;
    const fightable=!defeated&&(!s.tactical||!!CURATED_ENCOUNTERS[s.sceneId]),unused=availableConsequences(prefix,f).map(c=>`help from ${c.name.replace(/^The /,'the ')} offered here`);
-   const forgone=(choice:0|1)=>[...CAMPAIGN_CONSEQUENCES.filter(c=>c.source===prefix&&c.choice!==choice).map(c=>`help from ${c.name.replace(/^The /,'the ')} at ${baseScenes[c.target].title}`),...unused];
+   const guest=meetings.some(a=>a.id==='chime:meet:open')?roomGuest(s):undefined;
+   const conversation=guest?'your chance to speak with '+guest.name.replace(/^The /,'the '):'';
+   const forgone=(choice:0|1)=>[...CAMPAIGN_CONSEQUENCES.filter(c=>c.source===prefix&&c.choice!==choice).map(c=>`help from ${c.name.replace(/^The /,'the ')} at ${baseScenes[c.target].title}`),...unused,...(conversation?[conversation+(!choice&&!certain?' if the check succeeds':'')]:[])];
    const roller=roomRoller(s,expedition.challenge);
    if(defeated||(roller&&(named||prepared||garden||!f[`${prefix}:tried`])))a.push(opt('exp_choice:0',prepared?PREPARED_RESCUE_LABEL:garden?INK_RESCUE_LABEL:expedition.choice[0],closes(garden?'The lantern burns steadily and the pages are protected. Leave together without a check or destroying records.':prepared?'The cot is secured and the pocket drained. Rescue the medic without a check; his medicine remains with him.':named?'The catalogue preserves Ilyra’s name. Choose to restore it without another check.':defeated?'The defenders are defeated. Choose this outcome without another check.':`${checkPhrase(expedition.challenge)}, DC ${dc}. Evidence grants advantage. Failure costs health; the alternative remains available.`,
    [...(certain?[]:[`this option if the check fails${fightable?', unless you defeat the defenders':''}`]),...forgone(0)]),'interact',s.tactical&&prefix==='archive-2'?'ink-apprentice':s.tactical&&prefix==='archive-4'?'field-medic':s.tactical&&prefix==='archive-3'?'index-librarian':'encounter',certain?undefined:roller!.id,certain?undefined:dc,certain?undefined:expedition.challenge,!certain||forgone(0).length>0));
    const attempt=a.find(o=>o.id==='exp_choice:0');
    if(attempt?.check){
     const terms=expeditionTerms(s,roller!,expedition.challenge);
-    attempt.check={...attempt.check,modifier:terms.modifier,parts:terms.parts,...(terms.advantage?{advantage:'Evidence'}:{}),...(effects.dcReduction?{dcHelp:effects.dcReduction}:{})};
+    attempt.check={...attempt.check,modifier:terms.modifier,parts:terms.parts,...(terms.advantage?{advantage:'Evidence'}:{}),...(reduction?{dcHelp:reduction}:{})};
    }
    if(!prepared&&!garden)a.push(opt('exp_choice:1',expedition.choice[1],closes('Commit to this alternative and its consequences without a check.',forgone(1)),'interact',s.tactical&&prefix==='archive-2'?'ink-apprentice':s.tactical&&prefix==='archive-4'?'field-medic':s.tactical&&prefix==='archive-3'?'index-librarian':'encounter',undefined,undefined,undefined,forgone(1).length>0));
-   if(!defeated&&(!s.tactical||CURATED_ENCOUNTERS[s.sceneId]))a.push(opt('exp_fight','Confront the chamber’s defenders','Resolve the obstruction in turn-based combat, then choose the outcome.','attack',s.tactical&&prefix==='archive-3'?'index-sentinel':'encounter',undefined,undefined,undefined,true));
+   if(!defeated&&(!s.tactical||CURATED_ENCOUNTERS[s.sceneId]))a.push(opt('exp_fight','Confront the chamber’s defenders',closes('Resolve the obstruction in turn-based combat, then choose the outcome.',conversation?[conversation]:[],'Victory'),'attack',s.tactical&&prefix==='archive-3'?'index-sentinel':'encounter',undefined,undefined,undefined,true));
   }else{
    if(!f[`${prefix}:rest`])a.push(opt('exp_rest','Rest with your companions','Recover health and focus; the sheltered rest is available once.','rest','camp'));
-   a.push(opt('exp_next',EXPEDITION.at(-1)!.id===s.sceneId?'Finish the campaign':'Continue the descent','Travel onward. What you chose here goes with you.','move','encounter'));
+   const letter=offeredLetter(s);
+   if(letter)a.push(...chimeActions(s));
+   a.push(opt('exp_next',EXPEDITION.at(-1)!.id===s.sceneId?'Finish the campaign':'Continue the descent',closes('Travel onward. What you chose here goes with you.',letter?['Nell’s delivery at '+letter.title]:[]),'move','encounter',undefined,undefined,undefined,!!letter));
   }
   return a;
  }
  switch(s.sceneId){case"approach":
-  if(!f.tracks)inspect("tracks","tracks","Inspect tracks",10);
+  if(!f.tracks)inspect("tracks","tracks","Inspect tracks",10-chimeHelp(s));
   if(!f.rested&&s.party.every((x)=>x.rations>0)){ const lost=rationLoss(s,s.party.length); a.push(opt("rest","Rest at camp",closes("Consume one ration per character; fully restore health and focus. This takes a while.",lost),"rest","camp",undefined,undefined,undefined,lost.length>0,),); }
   a.push(opt("enter","Descend into the relay","Leave the camp and enter the counterweight hall.","move","entrance",),);
   break;
@@ -316,9 +342,10 @@ function movementAnchors(s:Save):[string,[number,number],string][]{
  return entries;
 }
 export function publicSave(s:Save):PublicSave{
- const{flags,attempts,sceneId,turnIndex,checkpointIds,plans,campaignId,...visible}=s;
+ const{flags,attempts,sceneId,turnIndex,checkpointIds,plans,campaignId,chime,...visible}=s;
  const scene=structuredClone(baseScenes[sceneId]);
  projectFork(s,scene);
+ projectObjective(s,scene);
  if(sceneId==='aftermath'&&flags.aftermathUnhurt)scene.description=UNHURT_AFTERMATH;
  if(s.tactical&&sceneId==='archive-3'){
   scene.bellIndex=bellIndexState(flags);
@@ -364,12 +391,16 @@ export function publicSave(s:Save):PublicSave{
   scene.description=flags.fed?'Scrit tends the shared meal. The guards have granted passage to the prison; the cook is willing to talk before you leave.':'The guards have lowered their spears and handed over the prison key. Scrit waits beside his thin pot of soup.';
   if(flags.fed){ const cook=scene.entities.find(e=>e.id==='scrit')!; cook.name='Scrit, camp cook'; cook.description='Scrit shares the donated food around the cookfire.'; }
  }
- if(s.mode==='combat')scene.entities=scene.entities.filter(e=>!['guards','vark'].includes(e.id));
+ if(s.mode==='combat'){
+  scene.entities=scene.entities.filter(e=>!['guards','vark'].includes(e.id));
+  if(s.chime)scene.objective=flags.retreatRequested?'Gather at the entrance. Each standing companion must reach it.':s.party[0].hp===0?'Let your companions act. They can still get you back on your feet.':s.tactical?'Hold the field. Move on the grid and use your action before ending the turn.':'Bring down the defenders or gather at the exit to retreat.';
+ }
  // Existing saves also retain the defeated guards, so this survives reloads without a migration.
  const guardsDefeated=flags.guardsDefeated||(sceneId==='cookfire'&&s.enemies.length>0&&s.enemies.every(e=>e.hp===0));
  if(sceneId==='cookfire'&&guardsDefeated){ scene.entities=scene.entities.filter(e=>!['scrit','guards'].includes(e.id)); scene.description='The guards have fallen. Scrit has fled deeper into the relay. The passage to the prison is clear.'; scene.objective='Continue through the open prison passage.'; }
- const recap=campaignRecap(s),chapters=chapterRecaps(s);
- return{...structuredClone(visible),tacticalProposal:tacticalProposal(s),...(s.tactical?{logistics:structuredClone(logisticsFor(s)),quests:questProgress(s)}:{}),scene,...(recap?{recap}:{}),...(chapters?.length?{chapterRecaps:chapters}:{}),actions:legalActions(s),checkpoints:checkpointIds,};
+ const recap=campaignRecap(s),chapters=chapterRecaps(s),journey=projectChime(s,scene);
+ if(journey?.stage==='road')placeGuest(s,scene);
+ return{...structuredClone(visible),tacticalProposal:tacticalProposal(s),...(s.tactical?{logistics:structuredClone(logisticsFor(s)),quests:questProgress(s)}:{}),scene,...(journey?{journey}:{}),...(recap?{recap}:{}),...(chapters?.length?{chapterRecaps:chapters}:{}),actions:legalActions(s),checkpoints:checkpointIds,};
 }
 export function fact(s:Save,id:string,text:string){
  if(!s.facts.some((x)=>x.id===id)){
@@ -440,7 +471,7 @@ const roomRoller=(s:Save,attribute:keyof Actor["attributes"])=>attribute==="pres
 /** #95: examining the evidence is one Insight check by the sharpest eye, two below the room's own check (minimum 8). */
 export function evidenceCheck(s:Save){
  const room=playedRoom(s,s.sceneId)!;
- return{dc:Math.max(8,room.dc-campaignEffects(s.sceneId,s.flags).dcReduction-2),actor:bestMember(s,a=>expeditionTerms(s,a,"insight",false).modifier)};
+ return{dc:Math.max(8,room.dc-campaignEffects(s.sceneId,s.flags).dcReduction-chimeHelp(s)-2),actor:bestMember(s,a=>expeditionTerms(s,a,"insight",false).modifier)};
 }
 /** A missed reading keeps the clue's first sentence. */
 export function partialClue(clue:string){
@@ -514,6 +545,7 @@ function startCombat(s:Save,dice:Dice,advantage=false){
    maxHp:10+level*3+(room.enemy==='vark'&&i===0?12:0),defense:11+Math.floor(level/3),attributes:{might:2+Math.floor(level/3),agility:1,insight:0,presence:0},position:[(i-1)*2,2]as[number,number]}));
  }
  if(s.tactical){ s.enemies=encounterEnemies(s.sceneId,enemy('template'),campaignEffects(s.sceneId,s.flags).fewerEnemies,!!s.flags.alarm); if(!s.enemies.length)throw new GameError(422,'NO_ENCOUNTER','There is no fight to start in this room.'); startTacticalCombat(s,dice); return; }
+ if(s.chime&&room)nameDefenders(room,s.enemies);
  const rolls=[...s.party,...s.enemies].map((a)=>{
   const r=rollD20(dice,a.attributes.agility,"Initiative",advantage&&a.side==="party",);
   log(s,`${a.name} rolls initiative ${r.total}.`,a.id,[r]);
@@ -658,7 +690,9 @@ export function applyAction(original:Save,id:string,dice:Dice):Save{
 }
 const PREFIX_RESOLVERS:ReadonlyArray<readonly[string,(s:Save,id:string,dice:Dice)=>Save]>=[['ink:',resolveInk],['courier:',resolveCourier],['infirmary:',resolveInfirmary],['index:',resolveIndex],['scrit:',resolveScrit],['parley:',resolveParley],['counterweight:',resolveCounterweight],['checkin:',resolveCheckIn],['recover:',resolveExplorationHealing],['side:',resolveSide],['quest:',
 declineQuest],];
+function finishCampaign(s:Save){s.mode='complete';s.ending=endingText(s);log(s,'The descent is complete. Your choices remain in the journal.','dm',[],'authored');}
 function resolveAction(original:Save,id:string,dice:Dice):Save{
+ if(id.startsWith('chime:')||chimeStage(original)!=='road')return resolveChime(original,id,dice,s=>publicSave(s).scene.description,finishCampaign);
  for(const[prefix,resolve]of PREFIX_RESOLVERS)if(id.startsWith(prefix))return resolve(original,id,dice);
  if(original.tactical&&id.startsWith('advance:'))return applyAdvancement(original,id);
  if(original.tactical&&(id.startsWith('gear:')||id.startsWith('camp:')))return applyLogistics(original,id,dice);
@@ -756,7 +790,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     roller=roomRoller(s,room.challenge)!;
     const terms=expeditionTerms(s,roller,room.challenge);
     const r=rollD20(dice,terms.modifier,room.choice[0],terms.advantage);
-    const dc=room.dc-campaignEffects(prefix,f).dcReduction;
+    const dc=option.check!.dc;
     success=r.total>=dc;
     log(s,`${roller.name}: ${room.choice[0]} ${success?'succeeded':'failed'} (${r.total} vs DC ${dc}).`,roller.id,[r],'rules',undefined,undefined,{prose:success?room.outcomes[choice]:roller.id==='hero'?'The attempt fails and leaves you hurt. You can choose the alternative or confront the defenders.':`The attempt fails and leaves ${roller.name} hurt. You can choose the alternative or confront the defenders.`,
      check:outcomeCheck('check',roller.id,room.challenge,r,dc,success,{advantage:terms.advantage})});
@@ -774,8 +808,9 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     log(s,`The attempt costs ${roller.id==='hero'?'':`${roller.name} `}${r.total} health. You can choose the alternative or confront the defenders.`,roller.id,[r]);
    }
   }else if(kind==='exp_next'){
+   if(s.chime&&offeredLetter(s))(s.chime.post??={}).closed=true;
    const next=EXPEDITION[EXPEDITION.findIndex(r=>r.id===s.sceneId)+1];
-   if(next)enterScene(s,next.id);else{ s.mode='complete'; s.ending=endingText(s); log(s,'The descent is complete. Your choices remain in the journal.','dm',[],'authored'); }
+   if(next)enterScene(s,next.id);else finishCampaign(s);
   }
   creditCheckXp(s,original);
   return stamp(s);
@@ -832,7 +867,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
  }else if(kind==="campheal")heal(s,a,s.party.find((x)=>x.id===id.split(":")[2])!,dice);else if(kind==="potion")heal(s,h,h,dice,true);else switch(s.sceneId){case"approach":
   if(kind==="tracks"){
    s.attempts.push(id);
-   if(check(s,dice,a,"insight",10,"inspect","Read the tracks",{pass:CAPTIVES,fail:"The trampled mud keeps its secrets."})){ f.tracks=true; fact(s,"captives",CAPTIVES); }
+   if(check(s,dice,a,"insight",option.check!.dc,"inspect","Read the tracks",{pass:CAPTIVES,fail:"The trampled mud keeps its secrets."})){ f.tracks=true; fact(s,"captives",CAPTIVES); }
   }else if(kind==="rest"){
    s.party.forEach((a)=>{
     a.rations--;

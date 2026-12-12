@@ -2,6 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,readdirSync,statSync} from 'node:fs';
 import {resolve,relative,sep,dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
 import {createSave,publicSave,type Save} from '../server/game.js';
 import {ENDINGS} from '../server/playstyle.js';
 import {ENDING_IDS} from '../shared/endings.js';
@@ -51,8 +52,8 @@ test('#69 endings found survive a reload, in a fixed order, without naming locke
  const reloaded={getItem:(k:string)=>new Map(map).get(k)??null,setItem:()=>{}};
  assert.deepEqual(readFound(reloaded),[{id:'open-relay',title:'The Open Relay'},{id:'iron-watch',title:'The Iron Watch'}]);
  const slots=endingSlots(readFound(reloaded));
- assert.deepEqual(slots.map(s=>s.found),[true,false,false,true]);
- assert.deepEqual(slots.filter(s=>!s.found),[{found:false},{found:false}],'a locked slot carries no id or title');
+ assert.deepEqual(slots.map(s=>s.found),[true,false,false,true,...Array(ENDING_IDS.length-4).fill(false)]);
+ assert.deepEqual(slots.filter(s=>!s.found),Array.from({length:ENDING_IDS.length-2},()=>({found:false})),'a locked slot carries no id or title');
  map.set(ENDINGS_FOUND_KEY,'{not json');assert.deepEqual(readFound(store),[]);
  map.set(ENDINGS_FOUND_KEY,JSON.stringify([{id:'secret-ending',title:'?'},{id:'broken-chain'},{id:'long-way-home',title:'The Long Way Home'}]));
  assert.deepEqual(readFound(store),[{id:'long-way-home',title:'The Long Way Home'}],'unknown and untitled entries are dropped');
@@ -60,7 +61,7 @@ test('#69 endings found survive a reload, in a fixed order, without naming locke
  assert.deepEqual(recordFound(refusing,{id:'broken-chain',title:'The Broken Chain'}),[{id:'broken-chain',title:'The Broken Chain'}],'storage that refuses still shows this ending');
 });
 
-const root=resolve(dirname(new URL(import.meta.url).pathname),'..'),pub=resolve(root,'public');
+const root=resolve(dirname(fileURLToPath(import.meta.url)),'..'),pub=resolve(root,'public');
 const walk=(dir:string):string[]=>readdirSync(dir).flatMap(n=>{const p=resolve(dir,n);return statSync(p).isDirectory()?walk(p):[p];});
 const shipped=walk(resolve(pub,'assets')).map(p=>relative(pub,p).split(sep).join('/'));
 const manifests=shipped.filter(p=>p.endsWith('/manifest.json')).map(path=>({path,json:JSON.parse(readFileSync(resolve(pub,path),'utf8'))}));

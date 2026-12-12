@@ -28,10 +28,16 @@ function spotFor(selector:string|null,pad=6):Spot|null{
  return {top:r.top-pad,left:r.left-pad,width:r.width+pad*2,height:r.height+pad*2,edge:(el.closest('.actions-panel')??el).getBoundingClientRect().left-6};
 }
 
-export default function Onboarding({sample,onClose}:{sample:ReturnType<typeof oddsSample>;onClose:()=>void}){
+const chimeSteps=(sample:ReturnType<typeof oddsSample>):Step[]=>[
+ {title:'Follow the letter',target:'.chime-scene',narrow:null,body:<>At the start of each chapter, choose a detour with Nell or stay on the main road. The roads meet again, but the people you help will remember you.</>},
+ {title:'Two things to save',target:'.chime-choices',narrow:null,body:<>Take one reward for certain or roll a twenty-sided die for both. Light three lanterns or collect three testimonies to change the last bell. Your journal keeps count. Press <kbd>J</kbd> to open it.</>},
+ {title:'Ask your friends',target:null,body:<>Mira lets you roll twice and keep the better die. Oren can rescue someone on a miss. Choose one helper before you roll. Click a choice or press its number to see what it costs.</>},
+ {...steps(sample)[2],target:null,title:'Beat the difficulty',body:<>Add your bonus to the die. Match or beat the difficulty (DC) to succeed. Once a roll lands, it stands. Back on the main road, read with <kbd>Space</kbd> and check the map with <kbd>M</kbd>.</>},
+];
+export default function Onboarding({sample,onClose,chime=false}:{chime?:boolean;sample:ReturnType<typeof oddsSample>;onClose:()=>void}){
  const [step,setStep]=useState(0),[spot,setSpot]=useState<Spot|null>(null);
  const card=useRef<HTMLElement>(null);useModal(card,{onClose,initial:'[data-autofocus]'});
- const narrow=useNarrow(),STEPS=steps(sample),current=STEPS[step]!,last=step===STEPS.length-1,target=narrow&&current.narrow!==undefined?current.narrow:current.target;
+ const narrow=useNarrow(),STEPS=chime?chimeSteps(sample):steps(sample),current=STEPS[step]!,last=step===STEPS.length-1,target=narrow&&current.narrow!==undefined?current.narrow:current.target;
  // Back disappears on the first step: focus it left behind moves to Next, so Enter keeps going.
  useEffect(()=>{const el=card.current;if(el&&!el.contains(document.activeElement))el.querySelector<HTMLElement>('[data-autofocus]')?.focus({preventScroll:true});},[step]);
  useLayoutEffect(()=>{const place=()=>setSpot(spotFor(target,current.pad));place();addEventListener('resize',place);return()=>removeEventListener('resize',place);},[target,current.pad]);

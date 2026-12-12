@@ -1,3 +1,7 @@
+import StudioProp from '../StudioProp';
+import {StoneSlabs} from './StoneSurface';
+import {CrossingFloor} from './CrossingFloor';
+import type {Journey} from '../../shared/journey';
 import {fixed,slabs} from './parts';
 import {useEffect,useMemo,useRef,type ReactNode} from 'react';
 import {useFrame} from '@react-three/fiber';
@@ -46,7 +50,7 @@ function Embers({count,color='#ff9a4a',speed=.35,size=.09,reduced}:{count:number
 }
 /** Floor: kit tiles across the room (receive shadows, cast none) plus the dark cavern ground beyond. */
 const grid12=slabs(1.2,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j}),cobbles=slabs(.6,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j}),brokenGrid=slabs(1.2,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j,pick:(i,j)=>rand(i*7+j*13)>.12}),ashPits=slabs(1.2,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j,pick:(i,j)=>rand(i*7+j*13)<=.12}).map(p=>[p[0],-.16,p[2],p[3],p[4],p[5]] as Part),checkA=slabs(1.2,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j,pick:(i,j)=>(i+j)%2===0}),checkB=slabs(1.2,{gap:.05,jitter:.02,seed:(i,j)=>i*31+j,pick:(i,j)=>(i+j)%2!==0});
-function Floor({parts,color,jitter=.22,ground:groundColor='#1d1714'}:{parts:Part[];color:string;jitter?:number;ground?:string}){return <><mesh geometry={ground} material={mat(groundColor,1)} position={[0,-.12,0]} receiveShadow raycast={noRaycast}/><Instances parts={parts} color={color} jitter={jitter} shadow={false}/>{parts===brokenGrid&&<Instances parts={ashPits} color="#4d4741" jitter={.15} shadow={false}/>}</>;}
+function Floor({parts,color,jitter=.22,ground:groundColor='#1d1714'}:{parts:Part[];color:string;jitter?:number;ground?:string}){return <><mesh geometry={ground} material={mat(groundColor,1)} position={[0,-.12,0]} receiveShadow raycast={noRaycast}/><StoneSlabs parts={parts} color={color} jitter={jitter} shadow={false}/>{parts===brokenGrid&&<Instances parts={ashPits} color="#4d4741" jitter={.15} shadow={false}/>}</>;}
 const plankGrid:Part[]=[-7,-5,-3,-1,1,3,5,7].flatMap(x=>[-7,-5,-3,-1,1,3,5,7].map((z,i)=>[x,-.07,z,2,1.1,2,i%2?0:Math.PI] as Part));
 
 // ── 1 · The Cinder Gate: the toll wall and its gate, a cold furnace beyond, the refugee queue along the east rope ──
@@ -335,4 +339,18 @@ function Rootlift({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
 }
 
 const ROOMS:Record<string,(p:{ctx:RoomCtx;reduced:boolean})=>ReactNode>={'market-1':CinderGate,'market-2':GlassblowerStall,'market-3':BoneAuction,'market-4':WellUnderForge,'market-5':EmberTheatre,'market-6':FurnaceHeart,'market-7':CouncilOfThree,'market-8':Rootlift};
-export default function AshMarket({scene,save,reduced}:RoomProps){const Room=ROOMS[scene]??CinderGate;return <Room key={scene} ctx={{save,scene}} reduced={reduced}/>;}
+export default function AshMarket({scene,save,reduced}:RoomProps){if(save?.journey&&save.journey.stage!=='road')return <MarketCrossing journey={save.journey} reduced={reduced}/>;const Room=ROOMS[scene]??CinderGate;return <Room key={scene} ctx={{save,scene}} reduced={reduced}/>;}
+
+function MarketCrossing({journey:{location}}:{journey:Journey;reduced:boolean}){
+ const kiln=location==='kiln',mint=location==='mint';
+ return <>
+  <CrossingFloor/>
+  {kiln?<>
+   <StudioProp slot="furnace-heart-body" height={2.67} position={[0,.1,-4.18]} rotation={-1.42}/>
+   <pointLight position={[0,1.21,-3.13]} color="#ff7724" intensity={14} distance={4}/>
+   <pointLight position={[.12,.43,-2.68]} color="#ffcb54" intensity={6} distance={4}/>
+  </>:mint?<pointLight color="#ffb240" position={[0,1.42,-1.92]} intensity={9} distance={5}/>:<StudioProp slot="market-auction-lectern" position={[0,0,-2.66]} height={1.26} rotation={-1.12}/>}
+  {location&&<StudioProp slot="glassblower-cracked-lamp" position={[1.94,0,-.68]} height={.68} rotation={.47}/>}
+  <pointLight position={[2.21,.61,-.43]} color="#ffb146" intensity={5.4} distance={5}/>
+ </>;
+}

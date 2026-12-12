@@ -1,3 +1,8 @@
+import {Float,Sparkles} from '@react-three/drei';
+import StudioProp from '../StudioProp';
+import {StoneSlabs} from './StoneSurface';
+import {CrossingFloor} from './CrossingFloor';
+import type {Journey} from '../../shared/journey';
 import {fixed,thin,wallRow,wallColumn,slabs} from './parts';
 import {useEffect,useMemo,useRef,type ReactNode} from 'react';
 import {useFrame} from '@react-three/fiber';
@@ -15,7 +20,7 @@ const A={bed:'/assets/env/kaykit-archive/bed_frame.glb',grate:'/assets/env/kayki
 const G={obelisk:'/assets/env/kenney-graveyard-descent/pillar-obelisk.glb',plaque:'/assets/env/kenney-graveyard-descent/gravestone-wide.glb',broken:'/assets/env/kenney-graveyard-descent/gravestone-broken.glb',square:'/assets/env/kenney-graveyard-descent/pillar-square.glb',column:'/assets/env/kenney-graveyard-descent/column-large.glb',altar:'/assets/env/kenney-graveyard-descent/altar-stone.glb',brazier:'/assets/env/kenney-graveyard-descent/fire-basket.glb',lantern:'/assets/env/kenney-graveyard-descent/lantern-candle.glb',urn:'/assets/env/kenney-graveyard-descent/urn-round.glb',debris:'/assets/env/kenney-graveyard-descent/debris.glb'};
 
 // ── Materials: shared per key, like kit mat() ──
-/** Static emissive: seams, crystals and tuning stones. Nothing here pulses. */
+/** Static emissive materials for seams, crystals and tuning stones. */
 const glow=(color:string,emissive:string,intensity=1,opacity=1)=>cached(['glow',color,emissive,intensity,opacity].join(),()=>new THREE.MeshStandardMaterial({color,emissive,emissiveIntensity:intensity,roughness:.3,metalness:.1,transparent:opacity<1,opacity,depthWrite:opacity>=1}));
 const lit=(color:string,opacity=1)=>cached(['lit',color,opacity].join(),()=>new THREE.MeshBasicMaterial({color,transparent:opacity<1,opacity,depthWrite:opacity>=1}));
 const beam=(color:string,opacity:number)=>cached(['beam',color,opacity].join(),()=>new THREE.MeshBasicMaterial({color,transparent:true,opacity,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending}));
@@ -47,7 +52,7 @@ function Floor({parts,color,seam,base='#0c0a10',jitter=.16,extent=8.4,roughness=
  const w=extent*2+1.2;
  return <><mesh geometry={ground} material={mat(base,1)} position={[0,-.24,0]} receiveShadow raycast={noRaycast}/>
   {seam&&<mesh geometry={plane} material={lit(seam)} position={[0,-.15,0]} scale={[w,1,w]} raycast={noRaycast}/>}
-  <Instances parts={parts} color={color} jitter={jitter} roughness={roughness} metalness={metalness} shadow={false}/></>;
+  <StoneSlabs parts={parts} color={color} jitter={jitter} roughness={roughness} metalness={metalness} shadow={false}/></>;
 }
 /** Raw cavern rock: tall behind (−z) and west (−x), low east (+x) and south (+z). `gap` keeps the back clear for the room's landmark. */
 function cavern(seed:number,{back=-7.6,gap=[0,0] as [number,number],tall=1,west=-7.4,east=6.6,south=6.6,low=1}={}):Part[]{
@@ -317,27 +322,111 @@ const hbFractures=lines([...crack(-3.2,-9.4,.5,6,6,701),...crack(3.4,-9.6,-.4,6.
 const hbBulges:Part[]=Array.from({length:9},(_,i)=>{const a=i/9*Math.PI*2+.3;return [HOLLOW[0]+Math.cos(a)*3.1,.1,HOLLOW[1]+Math.sin(a)*3.1,.5+rand(i)*.5,.45+rand(i+1)*.5,.5+rand(i+2)*.4,a] as Part;});
 const hbStalactites:Part[]=Array.from({length:22},(_,i)=>{const x=-12+rand(i+700)*24,z=-8-rand(i+710)*12;return [x,10.5,z,.35+rand(i+720)*.4,2.5+rand(i+730)*3.5,.35+rand(i+720)*.4,rand(i)*3,Math.PI] as Part;});
 const hbRock=cavern(701,{back:-19.5,gap:[-9,9],tall:1.8,west:-9.8});
-const voidMat=new THREE.MeshStandardMaterial({color:'#040208',emissive:'#3a0f5c',emissiveIntensity:.9,roughness:.12,metalness:.85});
-function HeartBelow({room}:{room:RoomCtx;reduced:boolean}){
+// The hollow has two light sources. The six stones feed a warm circuit in
+// the floor. Cold threads turn around a lightless centre on the curved shell.
+// Both are cheap local effects, with no second scene render or post-processing.
+const voidMat=new THREE.MeshStandardMaterial({color:'#211432',roughness:.35,metalness:.62});
+const heartVert=`
+ varying vec3 outward;
+ varying vec3 eye;
+ void main(){
+  vec4 point=modelViewMatrix*vec4(position,1.);
+  outward=normalMatrix*normal;
+  eye=-point.xyz;
+  gl_Position=projectionMatrix*point;
+ }`;
+const heartFrag=`
+ uniform float phase;
+ varying vec3 outward;
+ varying vec3 eye;
+ void main(){
+  vec3 v=normalize(eye);
+  vec3 n=normalize(outward);
+  vec3 right=normalize(cross(vec3(0.,1.,0.),v));
+  vec2 uv=vec2(dot(n,right),dot(n,cross(v,right)));
+  float r=length(uv);
+  float a=atan(uv.y,uv.x+.00001);
+  float theta=a*3.0-r*14.+phase*.7;
+  float current=sin(theta+sin(a*5.+phase-r*17.)*.56+sin(a*10.-r*21.)*.12);
+  float edge=.47+current*.056;
+  float strands=sin(r*56.-a*5.+current*3.-phase);
+  float corona=exp(-abs(r-edge)*21.);
+  float rim=pow(1.-max(dot(n,v),0.),3.);
+  float stream=smoothstep(.4,.5,r)*(.5+.5*strands)*(.6+.4*current);
+  vec3 c=vec3(.007,.002,.025);
+  c+=vec3(.24,.055,.66)*smoothstep(.4,.85,r);
+  c+=vec3(.2,.55,1.2)*stream;
+  c+=vec3(1.9,.97,.63)*corona;
+  c+=vec3(.64,.35,.92)*rim;
+  gl_FragColor=vec4(c,1.);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+ }`;
+const sealVert=`
+ varying vec2 p;
+ void main(){p=uv*2.-1.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`;
+const sealFrag=`
+ varying vec2 p;
+ float line(float d,float w){
+  return 1.-smoothstep(w,w+max(fwidth(d)*.85,.002),abs(d));
+ }
+ void main(){
+  float r=length(p),a=atan(p.y,p.x+.00001);
+  float t=mod(a+.5235988,1.0471976)-.5235988;
+  vec2 q=vec2(cos(t),sin(t))*r;
+  float stroke=line(r-.42,.003)+line(r-.505,.002)+line(r-.47,.001)*smoothstep(.3,.46,cos(36.*a));
+  stroke+=line(abs(q.x-.50)+abs(q.y)*1.6-.09,.004);
+  stroke+=line(q.y,.001)*smoothstep(.56,.67,q.x)*(1.-smoothstep(.67,.92,q.x));
+  stroke+=line(r-.91,.002)*smoothstep(.1,.5,cos(a*6.));
+  float halo=exp(-abs(r-.46)*13.);
+  vec3 light=vec3(1.,.61,.20)*stroke+vec3(.11,.045,.22)*halo;
+  gl_FragColor=vec4(light,1.);
+  #include <colorspace_fragment>
+ }`;
+function HollowLight({reduced}:{reduced:boolean}){
+ const phase=useMemo(()=>({phase:{value:0}}),[]);
+ useFrame((_,delta)=>{if(!reduced)phase.phase.value+=Math.min(delta,.06);});
+ return <>
+  <mesh position={[HOLLOW[0],.92,HOLLOW[1]]} scale={[2.55,2.23,2.55]} raycast={noRaycast}>
+   <sphereGeometry args={[1,48,32]}/>
+   <shaderMaterial uniforms={phase} vertexShader={heartVert} fragmentShader={heartFrag}/>
+  </mesh>
+  <mesh position={[0,.022,0]} rotation-x={-Math.PI/2} raycast={noRaycast}>
+   <planeGeometry args={[7.6,7.6]}/>
+   <shaderMaterial vertexShader={sealVert} fragmentShader={sealFrag} depthWrite={false} transparent blending={THREE.AdditiveBlending}/>
+  </mesh>
+  <group position={[0,1.15,HOLLOW[1]]}>
+   {[-1,1].map(sign=><Spin key={sign} position={[0,0,0]} speed={sign*.14} axis="y" reduced={reduced}>
+    <mesh rotation={[1.2,0,sign*.72]} material={beam(sign===1?'#9ac4ff':'#ffe3ac',.82)} raycast={noRaycast}>
+     <torusGeometry args={[3.32,.026,5,80]}/>
+    </mesh>
+   </Spin>)}
+   {!reduced&&<Sparkles position={[0,1,0]} count={100} size={4.2} speed={.42} opacity={.93} color="#ffdfa4" scale={[9,5,8]}/>}
+  </group>
+ </>
+}
+function HeartBelow({room,reduced}:{room:RoomCtx;reduced:boolean}){
  return <>
   <Floor parts={slabs(1.2,{gap:.07,jitter:.015,seed:(i,j)=>i*31+j*7})} color="#25212b" seam="#5a1a50" base="#09070c" jitter={.14} roughness={.6}/>
   <group>
    <Instances parts={hbCircuit} color="#ffe9a8" material={lit('#ffe6a0')} shadow={false}/><Instances parts={hbFractures} color="#c070ff" material={lit('#b45cff',.85)} shadow={false}/>
-   <mesh position={[0,.006,0]} rotation={[-Math.PI/2,0,0]} material={lit('#ffe6a0',.85)} raycast={noRaycast}><ringGeometry args={[1.55,1.66,48]}/></mesh>
+   <HollowLight reduced={reduced}/>
    {/* The hollow: black, rimmed in violet, with the force bulging up through it. */}
    <mesh position={[HOLLOW[0],-.2,HOLLOW[1]]} geometry={plane} rotation={[0,0,0]} scale={[7.4,1,7.4]} material={lit('#000000')} raycast={noRaycast}/>
    <mesh position={[HOLLOW[0],-.19,HOLLOW[1]]} rotation={[-Math.PI/2,0,0]} material={lit('#b05cff')} raycast={noRaycast}><ringGeometry args={[3.5,3.68,64]}/></mesh>
    <mesh position={[HOLLOW[0],-.19,HOLLOW[1]]} rotation={[-Math.PI/2,0,0]} material={lit('#5a1f8a',.8)} raycast={noRaycast}><ringGeometry args={[4.1,4.2,64]}/></mesh>
    <Instances parts={hbStalactites} geometry={geo.cone} color="#2a2430" flat jitter={.2} shadow={false}/>
-   {hbPylonAt.map(([x,z],i)=><mesh key={i} position={[x,2.9,z]} rotation={[0,i,0]} scale={[.42,.6,.42]} geometry={shard} material={lit(STONE_COLOURS[i])} raycast={noRaycast}/>)}
+   {hbPylonAt.map(([x,z],i)=><Spin key={i} position={[x,2.9,z]} speed={.33} axis="y" reduced={reduced}>
+    <mesh rotation-y={i} scale={[.42,.6,.42]} geometry={shard} material={glow(STONE_COLOURS[i],STONE_COLOURS[i],.58)} raycast={noRaycast}/>
+    <mesh rotation-x={1.24} material={beam(STONE_COLOURS[i],.58)} raycast={noRaycast}><torusGeometry args={[.56,.021,5,32]}/></mesh>
+   </Spin>)}
   </group>
   <group userData={{blocksLabels:true}}>
    <Cavern room={room} parts={hbRock} color="#221d27"/>
-   <mesh position={[HOLLOW[0],.2,HOLLOW[1]]} scale={[2.7,1.9,2.7]} geometry={orb} material={voidMat} castShadow raycast={noRaycast}/>
    <Instances parts={hbBulges} geometry={geo.rock} color="#07050b" material={voidMat}/>
    <SolidKit ctx={room} url={G.square} parts={hbPylons} material={mapTint('/assets/env/kenney-graveyard-descent/Textures/colormap.png','#4a4258',.9)} radius={p=>.17*Math.min(p[3],p[5])}/>
   </group>
-  <Light position={[HOLLOW[0],1.8,HOLLOW[1]]} color="#b45cff" intensity={40} distance={18}/><Light position={[0,3.4,-8.6]} color="#ffd27a" intensity={26} distance={13}/><Light position={[-3,2.6,-2]} color="#9a6ad0" intensity={6} distance={9}/><Light position={[4,4,2]} color="#c8a0e8" intensity={4} distance={12}/>
+  <Light position={[HOLLOW[0],1.8,HOLLOW[1]]} color="#b45cff" intensity={40} distance={18}/><Light position={[0,3.4,-8.6]} color="#ffd27a" intensity={26} distance={13}/><Light position={[-3,3,-2]} color="#69aaff" intensity={25} distance={10}/><Light position={[4,3,2]} color="#ffb463" intensity={22} distance={10}/>
  </>;
 }
 
@@ -402,4 +491,26 @@ function FirstMorning({room,reduced}:{room:RoomCtx;reduced:boolean}){
 // ── Rooms by number ──
 const ROOMS:Record<number,(p:{room:RoomCtx;reduced:boolean})=>ReactNode>={1:FoundersDescent,2:AbandonedWatch,3:EngineOfHunger,4:LastLivingKeeper,5:FractureGallery,6:SixthStone,7:HeartBelow,8:FirstMorning};
 /** The eight Last Descent rooms, chosen by scene id. */
-export default function LastDescent({scene,save,reduced}:RoomProps){const Room=ROOMS[Number(scene.split('-')[1])]??FoundersDescent;return <Room key={scene} room={{save,scene}} reduced={reduced}/>;}
+export default function LastDescent({scene,save,reduced}:RoomProps){if(save?.journey&&save.journey.stage!=='road')return <DepthCrossing journey={save.journey} reduced={reduced}/>;const Room=ROOMS[Number(scene.split('-')[1])]??FoundersDescent;return <Room key={scene} room={{save,scene}} reduced={reduced}/>;}
+
+function DepthCrossing({journey:{location,stage,stop},reduced}:{journey:Journey;reduced:boolean}){
+ if(stop==='observatory')return <><CrossingFloor/><Light position={[0,3.4,-2.18]} color="#ffd678" intensity={8}/></>;
+ return <>
+  <CrossingFloor/>
+  {stage==='vow'?<Light position={[0,2.65,-3.15]} color="#ffda79" intensity={9}/>:location==='hearth'?
+   <Light position={[-1.3,1.7,-2.39]} color="#ff993e" intensity={9}/>:
+   location==='foundry'?<>
+    <StudioProp slot="briarwatch-bell" height={2.45} rotation={-.62} position={[0,.63,-4.18]}>
+     <group position={[0,1.85,-4.11]} scale={1.6}><mesh geometry={geo.bell} material={mat('#c29659',.43,.58)}/></group>
+    </StudioProp>
+    <Instances parts={chain(0,-4.15,2.89,6.1)} geometry={geo.link} color="#b68757"/>
+    {[-1,1].map(x=><Light key={x} position={[x*1.87,1.33,-1.17]} color="#ff823a" intensity={11}/>)}
+    {!reduced&&<Sparkles count={40} position={[0,1.13,-2.08]} scale={[5.4,2,3]} color="#ffb55b" size={3.8} speed={.55}/>}
+   </>:<>
+    <Float speed={reduced?0:1.5} floatIntensity={.5} rotationIntensity={.35}>
+     <StudioProp slot="resonance-seal" height={1.61} position={[0,1.28,-3.84]} rotation={-1.48}/>
+    </Float>
+    <Light position={[.49,1.86,-2.87]} color="#83cbff" intensity={7}/>
+   </>}
+ </>;
+}

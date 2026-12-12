@@ -6,7 +6,7 @@ export interface Credit {section:CreditSection;work:string;author:string;licence
 export interface ManifestSource {path:string;json:unknown;}
 /** Manifests without a pack title of their own; an entry's own work overrides it. */
 const WORKS:Record<string,string>={'assets/quaternius':'RPG Character Pack','assets/expansion':'Dungeon props (Poly Pizza)','assets/portraits':'Painted portraits'};
-const SECTIONS:Record<string,CreditSection>={'assets/quaternius':'Characters','assets/kaykit':'Characters','assets/expansion':'Props','assets/portraits':'Portraits'};
+const SECTIONS:Record<string,CreditSection>={'assets/quaternius':'Characters','assets/kaykit':'Characters','assets/expansion':'Props','assets/portraits':'Portraits','assets/illustrations':'Environments'};
 
 /** One spelling per licence: CC0 variants become "CC0 1.0", CC-BY-4.0 becomes "CC BY 4.0", QAL-1.0 is spelled out; anything else is kept. */
 export const licenceLabel=(raw:string)=>/\bCC0\b/.test(raw)?'CC0 1.0':/^CC[- ]BY[- ]4\.0$/.test(raw)?'CC BY 4.0':raw==='QAL-1.0'?'Quaternius Asset License 1.0':raw;

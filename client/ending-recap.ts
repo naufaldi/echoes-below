@@ -17,7 +17,7 @@ export function pathTaken(save:EndingSave):{depths:MapDepth[];cleared:number;tot
  return {depths,cleared:rooms.filter(r=>r.state==='cleared'||r.settled).length,total:rooms.length};
 }
 export function recapRows(save:EndingSave,recap:CampaignRecap):RecapRow[]{
- const choices=save.facts.filter(f=>f.id.startsWith('decision:')).length,{cleared,total}=pathTaken(save),other=recap.companion==='mira'?'oren':'mira';
+ const choices=save.facts.filter(f=>f.id.startsWith('decision:')||f.id.startsWith('chime:')).length,{cleared,total}=pathTaken(save),other=recap.companion==='mira'?'oren':'mira';
  return [
   {key:'choices',tag:`Choices · ${choices}`,line:'Each one is written in your journal.'},
   {key:'trust',tag:`Trust · Mira ${recap.mira} · Oren ${recap.oren}`,line:recap.mira===recap.oren?'Mira and Oren trusted you alike.':`${name(recap.companion)} trusted you most. ${name(other)} followed anyway.`},
