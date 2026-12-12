@@ -1,22 +1,26 @@
-import {useEffect,useMemo} from 'react';
+import {useEffect,useMemo,useRef} from 'react';
+import {Sparkles} from '@react-three/drei';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import type {Journey} from '../shared/journey';
 import StudioProp,{StudioGrove} from './StudioProp';
-import {CrossingFloor,Candlelight} from './rooms/CrossingFloor';
+import {Overlook,Roofline} from './rooms/Briarwatch';
+import {arrange,SetPieces,Halo,Water,Flywheel,brass,timber,iron,oak,lamp,letter,woodTable,archway} from './rooms/SetPieces';
+import {CrossingFloor,Candlelight,Arcade,Balustrade} from './rooms/CrossingFloor';
 import {GroundPaint,StoneSlabs} from './rooms/StoneSurface';
 import {Model,TintedKit,Prop,Instances,Flame,WallTorch,chain,mat,decal,geo,noRaycast,rand,smooth,type Part} from './rooms/kit';
 
 // Each Chapter I room owns its layout. Server anchors map to world (x,0,-y); the curated
 // tactical footprint is ±5.4 (nine 1.2 m cells), so solid shells stay outside it and floors
 // stay at or below y=0. The camera sits in +x/+z, so that side stays low.
-function Chest(){return <Prop file="Chest_O72u4Drp8k.glb" position={[4.6,0,.7]} height={.8}/>;}
 
 // ── Broken Approach: an exterior hillside in rain ──
 export function groundHeight(x:number,z:number){
  const n=Math.sin(x*.55+z*.31)*.5+Math.sin(x*.21-z*.47)*.6,edge=8.6+Math.sin(x*.45)*.7;
  const hill=smooth(-z,5.8,8.8)*(5.2+n)+smooth(-z,9,17)*3,west=smooth(-x,9.5,18)*(2+n*.6),east=smooth(x,10.5,16)*(3+n*.5),drop=smooth(z,edge,edge+1.3)*9;
- return hill+west-east-drop+n*.3*Math.max(smooth(Math.abs(x),8,10),smooth(-z,5.4,6.6),smooth(z,7.4,8.4));
+ // Continue the trench through the hill under the vault.
+ const well=(1-smooth(Math.abs(x),1.2,1.65))*smooth(-z,5.39,6.08)*(1-smooth(-z,9.62,10.59));
+ return hill-well*(hill+2.21)+west-east-drop+n*.3*Math.max(smooth(Math.abs(x),8,10),smooth(-z,5.4,6.6),smooth(z,7.4,8.4));
 }
 function Hillside(){
  const geometry=useMemo(()=>{
@@ -58,22 +62,71 @@ function Rain({reduced}:{reduced:boolean}){
  useFrame(({clock})=>{lines.position.y=reduced?-4:-((clock.elapsedTime*11)%12);});
  return <primitive object={lines}/>;
 }
+// The hillside is cut away under successive arches, revealing real steps below grade.
+const relayMouth=arrange(l=>{
+ for(let i=0;i<4;i++)archway(l,0,-.64*i-.31,-5.789-i*1.111,2.34,3.56,i?'#595b5b':'#8c8071',1.138);
+ for(let i=0;i<12;i++){
+  const z=-5.579-i*.318;
+  l.box(i<3?'#928676':'#68655d',0,-.118-i*.162,z,2.384,.223,.321);
+  l.box('#a58759',0,-.037-i*.162,z+.151,2.342,.057,.044);
+ }
+ l.box('#111c23',0,.22,-9.417,2.531,5.211,.26);
+ for(const side of [-1,1]){
+  for(let i=0;i<6;i++){
+   l.box('#84796f',side*1.553,.245+i*.491,-5.77,.766,.488,1.234);
+   l.box('#665d51',side*2.23,.238+i*.451,-5.97,.708,.439,.836,.214*side);
+  }
+  l.box('#a18f74',side*1.563,2.932,-5.78,.951,.166,1.4);
+  for(let i=0;i<74;i++){
+   const f=rand(i+23),x=side*(1.613+rand(i+443)*2.67),z=-5.48+rand(i+16)*1.92;
+   l.put('stone',i%3?'#66685c':'#927c55',[x,.005,z,.046+f*.086,.018+f*.043,.032+f*.071,i]);
+  }
+ }
+ l.stem('#574438',0,3.044,-5.139,.32,.188,Math.PI/2);
+ l.ring(brass,0,3.044,-5.034,.259);l.stem(brass,0,3.044,-5.032,.103,.052,Math.PI/2);
+ for(let i=0;i<7;i++){
+  const t=i*2*Math.PI/7;
+  l.box('#e4ba67',.188*Math.sin(t),3.044+.188*Math.cos(t),-5.019,.039,.092,.054,0,0,-t);
+ }
+});
+const tracks=arrange(l=>{
+ for(let i=0;i<14;i++){
+  const even=i%2?1:-1,x=-2.952+i*.196+even*.117,z=-.406-i*.304;
+  const color=i%3?'#4e3c30':'#60473b',dir=-.51+even*.161;
+  l.box(color,x,.008,z,.118,.011,.149,dir);
+  l.box(color,x-.067,.007,z+.121,.089,.01,.078,dir);
+ }
+ for(const side of [-1,1])for(let i=0;i<10;i++)l.box('#4c392f',-4.23+side*.62+i*.213,.012,-.491-i*.337,.062,.009,.419,-.55);
+});
+function Sconce({x,y,z,reduced,yaw=0}:{x:number;y:number;z:number;reduced:boolean;yaw?:number}){
+ return <group position={[x,y,z]} rotation-y={yaw}>
+  <StudioProp slot="relay-sconce" position={[0,0,.251]} height={.964} rotation={-Math.PI/2}>
+   <Prop file="Torch_Gq38E7hFZw.glb" position={[0,0,.383]} height={.973}/>
+  </StudioProp>
+  <Flame size={.91} position={[0,1.024,.419]} reduced={reduced}/><Flame size={.625} position={[-.083,1.063,.434]} reduced={reduced}/>
+  <Halo at={[0,1.113,.458]} size={2.74}/>
+  <pointLight position={[0,1.19,.794]} intensity={10.5} distance={6.83} color="#ffa64f"/>
+ </group>;
+}
 function BrokenApproach({reduced}:{reduced:boolean}){
  const tarp=mat('#a15c35'),wood=mat('#54351f');
  return <>
   <Hillside/>
   <TintedKit url="/assets/env/kenney-nature-kit/plant_flatTall.glb" parts={fringe} tint="#9cac79" shadow={false}/>
   <TintedKit url="/assets/env/kenney-nature-kit/plant_bushLarge.glb" parts={undergrowth} tint="#98c696" shadow={false}/>
-  <pointLight position={[-3.1,2.68,-5.05]} intensity={14} distance={7} color="#ffaa4c"/>
-  <pointLight position={[.5,.97,-5.1]} intensity={8} distance={4.7} color="#ffb254"/>
-  <WallTorch reduced={reduced} position={[-1.72,.6,-4.98]}/>
-  <WallTorch reduced={reduced} position={[1.72,.6,-4.98]}/>
+  <SetPieces layout={tracks}/>
+  <pointLight position={[.12,.65,-6.552]} intensity={4.68} distance={4.9} color="#64cece"/>
+  <group userData={{blocksLabels:true}}><SetPieces layout={relayMouth}/></group>
+  {[-1,1].map(s=><Sconce key={s} reduced={reduced} x={s*1.57} y={.77} z={-5.144}/>)}
   <group userData={{blocksLabels:true}}>
    <StudioGrove parts={grove}><Instances parts={trunks} geometry={geo.cyl} color="#574b37"/><Instances parts={needles} geometry={geo.cone} color="#1a4140" flat/></StudioGrove>
    <Instances parts={hillRocks} geometry={geo.rock} color="#6a6b62" flat/><StoneSlabs parts={relayRuin} color="#727166"/>
-   {/* The relay entrance: a stone portal cut into the foot of the hill, steps sinking into the dark. */}
-   <Prop file="Arch_QwWdOcNIMh.glb" position={[0,0,-5.9]} height={3.4}/>
-   {[-1,1].map(s=><Prop key={s} file="Wall_Modular_itasw0GWNf.glb" position={[s*2.75,0,-5.5]} height={2.3} rotation={s*.32}/>)}
+   <StudioProp slot="relay-cliff" position={[4.544,-.341,-6.051]} height={1.455} rotation={-1.584}/>
+   <StudioProp slot="relay-cliff" position={[-4.566,-.366,-6.518]} height={1.364} rotation={-1.29}/>
+   <StudioProp slot="slate-scree-apron" position={[-2.983,-.19,-5.118]} height={.685} rotation={.245}/>
+   <StudioProp slot="slate-scree-apron" position={[3.218,-.137,-4.989]} height={.748} rotation={2.51}/>
+   <StudioProp slot="pine-windswept" position={[5.03,0,-4.851]} height={4.423} rotation={3.311}/>
+   <StudioProp slot="pine-windswept" position={[-6.32,0,.332]} height={3.83} rotation={.347}/>
    <StudioProp slot="briarwatch-belfry" position={[-5.68,groundHeight(-5.68,-6.08)-.13,-6.08]} height={4.2} rotation={.55}><Prop file="Column_wLubNpOTX4.glb" position={[-2.4,groundHeight(-2.4,-11.2)-.3,-11.2]} height={3.6}/></StudioProp><Prop file="Column_6y1EFzpRI9.glb" position={[1.2,groundHeight(1.2,-11.4)-.3,-11.4]} height={2.2}/>
    {/* Broken supply cart beside the tracks: one wheel lies in the mud. */}
    <StudioProp slot="broken-supply-cart" position={[-4.28,-.01,-.76]} height={1.45} rotation={1.08}>
@@ -91,64 +144,222 @@ function BrokenApproach({reduced}:{reduced:boolean}){
    </StudioProp>
    <group position={[2.3,0,-4.4]} rotation={[0,-.35,0]}><mesh position={[0,.75,0]} material={wood} castShadow><boxGeometry args={[.1,1.5,.1]}/></mesh><mesh position={[.28,1.3,0]} rotation={[0,0,-.1]} material={wood}><boxGeometry args={[.75,.24,.05]}/></mesh></group>
    <Instances parts={approachSteps} color="#6c6c62" flat/>
-   <mesh position={[0,1.3,-6.05]}><planeGeometry args={[1.9,2.6]}/><meshBasicMaterial color="#090c0c"/></mesh>
   </group>
   <Rain reduced={reduced}/>
  </>;
 }
 
 // ── Counterweight Hall: a tall seamed hall, a western ledge and an open counterweight shaft to the east ──
-const hallSlabs:Part[]=[-6,-4,-2,0,2,4,6].flatMap(x=>[-6,-4,-2,0,2,4,6].map(z=>[x,-.12,z,1.93,.24,1.93] as Part));
-const hallWalls:Part[]=[[-7.7,3,-.5,.8,6,14],[-2.15,3,-7.45,11.7,6,.9],[6.4,3,-7.45,1.3,6,.9],[4.7,4.7,-7.45,2.2,2.6,.9],[-.5,-.45,-.5,15,.4,15.5]];
-const hallLedge:Part[]=[[-6.3,.45,-.5,1.9,.9,13],[-5.15,.3,-1,.5,.6,1.4],[-4.7,.15,-1,.4,.3,1.4]];
-const hallSlits:Part[]=[...[-5,-2.5,0,2.5,5].map(z=>[-7.27,3.3,z,.06,1.2,.16] as Part),...[-5.6,-3.1,-.6,1.9].map(x=>[x,3.5,-6.99,.16,1.3,.06] as Part)];
-const hallRail:Part[]=[...[-6,-4,-2,0,2,4,6].map(z=>[6.9,.5,z,.28,1,.28] as Part),[6.9,1.04,0,.16,.12,12.4]];
-const hallSeams:Part[]=[[-1.2,.006,0,.05,.01,4],[1.2,.006,0,.05,.01,4],[0,.006,-1.2,4,.01,.05],[0,.006,1.2,4,.01,.05],[0,.006,-3.4,9,.01,.04],[3.2,.006,2.6,.04,.01,5]];
-const hallChains:Part[]=[...chain(2,-2.25,2.9,13),...chain(8.3,-5.2,-7,13),...chain(-3.6,-6.4,1,13)];
+// A suspended crossing. The copper inlay marks the plate. The western
+// stair joins the ledge, the empty shaft is visible between the stone piers.
+const hallSlabs:Part[]=Array.from({length:9},(_,i)=>Array.from({length:9},(_,j)=>[(i-4)*1.214,-.119,(j-4)*1.214,1.195,.24,1.195] as Part)).flat();
+const hallPiers:Part[]=[
+ [0,-.495,0,10.941,.522,10.936],[-6.32,-.137,-.368,1.777,.672,11.496],
+ ...[-5.438,0,5.438].flatMap(x=>[-5.438,5.438].flatMap(z=>[
+  [x,-4.14,z,.97,8.4,.97],[x,.061,z,1.077,.233,1.077],
+  ...(x===0?[[z,-4.14,x,.97,8.4,.97],[z,.061,x,1.077,.233,1.077]]:[]),
+ ] as Part[])),
+ ...[-5.9,-1.896,2.104,6.104].map(x=>[x,-.608,-7.368,.821,14.42,1.24] as Part),
+ ...[-9,-6,-3,0,3,6].map(z=>[-7.763,-1.26,z,.934,15.64,.84] as Part),
+ ...[-6,-3,0,3,6].map(z=>[-7.786,3.13,z-1.5,.571,6.31,2.25] as Part),
+ ...Array.from({length:12},(_,i)=>[-6.329,.251,-5.814+i*.966,1.713,.122,.949] as Part),
+ [-4.791,.061,-1,1.448,.122,1.61],[-5.113,.134,-1,.776,.174,1.61],
+ [.104,-.329,-6.368,2.673,.616,2.131],
+ ...Array.from({length:13},(_,i)=>[.103,.082+i*.165,-7.549-i*.382,2.875,.192,.4] as Part),
+];
+const hallChains:Part[]=[...chain(6.74,-4.79,-6,11),...chain(-4.061,-6.688,-5.3,11),...chain(-6.579,-4.84,.336,11)];
+const lowerArches=arrange(l=>{
+ for(const z of [-5.359,5.359])for(const x of [-2.722,2.722])archway(l,x,-8.268,z,4.373,7.32,'#535961',.707);
+});
+const hallStonework=arrange(l=>{
+ const bronze='#9e713d',pale='#a59475';
+ for(const x of [-3.9,.104,4.104]){
+  archway(l,x,-.515,-7.42,3.093,5.322,'#877867',1.023);
+  if(x!==.104)archway(l,x,-7.95,-7.42,3.091,7,'#46535c',1.023);
+  for(let j=0;j<9;j++)l.box('#574d43',x-2,1.26+j*.283,-6.731,.863,.265,.131);
+ }
+ for(const x of [-5.9,-1.896,2.104,6.104]){
+  for(const h of [-1.71,.114,3.261,3.553,5.81])l.box(pale,x,h,-7.368,1.071,.226,1.629);
+  for(const h of [1.995,2.275,2.563])l.box('#201c1a',x,h,-6.646,.528,.078,.081);
+ }
+ for(const z of [-6,-3,0,3,6]){
+  for(const h of [.429,3.222])l.box(pale,-7.763,h,z,1.142,.229,1.019);
+  for(let j=0;j<3;j++)l.box('#211e1f',-7.476,2.09+j*.083,z-1.51,.075,.061,1.412);
+ }
+ for(const side of [-1,1]){
+  for(const x of [1.531,5.291])for(let i=-4;i<5;i++){
+   l.box(x<2?bronze:'#665141',side*x,.014,i*1.196,.056,.026,1.151);
+   l.box(x<2?bronze:'#665141',i*1.196,.014,side*x,1.151,.026,.056);
+  }
+  for(const x of [-1,1]){
+   l.box(pale,side*1.531,.028,x*1.531,.222,.028,.222,.785);
+   l.box('#43352d',side*1.531,.047,x*1.531,.142,.022,.142,.785);
+  }
+  for(let i=-2;i<2;i++){
+   const X=i*1.192+.623;
+   l.box(iron,side*1.44,.009,X,.078,.018,1.18);
+   l.box(iron,X,.009,side*1.44,1.18,.018,.078);
+  }
+  for(let j=0;j<=4;j++){
+   const z=-5.393+j*2.682;
+   l.box('#625346',side*5.396,.269,z,.34,.576,.359);
+   l.box(bronze,side*5.396,.553,z,.393,.101,.394);
+   if(j<4&&(side>0||j!==1))l.box('#6e5241',side*5.396,.421,z+1.348,.107,.097,2.682);
+  }
+  if(side===1)for(let i=0;i<2;i++)archway(l,.104,-.119,-9.46-i*2.221,3.09,5.622,'#696158',.64);
+  for(let j=0;j<48;j++){
+   const x=rand(j+23)*4.83,z=rand(j+11)*4.81,s=.026+rand(j+18)*.042;
+   l.put('stone',j%3?'#796250':'#a08648',[side*x,.007,(j%2?1:-1)*z,s,.021,s*.62,j]);
+  }
+ }
+});
 function CounterweightHall({reduced}:{reduced:boolean}){
  return <>
+  <Water y={-6.76} reduced={reduced} color="#155057"/>
   <group userData={{blocksLabels:true}}>
-   <StoneSlabs parts={hallSlabs} color="#6c695d" jitter={.18}/><StoneSlabs parts={hallWalls} color="#4d5450"/><StoneSlabs parts={hallLedge} color="#666a5f"/><Instances parts={hallRail} color="#5b5f58"/>
-   {[-5.3,-1.5,2.3].map(x=><Prop key={x} file="Column_6y1EFzpRI9.glb" position={[x,0,-6.6]} height={6}/>)}
-   <WallTorch position={[-6.7,.9,-3.8]} reduced={reduced}/><WallTorch position={[-6.7,.9,2.8]} reduced={reduced}/>
+   <StoneSlabs parts={hallSlabs} color="#938072" jitter={.18}/><StoneSlabs parts={hallPiers} color="#766964" jitter={.22}/>
+   <SetPieces layout={hallStonework}/>
+   <SetPieces layout={lowerArches}/><group rotation-y={Math.PI/2}><SetPieces layout={lowerArches}/></group>
+   <Sconce x={-1.896} y={.773} z={-6.639} reduced={reduced}/>
+   <Sconce x={6.104} y={.773} z={-6.639} reduced={reduced}/>
+   <Sconce x={-7.311} y={1.103} z={-3} yaw={Math.PI/2} reduced={reduced}/>
+   <Instances parts={hallChains} geometry={geo.link} color="#765642" roughness={.55} metalness={.46} shadow={false}/>
   </group>
-  <group>
-   <Instances parts={hallSlits} color="#070a0a" material={decal('#070a0a')} shadow={false}/><Instances parts={hallSeams} color="#141a17" material={decal('#141a17')} shadow={false}/>
-   <Instances parts={hallChains} geometry={geo.link} color="#4d5557" roughness={.5} metalness={.7} shadow={false}/>
-   {[-3.4,.4].map(x=><mesh key={x} position={[x,3.9,-6.97]} raycast={noRaycast}><torusGeometry args={[1.9,.12,5,16,Math.PI]}/><meshStandardMaterial color="#7a7c70"/></mesh>)}
-   <mesh position={[4.7,1.7,-7.3]} raycast={noRaycast}><planeGeometry args={[2.2,3.4]}/><meshBasicMaterial color="#5a3018"/></mesh>
-  </group>
+  <pointLight position={[.13,3.1,-10.69]} color="#ff9851" intensity={28} distance={7.32}/>
+  {[-3.9,4.104].map(x=><group key={x}>
+   <Halo at={[x,.93,-8.87]} size={11.9} color="#44d1de"/>
+   <pointLight position={[x,-.77,-6.857]} intensity={25} color="#39cecf" distance={8}/>
+  </group>)}
+  <pointLight position={[2.44,2.739,.312]} color="#ffb267" intensity={5.51} distance={5.93}/>
  </>;
 }
 
 // ── Goblin Cookfire: a rough cave, an earth floor and the goblin camp around the hearth ──
-const caveRocks:Part[]=Array.from({length:40},(_,i)=>{const a=i/40*Math.PI*2,x=Math.cos(a),z=Math.sin(a),front=z>.35||(x>.55&&z>-.5),s=front?.55+rand(i)*.5:1.6+rand(i)*.9,r=front?8:8.7+rand(i+3)*.8;return [x*r,front?s*.4:s*.7,z*r,s*1.3,s*(front?.8:1.5),s,i,rand(i+7)*.6,rand(i+11)*.4] as Part;}).concat(Array.from({length:22},(_,i)=>{const a=Math.PI*(1.08+i/22*.84),s=1.4+rand(i+50)*.8;return [Math.cos(a)*9.3,s*2.2,Math.sin(a)*9.3,s*1.4,s*1.3,s,i,rand(i+60),0] as Part;}));
+// A rocky shelf above the same underground watercourse as the hall.
+const caveRocks:Part[]=Array.from({length:62},(_,i)=>{
+ const a=i/62*Math.PI*2,x=Math.cos(a),z=Math.sin(a);
+ if(Math.abs(x)<.185&&z<0)return [];
+ const front=z>.35||(x>.55&&z>-.52),s=front?.52+rand(i)*.5:1.27+rand(i)*.89,r=front?8.7:9.41+rand(i+3)*.73;
+ const column:Part[]=[[x*r,front?s*.14:s*.77,z*r,s*1.09,s*(front?.85:1.84),s,i,rand(i+7)*.5,rand(i+11)*.34]];
+ if(!front)column.push([x*(r+.94),s*2.09,z*(r+.77),s*1.135,s*2.48,s*1.164,i,rand(i+60)*.38,.18]);
+ return column;
+}).flat();
 const bars=(xs:number[],z:number,y=1.4,h=2.8):Part[]=>xs.map(x=>[x,y,z,.045,h,.045]);
-const tents:Part[]=[[-6.6,1.2,1.2,1.4,2.4,1.4,.3],[6.6,1.1,-3.8,1.3,2.2,1.3,.8]],furs:Part[]=[[-6.4,.08,-1.4,.9,.12,.6,.4],[-5.9,.08,3.6,.8,.12,.55,1.2],[6.3,.08,-1.6,.8,.12,.5,.2]];
-const passageBars:Part[]=[...bars([-1,-.6,-.2,.2,.6,1],-6.8),[0,2.75,-6.8,2.2,.1,.08]];
-const caveFloor=new THREE.CircleGeometry(10.5,40).rotateX(-Math.PI/2);
-const hearthStones:Part[]=Array.from({length:9},(_,i)=>{const a=i/9*Math.PI*2;return [-3.2+Math.cos(a)*.62,.1,-1.9+Math.sin(a)*.62,.17,.13,.15,i];});
-const campFloor:Part[]=[[-3.2,0,-1.9,1.5,1,1.4],[-6.2,0,-1.2,1.3,1,.9,.4],[6.1,0,-3.8,1.5,1,1.2]];
-function GoblinCookfire({reduced}:{reduced:boolean}){
+const passageBars:Part[]=[...bars([-1,-.6,-.2,.2,.6,1],-6.8),...[.27,1.992,2.64].map(y=>[0,y,-6.8,2.59,.112,.111] as Part)];
+const caveFloor=new THREE.CircleGeometry(8.96,56).rotateX(-Math.PI/2);
+const hollow=arrange(l=>{
+ for(let i=0;i<2;i++)archway(l,0,-.08,-7.148-2.4*i,2.456,3.553,'#716556',.893);
+ for(const side of [-1,1]){
+  for(let i=0;i<5;i++)l.box('#665849',side*1.647,.27+i*.558,-6.949,.63,.552,.72);
+  for(let i=0;i<13;i++)l.box('#635348',side*.776,-.115,-6.51-i*.526,1.555,.147,.518);
+  for(let i=0;i<8;i++){
+   const s=.55+rand(i)*.703;
+   l.put('stone',i%3?'#484454':'#50474c',[side*(2.816+rand(26+i)*3.361),s*1.177,-6.89+rand(14+i)*.467,s,s*2.767,s*.923,i,rand(i+94)*.46,0]);
+  }
+ }
+ for(let i=0;i<116;i++){
+  const a=i*.177,r=8.01+rand(i+12)*.531,s=.535+rand(i+62)*.652;
+  l.put('stone',i%3?'#413c40':'#494250',[Math.cos(a)*r,-2.835,Math.sin(a)*r,s*1.32,3.21,s,i,0,0]);
+ }
+ for(let i=0;i<83;i++){
+  const x=rand(i)*11.499-5.654,z=-6.403+rand(i+16)*2.158,s=.265+rand(i+386)*.25;
+  l.box(i%2?'#766352':'#685648',x,-.039,z,s,.089,s*.781,rand(i+90)*5);
+ }
+ for(let i=0;i<73;i++){
+  const x=rand(i)*12.341-6.221,z=-6.361+rand(i+16)*1.041,s=.029+rand(i+68)*.134;
+  l.put('stone',i%3?'#776452':'#685648',[x,.021,z,s,.055,s*.699,i]);
+ }
+});
+const bedding=arrange(l=>{
+ for(let i=0;i<3;i++){
+  const x=-.67+i*.681;
+  l.box(['#94503e','#7e533e','#804139'][i],.106,.068,x,1.586,.129,.577);
+  l.stem('#826844',-.636,.254,x,.165,.584,Math.PI/2);
+  for(const s of [-1,1])l.stem('#443129',-.636,.254,x+s*.191,.179,.058,Math.PI/2);
+ }
+ for(const s of [-1,1]){
+  l.rod(oak,[.981,.02,s*1.351],[.861,2.398,s*1.239],.059);
+  l.rod(oak,[-1.065,.02,s*1.351],[-1.084,1.666,s*1.241],.068);
+  l.rod(timber,[.861,2.097,s*1.24],[-1.091,1.54,s*1.24],.063);
+ }
+ for(let i=-6;i<=6;i++){
+  const z=i*.191,sz=i%3?.24:.41;
+  l.box(i%3?'#963f2b':'#a84d31',-.102,1.791+Math.abs(z)*.084,z,2.176,.057,.198,0,0,.301);
+  l.put('point','#803e26',[.922,1.958-sz*.313+Math.abs(z)*.076,z,.108,sz,.102,0,0,Math.PI]);
+ }
+ l.rod(timber,[.858,2.124,-1.243],[.858,2.124,1.244],.057);
+});
+const cooking=arrange(l=>{
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,x=Math.cos(a),z=Math.sin(a),r=.159+rand(i)*.067;
+  l.put('stone',i%3?'#625145':'#785f4b',[x*.759,.096,z*.759,r,.14,.181,i]);
+  l.put('stone',i%2?'#ffbb50':'#fb5d1d',[x*.367,.161,z*.367,.12,.08,.136,i],'glass');
+  if(i%2===0)l.rod('#45281f',[x*.657,.141,z*.657],[.16,.279,0],.071);
+ }
+ for(const side of [-1,1]){
+  for(const j of [-1,1])l.rod(oak,[.87*side,.041,.393*j],[.813*side,2.007,-.181*j],.057);
+  l.stem('#473326',.82*side,1.612,.005,.096,.146);
+ }
+ l.rod('#60351e',[-1.106,1.717,0],[1.108,1.719,0],.074);
+ l.ring(iron,0,1.618,0,.127);l.ring(iron,0,1.421,0,.101);
+ l.rod(iron,[-.491,.937,.003],[0,1.39,0],.031);
+ l.rod(iron,[.491,.937,.003],[0,1.39,0],.031);
+});
+function Hearth({combat,reduced}:{combat:boolean;reduced:boolean}){
+ // Draw the hearth beyond the edge of the combat board, keeping open cells free.
+ return <group position={combat?[-5.83,-.017,-2.91]:[-3.996,-.01,-2.067]} scale={combat?.828:1}>
+  <SetPieces layout={cooking}/>
+  <StudioProp slot="goblin-cookpot" position={[0,.386,0]} height={.858}><Prop file="Cauldron.gltf" position={[0,.386,0]} height={.761}/></StudioProp>
+  <mesh position={[0,.021,0]} geometry={geo.disc} material={decal('#251812',.64)} scale={1.028} raycast={noRaycast}/>
+  {[-1,0,1].map(i=><Flame key={i} position={[i*.356,.352,i?.328:.451]} size={i?1.03:.767} reduced={reduced}/>)}
+  {!reduced&&<Sparkles count={25} color="#ffac41" scale={[1.277,1.664,1.172]} position={[0,.98,0]} size={2.617} speed={.844}/>}
+  <Halo at={[0,.413,.326]} color="#ff7628" size={3.731}/>
+  <pointLight position={[.533,.933,.791]} intensity={12.432} distance={6.53} color="#ff9539"/>
+ </group>;
+}
+const sharedSupper=arrange(l=>{
+ woodTable(l,0,0,1.518,.674,.519);
+ for(const [i,x] of [-.519,-.041,.428].entries()){
+  const z=.061*Math.sin(i*4);
+  l.stem('#673426',x,.581,z,.172,.11);l.ring('#aa6947',x,.636,z,.171,true);
+  l.stem('#df9333',x,.64,z,.161,.018);
+  l.rod(oak,[x,.629,z],[x+.148,.79,z-.119],.017);
+  for(let j=0;j<4;j++)l.box(j===2?'#f5c472':'#6d8135',x+.078*Math.cos(j*2),.654,z+.063*Math.sin(j*2),.044,.019,.044,j*3);
+ }
+});
+function Passage({open,reduced}:{open:boolean;reduced:boolean}){
+ const port=useRef<THREE.Group>(null),start=useRef(open);
+ useFrame((_,dt)=>{if(port.current)port.current.position.y+=((open?2.886:0)-port.current.position.y)*(reduced?1:1-Math.exp(-dt*3.41));});
+ return <group ref={port} position-y={start.current?2.886:0}>
+  <Instances parts={passageBars} color="#626d79" roughness={.47} metalness={.5}/>
+ </group>;
+}
+function GoblinCookfire({reduced,combat,open,mealShared}:{reduced:boolean;combat:boolean;open:boolean;mealShared:boolean}){
  return <>
-  <mesh position={[0,-.02,0]} geometry={caveFloor} receiveShadow raycast={noRaycast}><GroundPaint paint="cave" color="#d4bc9d" fallback="#4b3b2b"/></mesh>
-  <group><Instances parts={campFloor} geometry={geo.disc} color="#2f251c" material={decal('#33281e',.35)} shadow={false}/></group>
+  <Water y={-4.92} reduced={reduced} color="#114448"/>
+  <mesh position={[0,-.02,0]} geometry={caveFloor} receiveShadow raycast={noRaycast}><GroundPaint paint="cave" color="#cab196" fallback="#4b3b2b"/></mesh>
   <group userData={{blocksLabels:true}}>
-   <Instances parts={caveRocks} geometry={geo.rock} color="#4f4a42" flat jitter={.25}/>
-   <Instances parts={hearthStones} geometry={geo.rock} color="#5d5a50" flat/>
-   <StudioProp slot="goblin-cookpot" position={[-3.2,.12,-1.9]} height={.88}><Prop file="Cauldron.gltf" position={[-3.2,.12,-1.9]} height={.75}/></StudioProp>
-   <Instances parts={tents} geometry={geo.tent} color="#7b6243" flat/>
-   <Instances parts={furs} geometry={geo.rock} color="#6e5844" flat/>
-   <Prop file="Banner_svYG8KZxjq.glb" position={[-5.9,0,-5.4]} height={2.6} rotation={.6}/><Prop file="Banner_svYG8KZxjq.glb" position={[5.2,0,-6.2]} height={2.4} rotation={-.5}/>
-   <Prop file="Skull_EAsVEJwsv7.glb" position={[-6.1,0,-3.4]} height={.3} rotation={.8}/><Prop file="Skull_EAsVEJwsv7.glb" position={[6.2,0,-.4]} height={.28} rotation={-1}/>
-   <Prop file="Barrel_ONdghDBByN.glb" position={[6.4,0,1.4]} height={1}/><Prop file="Crate_SfJtdV8GDr.glb" position={[6.2,0,2.6]} height={.7} rotation={.3}/><Prop file="Crate_SfJtdV8GDr.glb" position={[6.3,.7,2.5]} height={.5} rotation={1}/>
-   {/* Prison passage: a barred arch at the back of the cave, cold air beyond. */}
-   <Prop file="Arch_QwWdOcNIMh.glb" position={[0,0,-6.9]} height={3.6}/>
-   <Instances parts={passageBars} color="#5b6460" roughness={.5} metalness={.6}/>
-   <WallTorch position={[2,0,-6.3]} reduced={reduced}/>
+   <SetPieces layout={hollow}/>
+   <group position={[-5.851,.001,-4.292]} rotation-y={-.286}><SetPieces layout={bedding}/></group>
+   <Instances parts={caveRocks} geometry={geo.rock} color="#4e4e5c" flat jitter={.28}/>
+   <Hearth reduced={reduced} combat={combat}/>
+   {mealShared&&!combat&&<group position={[-2.842,0,-.593]} rotation-y={.399}><SetPieces layout={sharedSupper}/>{!reduced&&<Sparkles count={12} color="#ffe0ae" scale={[1.036,.821,.411]} position={[0,.91,0]} size={2.36} speed={.546}/>}</group>}
+   <StudioProp slot="slate-scree-apron" position={[5.09,-.347,-5.527]} height={.912} rotation={-.602}/>
+   <StudioProp slot="slate-scree-apron" position={[-6.65,-.27,.927]} height={.846} rotation={.215}/>
+   <Prop file="Banner_svYG8KZxjq.glb" position={[5.51,0,-4.859]} height={2.401} rotation={-.536}/>
+   <Prop file="Skull_EAsVEJwsv7.glb" position={[-6.104,0,-3.263]} height={.326} rotation={.813}/>
+   <Prop file="Barrel_ONdghDBByN.glb" position={[3.51,0,-5.959]} height={1.217}/>
+   <Prop file="Barrel_ONdghDBByN.glb" position={[-5.929,0,1.334]} height={1.089}/>
+   <Prop file="Crate_SfJtdV8GDr.glb" position={[2.539,0,-5.959]} height={.871} rotation={.213}/>
+   <Prop file="Crate_SfJtdV8GDr.glb" position={[2.599,.865,-5.94]} height={.521} rotation={.941}/>
+   <Prop file="Crate_SfJtdV8GDr.glb" position={[-5.883,0,2.571]} height={.764} rotation={.218}/>
+   <Passage open={open} reduced={reduced}/>
+   <Sconce x={1.632} y={.661} z={-6.587} reduced={reduced}/>
   </group>
-  <mesh position={[0,1.4,-7.1]} raycast={noRaycast}><planeGeometry args={[2.2,2.9]}/><meshBasicMaterial color="#0b1418"/></mesh>
-  <Flame position={[-3.2,.3,-1.9]} size={1.3} reduced={reduced}/><pointLight position={[-3.2,1.3,-1.9]} intensity={14} distance={9} color="#ff9a46"/>
+  <Halo at={[0,1.404,-7.612]} size={6.02} color="#66e2ed"/>
+  <Halo at={[-5.12,3.113,-5.831]} size={6.07} color="#3469b1"/>
+  <pointLight position={[0,1.952,-7.56]} intensity={17.12} color="#48d9f6" distance={5.413}/>
+  <pointLight position={[-3.12,2.8,-4.583]} intensity={9} color="#ffab5d" distance={6.91}/>
  </>;
 }
 
@@ -157,103 +368,364 @@ const prisonSlabs:Part[]=Array.from({length:20},(_,row)=>Array.from({length:10},
 const prisonWalls:Part[]=[[-5.9,1.8,.6,.8,3.6,12.6],[0,1.8,-5.6,12.6,3.6,.8],[5.9,.45,.6,.8,.9,12.6],[-2.3,1.5,-3.9,.4,3,3.4],[2.3,1.5,-3.9,.4,3,3.4],[0,-.45,.6,12.6,.4,13]];
 const prisonBars:Part[]=[...bars([-2,-1.6,-1.25,1.25,1.6,2],-2.4,1.3,2.6),...bars([-5.3,-4.9,-4.5,-4.1,-3.7,-3.3,-2.9,-2.5,2.5,2.9,3.3,3.7,4.1,4.5,4.9,5.3],-2.4,1.3,2.6),[0,2.65,-2.4,.06,11.2,.06,0,0,Math.PI/2]],gateBars=bars([-1,-.5,0,.5,1],0,1.2,2.4);
 const straw:Part[]=[[-1,.006,-4.3,1.3,.01,.8,.3],[-4,.006,-3.4,1,.01,.7,1],[1.4,.006,1.6,.8,.01,.5,2],[-3.6,.006,4,1,.01,.6,.6]];
+const relayCell=arrange(l=>{
+ for(let i=0;i<19;i++){
+  const x=(i-9)*.565,h=3.721+.755*Math.sin(i*.31);
+  l.box('#595550',x,h*.5,-5.238,.551,h,.348);
+  l.box('#716352',x,h,-5.238,.592,.192,.552);
+ }
+ for(let i=0;i<2;i++)archway(l,3.881*(i===0?1:-1),.031,-2.494,2.762,3.162,'#73685b',.654);
+ for(let i=0;i<11;i++){
+  const x=rand(i)*2.5-1.25,z=-3.173-rand(i+6)*1.33;
+  for(let j=0;j<7;j++)l.box('#b6935e',x+rand(j)*.251,.013,z+rand(j+4)*.391,.191,.013,.026,j);
+ }
+ // The captive sits on the rushes, with boots behind the moving iron leaf.
+ for(let i=0;i<91;i++){
+  const d=rand(i+7)*.68,a=i*2.398;
+  l.box(i%3?'#a78553':'#866548',Math.cos(a)*d,.004+rand(i)*.009,-3.758+Math.sin(a)*d,.047,.024,.251+rand(i+42)*.322,a);
+ }
+ for(const x of [-.219,.268]){
+  l.ring(iron,x,.952,-4.97,.139);
+  l.rod(iron,[x,.951,-4.97],[x*2,.334,-4.85],.029);
+ }
+ lamp(l,-1.447,.003,-3.745,1.212);
+});
+const frameKit=arrange(l=>{
+ for(const x of [-1.353,1.353]){
+  l.box('#5b5b54',x,1.417,0,.47,2.836,.631);
+  for(const y of [.172,2.603])l.box('#736e5f',x,y,0,.54,.341,.765);
+ }
+ l.box('#897a66',0,2.879,0,3.271,.417,.721);
+});
+function CourierGate({open,reduced}:{open:boolean;reduced:boolean}){
+ const door=useRef<THREE.Group>(null),initial=useRef(open);
+ useFrame((_,dt)=>{
+  const hinge=door.current;
+  if(hinge)hinge.rotation.y+=((open?1.592:0)-hinge.rotation.y)*(reduced?1:1-Math.exp(-dt*6.44));
+ });
+ return <group position={[0,0,-2.359]}>
+  <group scale-x={1.165}>
+   <StudioProp slot="prison-gate-surround" height={3.318} position={[0,0,0]} rotation={-1.576}>
+    <SetPieces layout={frameKit}/>
+   </StudioProp>
+  </group>
+  {/* The baked mesh is skewed by .406 radians. Move the origin onto its two right hinges. */}
+  <group position={[1.038,0,.233]} rotation-y={initial.current?1.592:0} ref={door}>
+   <StudioProp slot="prison-gate-leaf" height={2.668} position={[-1.086,.073,-.021]} rotation={-1.977}>
+    <group position={[-1.052,0,0]}>
+     <Instances parts={gateBars} geometry={geo.cyl} color="#69736c" roughness={.5} metalness={.6}/>
+     {[.721,1.96].map(y=><mesh key={y} position={[0,y,0]} material={mat(iron)} castShadow><boxGeometry args={[2.157,.129,.087]}/></mesh>)}
+     <mesh position={[-.913,1.3,.084]} material={mat(brass,.43,.5)}><boxGeometry args={[.27,.354,.128]}/></mesh>
+    </group>
+   </StudioProp>
+  </group>
+ </group>;
+}
 function PrisonAlcove({gateOpen,reduced}:{gateOpen:boolean;reduced:boolean}){
  return <>
   <group userData={{blocksLabels:true}}>
    <StoneSlabs parts={prisonSlabs} color="#5a5f5b" jitter={.2}/><StoneSlabs parts={prisonWalls} color="#4a4f4c"/>
    <Prop file="Bed_Twin1.gltf" position={[-3.9,0,-4.1]} height={.7} rotation={Math.PI/2}/><Prop file="Bucket_83obI9bNun.glb" position={[-2.9,0,-2.9]} height={.4}/>
    <Prop file="Cage_Small.gltf" position={[4.4,0,-4.4]} height={1.2}/><Prop file="Chain_Coil.gltf" position={[3.4,0,-3.2]} height={.2}/>
-   <Prop file="Small_Table_rAEBvfb1FT.glb" position={[-3.2,0,.1]} height={.8}/><Prop file="Chair_zMmKNm8w4a.glb" position={[-3.7,0,1.3]} height={1} rotation={2.6}/>
+   <SetPieces layout={relayCell}/>
+   <Prop file="Chair_zMmKNm8w4a.glb" position={[-3.171,0,.739]} height={1} rotation={2.38}/>
+   <CourierGate open={gateOpen} reduced={reduced}/>
+   <Sconce x={3.877} y={1.33} z={-4.931} reduced={reduced}/>
+   <pointLight position={[.557,1.873,-3.109]} color="#9bdaea" intensity={7.294} distance={5.7}/>
+   <Halo at={[-1.447,.366,-3.745]} size={2.914}/><pointLight position={[-1.307,.638,-3.605]} intensity={3.154} distance={3.7} color="#ffb971"/>
+   <pointLight position={[-2.785,1.37,.096]} intensity={4.96} distance={4.5} color="#ffbc6f"/>
    <WallTorch position={[-5.2,0,-.9]} reduced={reduced}/>
   </group>
   <group>
    <Instances parts={prisonBars} geometry={geo.cyl} color="#5c6661" roughness={.5} metalness={.6}/>
    <Instances parts={straw} color="#8d7a45" material={decal('#8a7743')} shadow={false}/>
    {[-3.9,3.9].map(x=><mesh key={x} position={[x,1.6,-5.17]}><torusGeometry args={[.16,.04,5,10]}/><meshStandardMaterial color="#59625d" metalness={.6}/></mesh>)}
-   {/* The courier's gate swings open once the rules engine reports it unlocked. */}
-   <group position={[gateOpen?1.8:0,0,-2.4]} rotation={[0,gateOpen?Math.PI/2:0,0]}><Instances parts={gateBars} geometry={geo.cyl} color="#69736c" roughness={.5} metalness={.6}/></group>
-   <Flame position={[-3.2,.86,.3]} size={.25} reduced={reduced}/><pointLight position={[-3.2,1.3,.3]} intensity={4} distance={4.5} color="#ffd08a"/>
+   <Flame position={[-2.461,1.12,.074]} size={.292} reduced={reduced}/><Halo at={[-2.461,1.148,.074]} size={1.073}/>
   </group>
  </>;
 }
 
-// ── Bell Chamber: a round chamber, the bell hanging over the seal, relay fittings on the west side ──
-const ring=(count:number,radius:number,from:number,span:number,y:number,w:number,h:number,d:number):Part[]=>Array.from({length:count},(_,i)=>{const a=from+(i+.5)/count*span;return [Math.cos(a)*radius,y,Math.sin(a)*radius,w,h,d,-a-Math.PI/2];});
-const bellWalls:Part[]=[...ring(18,9.4,Math.PI,Math.PI,3.5,1.7,7,.9),...ring(18,9.4,0,Math.PI,.4,1.7,.8,.9),...ring(19,8.95,Math.PI-Math.PI/36,Math.PI*19/18,3.9,.5,7.8,.6)];
-const bellInlays:Part[]=Array.from({length:12},(_,i)=>{const a=i/12*Math.PI*2;return [Math.cos(a)*4.3,.004,Math.sin(a)*4.3,.08,.01,2.6,Math.PI/2-a];});
-const bellChain=chain(0,-4.6,3.9,13);
-const fittings:Part[]=[[-6.4,1.6,-1.8,.07,3.2,.07],[-6.4,1.6,-1.2,.07,3.2,.07],[-6.4,1.6,-.6,.07,3.2,.07],[-6.4,2.5,-1.2,.07,1.6,.07,0,Math.PI/2],[-7.9,2.5,-1.2,.07,3,.07,0,0,Math.PI/2],[-6.1,.35,-1.2,.25,.7,.25]];
-function BellChamber({reduced}:{reduced:boolean}){
- return <>
-  <mesh position={[0,-.17,0]} receiveShadow raycast={noRaycast}><cylinderGeometry args={[8.9,8.9,.3,48]}/><GroundPaint paint="vaultfloor" color="#b3c3ce" fallback="#596064"/></mesh>
-  <group>
-   {[[2.9,3],[5.6,5.7],[8.2,8.3]].map(([a,b])=><mesh key={a} position={[0,.004,0]} rotation={[-Math.PI/2,0,0]} material={decal('#8aa1b5',.45)}><ringGeometry args={[a,b,64]}/></mesh>)}
-   <Instances parts={bellInlays} color="#3e4549" material={decal('#3a4145')} shadow={false}/>
-   <mesh position={[0,.008,-4.6]} rotation={[-Math.PI/2,0,0]} material={decal('#72d9c0',.5)}><ringGeometry args={[2.05,2.18,48]}/></mesh>
-   <Instances parts={bellChain} geometry={geo.link} color="#5d6466" roughness={.5} metalness={.7} shadow={false}/>
+// The same bell, walls and brass inlay survive the standoff. The broken yoke,
+// silent wheels and open stair change only when the seal has been lifted.
+function vaultFloor(withStair:boolean){
+ const disc=new THREE.Shape();
+ disc.absarc(0,0,8.698,0,Math.PI*2,false);
+ if(withStair){
+  const hole=new THREE.Path();
+  hole.moveTo(-1.277,4.273);hole.lineTo(-1.277,7.156);hole.lineTo(1.277,7.156);hole.lineTo(1.277,4.273);hole.closePath();
+  disc.holes.push(hole);
+ }
+ const floor=new THREE.ShapeGeometry(disc,48),uv=floor.attributes.uv;
+ for(let i=0;i<uv.count;i++)uv.setXY(i,.5+uv.getX(i)/17.4,.5+uv.getY(i)/17.4);
+ return floor.rotateX(-Math.PI/2);
+}
+const vaultFloors=[vaultFloor(false),vaultFloor(true)];
+const vault=arrange(l=>{
+ for(let i=0;i<52;i++){
+  const a=i*Math.PI/26,c=Math.sin(a),s=-Math.cos(a);
+  const high=s<-.18||c<-.83;
+  const height=high?7.518:.718;
+  const shade=rand(i)>.55?'#344058':'#39445a';
+  for(let j=0;j<(high?6:1);j++){
+   const y=high?.636+j*1.267:.24;
+   l.box(shade,c*8.843,y,s*8.843,1.088,high?1.249:.65,.788,-a);
+  }
+  for(const y of [.129,height])l.box('#676a70',c*8.719,y,s*8.719,1.1,.231,1.007,-a);
+  if(high){
+   for(const y of [1.401,4.678,5.061])l.box('#85725b',c*8.402,y,s*8.402,1.074,.126,.21,-a);
+   if(i%4===2){
+    l.box('#4c5260',c*8.043,3.66,s*8.043,.55,7.811,.726,-a);
+    for(const y of [.211,.624,3.815,5.06,6.24])l.box('#87765f',c*8.042,y,s*8.042,.771,.164,.91,-a);
+    l.box('#504d57',c*7.867,1.444,s*7.867,.919,2.852,.821,-a);
+    l.box('#ae783b',c*7.377,1.816,s*7.377,.173,2.123,.09,-a);
+   }
+  }
+  if(!high||i%4!==0)continue;
+  for(let j=-1;j<2;j++){
+   const r=8.348,x=c*r+j*.198*Math.cos(a),z=s*r+j*.198*Math.sin(a);
+   l.box('#101f34',x,3.129,z,.142,2.596,.099,-a);
+   l.glass('#52bec5',x-c*.057,3.11,z-s*.057,.046,1.839-Math.abs(j)*.545,.02,-a);
+  }
+ }
+ // Concentric plates, hour marks and the six bronze sockets.
+ for(let i=0;i<108;i++){
+  const a=i*Math.PI/54,x=Math.sin(a),z=-Math.cos(a);
+  if(z<-.88)continue;
+  for(const r of [3.866,4.29,6.698])l.box('#9c7546',x*r,.005,z*r,r*.058,.015,.041,-a);
+  l.box(i%3?'#6a5d54':'#d1964d',x*4.08,.007,z*4.08,.042,.021,i%3?.134:.362,-a);
+ }
+ for(let i=0;i<6;i++){
+  const a=(i+.5)*Math.PI/3,x=Math.sin(a),z=-Math.cos(a);
+  for(const r of [3.073,5.437])l.box('#7a603f',x*r,.008,z*r,.041,.022,r<4?1.55:2.311,-a);
+  l.ring(brass,x*4.093,.014,z*4.093,.328,true);
+  l.ring('#c79867',x*4.093,.015,z*4.093,.44,true);
+  l.stem('#493d34',x*4.093,.021,z*4.093,.267,.024);
+  l.glass('#8fece4',x*4.093,.044,z*4.093,.13,.012,.13,-a+.785);
+ }
+ archway(l,0,-.07,-7.691,3.265,4.816,'#64656b',.814);
+ archway(l,0,.015,-7.29,2.929,4.352,'#96806b',.272);
+ for(const s of [-1,1]){
+  const x=s*3.096,z=-5.971;
+  l.box('#414455',x,3.43,z,.682,6.971,.701);
+  for(const y of [.233,.652,1.112,4.619,6.087,6.721]){
+   l.box('#756862',x,y,z,.914,.209,.91);
+   l.box(brass,x,y+.107,z,.917,.054,.935);
+  }
+  l.rod('#905931',[x,4.187,z],[s*.811,6.364,-4.784],.174);
+  l.rod('#4a3830',[x,6.33,z],[x,6.33,-4.412],.246);
+  for(let i=0;i<3;i++)l.box('#7e5331',x+s*(.748+.199*i),2.525,z-.1,.166,4.049,.229);
+  lamp(l,x,.812,z+.631,1.522,'#ffbe5b',.606);
+  l.box('#695649',x,.488,z+.58,.59,.969,.696);
+  l.box('#141d2a',s*1.788,.811,-6.651,.451,1.591,.518);
+  lamp(l,s*1.788,1.61,-6.651,.942,'#71d9f8');
+ }
+ l.box(timber,0,6.378,-4.619,7.134,.498,.509);
+ for(const x of [-3.1,-1.17,0,1.17,3.1])l.box(brass,x,6.382,-4.619,.185,.54,.563);
+ for(const s of [-1,1])l.rod(iron,[s*1.173,6.21,-4.617],[0,5.577,-4.617],.061);
+ // Service wall, complete with the same chain and paired dials as the hall.
+ for(const x of [-7.083,-6.917,-6.697]){
+  for(const y of [1.183,1.656,2.129])l.rod(brass,[x,y,1.397],[x,y,-4.131],.044);
+ }
+ for(let i=0;i<7;i++){
+  const z=.766-i*.756;
+  l.box('#394254',-7.068,1.596,z,.366,3.18,.718);
+  l.rod(iron,[-6.62,-.12,z],[-6.62,3.238,z],.071);
+  l.box('#a9774a',-6.632,2.66,z,.231,.198,.251);
+ }
+});
+const seat=arrange(l=>{
+ for(const [r,y,h,t] of [[.918,.069,.139,'#535563'],[.827,.211,.156,'#6b747b'],[.622,.347,.108,'#ac783a'],[.558,.598,.448,'#474f5b'],[.65,.873,.136,'#665e58'],[.574,.996,.111,'#af824a']] as const)
+  l.stem(t,0,y,-4,r,h);
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI/4;
+  l.glass('#87faea',.527*Math.sin(a),.601,-4-.527*Math.cos(a),.037,.345,.083,-a);
+ }
+});
+const stair=arrange(l=>{
+ // Each tread actually descends through a cut-out in the slab.
+ for(let i=0;i<10;i++){
+  l.box(i%2?'#424754':'#3f4a5d',0,-.174-i*.218,-4.415-.289*i,2.554,.27,.293);
+  l.box('#84664f',0,-.037-i*.218,-4.296-.289*i,2.554,.015,.061);
+ }
+ for(const s of [-1,1]){
+  for(let i=0;i<5;i++){
+   const z=-4.441-i*.585;
+   l.box('#384355',s*1.429,-1.137,z,.314,2.489,.575);
+   l.box('#7e7771',s*1.431,.136,z,.346,.144,.581);
+  }
+  lamp(l,s*1.43,.215,-4.477,1.31,'#7cebf1');
+ }
+ l.box('#0e1e2e',0,-1.505,-7.2,2.793,3.111,.182);
+});
+const lowerDoor=arrange(l=>{
+ for(let i=-6;i<=6;i++){
+  const x=i*.217,h=2.836+Math.sqrt(1.437**2-x**2);
+  l.box(i%2?'#513c32':'#46322b',x,h*.5,-7.52,.211,h,.187);
+ }
+ for(const h of [.282,1.187,2.87,3.485])l.box('#785836',0,h,-7.388,2.901,.098,.113);
+ l.ring(brass,0,2.091,-7.322,.719);
+ l.ring(brass,0,2.091,-7.319,.539);
+ for(let i=0;i<6;i++){
+  const a=i*Math.PI/3;
+  l.glass('#6ddbd8',Math.cos(a)*.614,2.091+Math.sin(a)*.614,-7.275,.081,.081,.081,0,0,a);
+ }
+});
+const hungChain=chain(0,-4.615,4.843,6.353);
+const quietChain=chain(0,-4.615,5.592,6.355);
+const bellMouth=arrange(l=>{
+ for(let i=0;i<6;i++){
+  const t=i/6;
+  l.ring(brass,0,.104+t*1.918,0,1.074-.442*Math.pow(t,.414),true);
+ }
+ l.stem('#694430',0,1.921,0,.62,.302);
+ l.ring(brass,0,2.218,0,.169);
+ l.stem('#34251f',0,.762,0,.083,1.467);
+ l.stem('#493427',0,.182,0,.171,.276);
+});
+function RelayBell({down,reduced}:{down:boolean;reduced:boolean}){
+ const hinge=useRef<THREE.Group>(null);
+ useFrame(({clock})=>{if(hinge.current&&!down)hinge.current.rotation.z=reduced?0:Math.sin(clock.elapsedTime*2.16)*.044;});
+ return <group ref={hinge} position={down?[-5.17,2.554,-3.565]:[0,4.886,-4.615]} rotation-z={down?.606:0}>
+  <group position-y={-2.411}>
+   <StudioProp slot="briarwatch-bell" position={[0,0,0]} height={2.411} rotation={.34}>
+    <mesh position={[0,1.058,0]} rotation-y={.317} castShadow>
+     <cylinderGeometry args={[.593,1.038,1.884,24,1,true]}/>
+     <meshStandardMaterial color="#ad8045" metalness={.54} roughness={.464} side={THREE.DoubleSide}/>
+    </mesh><SetPieces layout={bellMouth}/>
+   </StudioProp>
   </group>
+ </group>;
+}
+function BellChamber({reduced,after=false,combat=false}:{reduced:boolean;after?:boolean;combat?:boolean}){
+ const still=after||reduced;
+ return <>
+  <Water y={-3.927} reduced={reduced} color="#0b384a"/>
+  <mesh geometry={vaultFloors[after?1:0]} receiveShadow raycast={noRaycast}>
+   <GroundPaint paint="vaultfloor" color={after?'#c4b2a4':'#9fabc5'} fallback="#454658"/>
+  </mesh>
+  <SetPieces layout={vault}/>
+  {!after&&!combat&&<SetPieces layout={seat}/>}
+  {after&&<SetPieces layout={stair}/>}
+  <SetPieces layout={lowerDoor}/>
   <group userData={{blocksLabels:true}}>
-   <Instances parts={bellWalls} color="#4f5660" jitter={.16}/>
-   <Instances parts={fittings} geometry={geo.cyl} color="#8a7a58" roughness={.45} metalness={.65}/>
-   {[[-5.95,1.2,-1.8],[-5.95,1.7,-.6]].map(([x,y,z])=><mesh key={z} position={[x,y,z]} rotation={[0,Math.PI/2,0]}><torusGeometry args={[.2,.04,5,12]}/><meshStandardMaterial color="#9b4b3c" metalness={.4}/></mesh>)}
-   <mesh position={[-6.1,1.95,-1.2]}><boxGeometry args={[.08,.5,.5]}/><meshStandardMaterial color="#c5a35e" metalness={.6}/></mesh>
-   <group position={[0,0,-4.6]}><mesh position={[0,.35,0]}><cylinderGeometry args={[1.7,1.9,.7,8]}/><meshStandardMaterial color="#67705c"/></mesh><StudioProp slot="briarwatch-bell" position={[0,2.08,0]} height={1.73} rotation={.34}><mesh position={[0,3,0]} geometry={geo.bell} castShadow><meshStandardMaterial color="#927547" metalness={.7} roughness={.4} side={THREE.DoubleSide}/></mesh></StudioProp><mesh position={[0,3.8,0]}><torusGeometry args={[.16,.04,6,12]}/><meshStandardMaterial color="#ad8c50" metalness={.7}/></mesh><pointLight position={[0,1,0]} color="#72d9c0" intensity={9} distance={6}/></group>
-   {[-1,1].map(s=><group key={s} position={[s*6.4,0,-4.4]}><mesh position={[0,.5,0]} material={mat('#3f3a34',.6,.5)}><cylinderGeometry args={[.12,.2,1,6]}/></mesh><mesh position={[0,1.05,0]} material={mat('#3f3a34',.6,.5)}><cylinderGeometry args={[.45,.25,.25,8]}/></mesh><Flame position={[0,1.35,0]} size={.9} reduced={reduced}/><pointLight position={[0,1.9,0]} color="#ffb067" intensity={8} distance={7}/></group>)}
-  </group>
- </>;
-}
-
-// ── After the Last Echo: the undercroft under a quiet seal, the bell fallen, a stair opening below ──
-const octWalls:Part[]=[[-Math.PI/2,5.2],[-3*Math.PI/4,4.6],[Math.PI,3.8],[0,1.1],[Math.PI/4,.6],[Math.PI/2,.6],[3*Math.PI/4,.6]].map(([a,h])=>[Math.cos(a)*8.25,h/2,Math.sin(a)*8.25,6.6,h,.8,-a-Math.PI/2]);
-const rubble:Part[]=Array.from({length:18},(_,i)=>{const a=-Math.PI/4+(rand(i)-.5)*.7,r=6.4+rand(i+5)*2.2,s=.35+rand(i+9)*.8;return [Math.cos(a)*r,s*.45,Math.sin(a)*r,s*1.2,s,s,i,rand(i+2),rand(i+4)];});
-const cracks:Part[]=Array.from({length:11},(_,i)=>{const a=i/11*Math.PI*2+rand(i)*.4,l=1.2+rand(i+20)*2.4,r=1.1+l/2;return [Math.cos(a)*r,.005,-1+Math.sin(a)*r,.035,.01,l,-a+Math.PI/2];});
-const hatchCurb:Part[]=[[0,.1,-4.75,2.6,.2,.25],[-1.2,.1,-5.75,.2,.2,2.1],[1.2,.1,-5.75,.2,.2,2.1]];
-const stairs:Part[]=[0,1,2,3].map(i=>[0,.004,-5.1-i*.42,2,.01,.4]);
-function Aftermath({reduced}:{reduced:boolean}){
- return <>
-  <mesh position={[0,-.17,0]} rotation={[0,Math.PI/8,0]} receiveShadow raycast={noRaycast}><cylinderGeometry args={[8.7,8.7,.3,8]}/><GroundPaint paint="vaultfloor" color="#d9cab3" fallback="#6b675a"/></mesh>
-  <group>
-   <Instances parts={cracks} color="#24221d" material={decal('#3a372e',.55)} shadow={false}/>
-   {/* A stairwell opens in the floor behind the deeper-door marker; rising strips fake its depth. */}
-   <mesh position={[0,.003,-5.75]} rotation={[-Math.PI/2,0,0]} material={decal('#05080a')}><planeGeometry args={[2.2,1.9]}/></mesh>
-   {stairs.map((p,i)=><mesh key={i} position={[p[0],p[1]+.001,p[2]]} rotation={[-Math.PI/2,0,0]} material={decal(['#55605f','#3a4446','#232b2e','#141a1d'][i])}><planeGeometry args={[2,.3]}/></mesh>)}
-   <mesh position={[0,4.6,-1]} raycast={noRaycast}><coneGeometry args={[2.3,9.6,24,1,true]}/><meshBasicMaterial color="#f3e6c4" transparent opacity={.07} depthWrite={false} side={THREE.DoubleSide}/></mesh>
-  </group>
-  <group userData={{blocksLabels:true}}>
-   <Instances parts={octWalls} color="#57564e" jitter={.14}/><Instances parts={rubble} geometry={geo.rock} color="#66645a" flat jitter={.2}/>
-   <Instances parts={hatchCurb} color="#77756a"/>
-   <Prop file="Trap_Door_PALqVBff9b.glb" position={[2.6,0,-5.7]} height={.14} rotation={.2}/>
-   <Prop file="Column_6y1EFzpRI9.glb" position={[-6.3,0,-1.4]} height={3.2}/><Prop file="Column_wLubNpOTX4.glb" position={[-5.4,0,-5.8]} height={4.6}/>
-   <mesh position={[-6,.42,2.6]} rotation={[0,.5,Math.PI/2]} material={mat('#77756a')} castShadow><cylinderGeometry args={[.42,.42,2.6,8]}/></mesh>
-   {/* The bell has come down and rests on its lip against the western wall. */}
-   <group position={[-4.7,.95,-3.6]} rotation={[.15,.3,.55]} scale={1.25}><mesh geometry={geo.bell} castShadow><meshStandardMaterial color="#7f6743" metalness={.6} roughness={.5} side={THREE.DoubleSide}/></mesh></group>
-   <pointLight position={[0,3.6,-1]} color="#ffe9c2" intensity={10} distance={9}/><pointLight position={[0,.3,-5.8]} color="#7fb3d6" intensity={5} distance={5}/>
-  </group>
- </>;
-}
-
-export default function ChapterOneRoom({scene,gateOpen=false,reduced=false}:{scene:string;gateOpen?:boolean;reduced?:boolean}){
- return <>{scene==='approach'?<BrokenApproach reduced={reduced}/>:scene==='hall'?<CounterweightHall reduced={reduced}/>:scene==='cookfire'?<GoblinCookfire reduced={reduced}/>:scene==='prison'?<PrisonAlcove gateOpen={gateOpen} reduced={reduced}/>:scene==='bell'?<BellChamber reduced={reduced}/>:<Aftermath reduced={reduced}/>}<Chest/></>;
-}
-
-/** A street-level view of the relay. The chosen detour replaces the court behind the speakers. */
-export function WatchCrossing({journey:{location},reduced}:{journey:Journey;reduced:boolean}){
- return <>
-  <CrossingFloor/>
-  {location==='post'?<>
-   <Candlelight at={[-1.95,0,-.74]} reduced={reduced}/>
-   <pointLight position={[1.8,1.8,-2.5]} color="#75afff" intensity={5.7} distance={5}/>
-  </>:<>
-   <Rain reduced={reduced}/>
-   {location==='belfry'&&<>
-    <StudioProp slot="briarwatch-belfry" position={[0,0,-2.92]} height={3.63} rotation={.32}>
-     <Prop file="Arch_QwWdOcNIMh.glb" position={[0,0,-3.04]} height={3.7}/>
-     <group position={[0,2.12,-2.91]} scale={.87}><mesh geometry={geo.bell} castShadow><meshStandardMaterial color="#b78947" metalness={.57} roughness={.38} side={THREE.DoubleSide}/></mesh></group>
-     <Instances parts={chain(0,-2.91,2.74,3.35)} geometry={geo.link} color="#a88a59"/>
-    </StudioProp>
-    <pointLight position={[0,1.57,-1.35]} color="#ffbd65" intensity={4.8} distance={5}/>
+   <RelayBell down={after} reduced={reduced}/>
+   <Instances parts={after?quietChain:hungChain} geometry={geo.link} color="#b28451" roughness={.49} metalness={.57}/>
+   <group position={[-6.33,1.338,-1.155]} rotation-y={Math.PI/2}>
+    <Flywheel position={[-.63,.088,0]} radius={.93} reduced={still} color="#c68b4d" rate={.153}/>
+    <Flywheel position={[1.031,.257,.051]} radius={.617} reduced={still} color="#a26236" rate={-.23} teeth={16}/>
+   </group>
+   {[1,-1].map(k=><group key={k}>
+    <Flywheel position={[k*3.097,3.358,-5.481]} radius={.891} reduced={still} rate={k*.126}/>
+    <Halo at={[k*3.096,1.809,-5.108]} size={4.737} color="#ff9c4b"/>
+    <pointLight position={[k*3.096,1.86,-4.576]} distance={6.17} intensity={11.488} color="#ffb365"/>
+   </group>)}
+   <Sconce x={-5.616} y={1.481} z={-4.971} reduced={reduced} yaw={.819}/>
+   <Prop file="Chain_Coil.gltf" position={[-5.566,0,.472]} height={.25}/>
+   {after&&<>
+    <Prop file="Chain_Coil.gltf" position={[-3.817,0,-2.592]} height={.235} rotation={1.713}/>
+    <StudioProp slot="slate-scree-apron" position={[-4.808,-.167,-4.103]} height={.729} rotation={1.665}/>
+    <pointLight position={[0,-.327,-5.409]} intensity={6.581} distance={4} color="#67d8eb"/>
+    <Halo at={[0,.126,-5.211]} color="#3dd6ff" size={5.027}/>
    </>}
-   <pointLight position={[-2.44,.78,-.85]} color="#ffb857" intensity={2.4} distance={4}/>
-  </>}
+  </group>
+  <Halo at={[0,after?.756:1.682,after?-1.114:-3.996]} size={after?2.986:5.516} color={after?'#ffe693':'#55e7df'}/>
+  <pointLight position={[.55,after?2.489:2.027,after?-.613:-3.128]} distance={6.713} intensity={after?8:9.56} color={after?'#ffe7be':'#7ce9ed'}/>
+  <pointLight position={[-5.591,2.701,-.553]} color="#ffb468" intensity={9.603} distance={7.5}/>
+  {!reduced&&<Sparkles count={48} scale={[5.211,5.743,4.021]} speed={.176} size={2.133} position={[0,2.343,-3.614]} color={after?'#ffca7b':'#83f1f5'}/>}
+ </>;
+}
+
+export default function ChapterOneRoom({scene,gateOpen=false,mealShared=false,reduced=false,combat=false}:{scene:string;gateOpen?:boolean;mealShared?:boolean;reduced?:boolean;combat?:boolean}){
+ return <>{scene==='approach'?<BrokenApproach reduced={reduced}/>:scene==='hall'?<CounterweightHall reduced={reduced}/>:scene==='cookfire'?<GoblinCookfire reduced={reduced} combat={combat} open={gateOpen} mealShared={mealShared}/>:scene==='prison'?<PrisonAlcove gateOpen={gateOpen} reduced={reduced}/>:scene==='bell'?<BellChamber reduced={reduced} combat={combat}/>:<BellChamber reduced={reduced} after/>}</>;
+}
+
+const belfryLoft=arrange(l=>{
+ const stone='#7c7470';
+ for(const i of [-1,1]){
+  archway(l,i*1.76-.46,0,-4.72,2.85,4.91,stone,.88);
+  for(let j=0;j<6;j++)l.box(stone,i*3.76,.27+j*.53,-2.92,.76,.524,.81);
+  l.box(timber,i*2.16-.54,1.9,-2.97,.29,3.8,.34);
+  l.box(brass,i*2.16-.54,.24,-2.97,.35,.34,.417);
+  l.rod(oak,[i*2.16-.54,2.43,-2.96],[i*1.18-.54,3.73,-2.96],.119);
+  lamp(l,i*3.76,3.183,-2.92,1.31);
+  for(let j=0;j<5;j++)l.box(stone,i*3.76,.23,.5-j*.69,.54,.46,.683);
+ }
+ // The snapped ends don't meet. The bell and the loose line share a single pin.
+ l.box(timber,-1.33,3.68,-2.97,3.96,.32,.38,0,0,-.06);
+ l.box(timber,1.39,3.66,-3.01,1.26,.32,.38,0,0,.17);
+ l.stem(brass,-.77,3.65,-2.77,.102,.51,Math.PI/2);
+ l.rod('#b69368',[-.71,3.56,-2.78],[.72,3.13,-2.84],.036);
+ // Broken end of the beam. Its underside meets Kes's two animated palms.
+ l.rod('#b69368',[.72,3.13,-2.84],[.761,2.797,-2.37],.031);
+ l.box(oak,.747,2.797,-2.403,1.207,.087,.097,.47);
+ l.box(brass,.722,2.801,-2.39,.086,.108,.113,.47);
+ l.rod(oak,[1.27,2.799,-2.68],[1.53,3.573,-2.97],.082);
+ l.rod('#b69368',[.226,2.796,-2.138],[.127,2.892,-2.373],.018);
+ for(let i=0;i<12;i++)l.rod('#8d633e',[.3+i*.17,.28,-3.88],[.3+i*.17,.28,-1.74],.013);
+ for(let i=0;i<13;i++)l.rod('#8d633e',[.28,.29,-3.86+i*.17],[2.21,.29,-3.86+i*.17],.014);
+ for(let i=0;i<7;i++)l.box('#876538',-1.35+.26*i,.021,-1.88+rand(290+i)*.52,.15,.041,.063,rand(150+i)*5);
+});
+const sorting=arrange(l=>{
+ for(let col=-6;col<=4;col++){
+  const x=col*.701;
+  l.box('#372934',x,1.75,-4.8,.71,3.5,.452);
+  l.box(timber,x-.344,1.79,-4.47,.044,3.54,.43);
+  for(let row=0;row<=6;row++){
+   const y=.27+row*.505;
+   l.box(oak,x,y,-4.44,.69,.048,.54);
+   l.box(brass,x,y-.04,-4.14,.218,.076,.028);
+   for(let m=0;m<Math.floor(rand(55+col*8+row)*6);m++)letter(l,x,y+.025+m*.053,-4.28,rand(9+col*7+m)-.5,1.22);
+  }
+ }
+ woodTable(l,-.94,-2.84,3.67,1.16,.63);
+ for(const j of [-1,1])l.box(timber,-.94+j*.99,1.23,-2.97,.166,1.64,.22);
+ for(let i=0;i<19;i++)letter(l,-2.75+rand(i+1)*2.88,.009+(i%4)*.014,-2.17+rand(i+12)*.91,rand(i+8)*3);
+ l.stem(brass,-2.31,.721,-2.57,.311,.175);l.stem('#b62322',-2.31,.821,-2.57,.271,.046);
+ l.rod(iron,[.62,.65,-2.74],[1.1,1.23,-2.42],.038);
+ l.put('stone','#cf3432',[1.1,1.23,-2.42,.107,.107,.107]);
+ lamp(l,1.97,0,-1.49,1.14,'#ffcb60',1.66);
+});
+const pinBoard=arrange(l=>{
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6,x=Math.cos(a)*.77,y=Math.sin(a)*.77;
+  l.box('#e8d5a6',x,y,.12,.36,.24,.045,0,0,a);
+  l.stem('#ac3021',x,y,.163,.051,.055,Math.PI/2);
+ }
+});
+/** A bell hung between the two beams, or a sorting table with a geared drive. */
+// The night clerk's left cuff is held by a fraying fold at the wheel.
+const caught=arrange(l=>{
+ for(let i=-1;i<=1;i++){
+  l.rod(i?'#cb9c66':'#efd09d',[-2.095,1.236+i*.026,-2.04],[-1.859+i*.018,1.494,-2.421],.026);
+  l.rod('#b9875c',[-1.859+i*.018,1.494,-2.421],[-1.721+i*.015,1.558+i*.03,-2.566],.022);
+ }
+});
+export function WatchCrossing({journey:{location,stage},reduced}:{journey:Journey;reduced:boolean}){
+ const stopped=stage==='result'||reduced;
+ if(!location)return <><Overlook reduced={reduced}/><Rain reduced={reduced}/></>;
+ if(location==='post')return <>
+  <CrossingFloor chapter={1} boards/><Arcade chapter={1}/><SetPieces layout={sorting}/>
+  <StudioProp slot="letter-wheel" position={[-.84,.632,-2.83]} height={2.34} rotation={.34}>
+   <group position={[-.95,1.79,-2.88]} rotation-y={.34}>
+    <Flywheel position={[0,0,0]} radius={.985} reduced={stopped}/>
+    <SetPieces layout={pinBoard}/>
+   </group>
+  </StudioProp>
+  {stage!=='result'&&<SetPieces layout={caught}/>}
+  <Flywheel position={[.389,1.09,-2.65]} radius={.395} color="#996136" rate={-.32} reduced={stopped}/>
+  <Candlelight at={[-2.22,0,-.61]} reduced={reduced}/>
+  <pointLight position={[-1.96,2.33,-1.55]} color="#ff9958" intensity={5.12} distance={4.4}/>
+  <Halo at={[1.97,1.93,-1.49]} size={1.84}/>
+ </>;
+ return <>
+  <Roofline reduced={reduced}/><Rain reduced={reduced}/><CrossingFloor/><Balustrade/>
+  <SetPieces layout={belfryLoft}/>
+  <Instances parts={chain(-.77,-2.91,2.79,3.58)} geometry={geo.link} color="#936334"/>
+  <StudioProp slot="briarwatch-bell" position={[-.77,1.14,-2.91]} height={1.84} rotation={.59}>
+   <mesh position={[-.77,1.97,-2.91]} geometry={geo.bell} scale={1.05} castShadow><meshStandardMaterial color="#c29350" metalness={.42} roughness={.35} side={THREE.DoubleSide}/></mesh>
+   <mesh position={[-.77,1.29,-2.91]} rotation-x={Math.PI/2}><torusGeometry args={[1,.078,7,24]}/><meshStandardMaterial color="#d29242" metalness={.3}/></mesh>
+  </StudioProp>
+  <Candlelight at={[-1.92,.01,-1.13]} reduced={reduced}/>
+  <pointLight position={[-.59,1.61,-1.46]} color="#ffb951" intensity={5.54} distance={5}/>
  </>;
 }

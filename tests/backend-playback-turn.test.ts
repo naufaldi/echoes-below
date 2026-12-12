@@ -53,3 +53,15 @@ test('Cookfire attack playback keeps Guard HP before the first impact, then reve
   assert.equal(hp(playbackRevealSave(before,after,frames,0,0),'guard-2'),hp(before,'guard-2'));
  }
 });
+
+test('Echo starts the approach during a roll while reserving damage and the falling pose for impact',()=>{
+ let s=createSave({name:'Lane',classId:'scout',raceId:'elf',backgroundId:'survivor',appearanceId:'moon',campaign:'seventh-chime'});
+ for(const id of ['chime:pass','enter','ledge','fight'])s=applyAction(s,id,n=>n);
+ const before=publicSave(s),after=publicSave(applyAction(s,'end_turn',n=>n===20?18:1)),frames=after.presentation!;
+ const k=frames.findIndex(f=>f.actorId==='guard-1');
+ assert.ok(k>0);
+ const start=playbackStartSave(before,after,frames,k),reveal=playbackRevealSave(before,after,frames,k,k);
+ assert.notDeepEqual(start.enemies[0].position,frames[k-1].enemies[0].position);
+ assert.deepEqual(start.enemies[0].position,reveal.enemies[0].position);
+ assert.equal(start.party[0].hp,before.party[0].hp);assert.ok(reveal.party[0].hp<start.party[0].hp);
+});

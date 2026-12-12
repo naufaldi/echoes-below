@@ -1,7 +1,10 @@
 import {Float,Sparkles} from '@react-three/drei';
+import {Daybreak} from './Briarwatch';
+import {Company,Player,Reflection,roomState} from './Company';
 import StudioProp from '../StudioProp';
 import {StoneSlabs} from './StoneSurface';
-import {CrossingFloor} from './CrossingFloor';
+import {CrossingFloor,Arcade,Balustrade,WritingDesk,Candlelight} from './CrossingFloor';
+import * as Set3D from './SetPieces';
 import type {Journey} from '../../shared/journey';
 import {fixed,thin,wallRow,wallColumn,slabs} from './parts';
 import {useEffect,useMemo,useRef,type ReactNode} from 'react';
@@ -29,7 +32,7 @@ const bronze=new THREE.MeshStandardMaterial({color:'#8a6a3c',roughness:.38,metal
 
 // ── Shared geometry: built once, instanced or reused by every placement ──
 const plane=new THREE.PlaneGeometry(1,1).rotateX(-Math.PI/2),wallPlane=new THREE.PlaneGeometry(1,1),ground=new THREE.CircleGeometry(30,32).rotateX(-Math.PI/2);
-const shard=new THREE.OctahedronGeometry(1,0),orb=new THREE.IcosahedronGeometry(1,1),ring=new THREE.TorusGeometry(1,.08,6,32),capsule=new THREE.CapsuleGeometry(.5,1,3,8);
+const shard=new THREE.OctahedronGeometry(1,0),orb=new THREE.IcosahedronGeometry(1,1),ring=new THREE.TorusGeometry(1,.08,6,32);
 /** A spur gear of radius 1 in the xy plane, centred on its axle. */
 function gearGeo(teeth:number,depth=.22){
  const s=new THREE.Shape(),step=Math.PI*2/teeth;
@@ -162,8 +165,6 @@ const ehRivets:Part[]=Array.from({length:28},(_,i)=>{const a=i/28*Math.PI*2;retu
 const ehPanes:Part[]=[-1,1].flatMap(s=>[[s*6,4.4,-7.8,2.3,.14,.14],[s*6,.8,-7.8,2.3,.14,.14],[s*7.1,2.6,-7.8,.14,3.7,.14],[s*4.9,2.6,-7.8,.14,3.7,.14],[s*6,2.6,-7.8,.08,3.6,.08]] as Part[]);
 const ehPipes:Part[]=[[0,6.05,-7.7,.16,7.6,.16,0,0,Math.PI/2],[-3.05,3,-7.72,.12,6,.12],[3.05,3,-7.72,.12,6,.12],[-6,5.2,-7.7,.1,2,.1,0,0,Math.PI/2],[6,5.2,-7.7,.1,2,.1,0,0,Math.PI/2]];
 const ehPistons:Part[]=[-4.2,-1.6,1].flatMap(z=>[[-7,1.1,z,.45,2.2,.45],[-7,2.85,z,.13,1.5,.13],[-7,3.6,z,.3,.18,.3]] as Part[]);
-/** The three visions: the shape of whoever each companion still misses, pressed against the inside of the glass. */
-const ehVisions:[string,string,Part[]][]=[['#ffcf8a','#ff9f3a',[[-1.15,2.25,-7.8,.55,.5,.2],[-1.15,3.18,-7.8,.32,.18,.32]]],['#a8c4ff','#4f86ff',[[.05,2.4,-7.8,.6,.55,.2],[.05,3.4,-7.8,.34,.19,.34]]],['#d8b0ff','#9b5cff',[[1.2,2.2,-7.8,.5,.48,.2],[1.2,3.1,-7.8,.3,.17,.3]]]];
 const ehCracks=lines([...crack(0,-6.4,0,5.4,6,41),...crack(-.9,-6.4,-.25,4.2,5,51),...crack(1,-6.4,.3,4,5,61),...crack(-2.6,-6.4,-.6,3.2,4,71),...crack(2.7,-6.4,.55,3,4,81)],.006);
 const ehCloth:Part[]=[[5.7,2.75,-7.66,1.3,3.4,.06,.04,.05,.03],[6.45,2.9,-7.62,1.2,3.2,.06,-.06,.08,-.05]],ehHeap:Part[]=[[6.5,.22,-6.3,.9,.36,.7,.4]];
 const ehRock=cavern(301,{back:-9.4,gap:[-9,9],west:-8});
@@ -175,7 +176,6 @@ function EngineOfHunger({room,reduced}:{room:RoomCtx;reduced:boolean}){
    <Instances parts={ehCracks} color="#ff6a4a" material={lit('#ff5236',.85)} shadow={false}/>
    <mesh position={[0,3,-7.86]} geometry={discZ} scale={2.62} material={darkGlass} raycast={noRaycast}/>
    {[[.5,.9],[1.3,1.65],[2,2.25]].map(([a,b])=><mesh key={a} position={[0,3,-7.84]} material={lit('#000000',.55)} raycast={noRaycast}><ringGeometry args={[a,b,40]}/></mesh>)}
-   {ehVisions.map(([c,e,p])=><Instances key={c} parts={p} geometry={capsule} color={c} material={glow(c,e,.9,.42)} shadow={false}/>)}
    {[-6,6].map(x=><mesh key={x} position={[x,2.6,-7.86]} geometry={wallPlane} scale={[2.2,3.6,1]} material={darkGlass} raycast={noRaycast}/>)}
    <Instances parts={ehCloth} color="#5a5040" jitter={.2} shadow={false}/>
   </group>
@@ -282,6 +282,7 @@ const ssScrap:Part[]=[[6.6,0,1.8,3,3,3,.4],[6.9,0,-2.6,2.6,2.6,2.6,1.6],[-6.8,0,
 const ssBands:Part[]=[0,2.4,4.8,7.2].map(y=>[0,y+.6,-8.75,24,.18,.06]);
 const ssRock=cavern(601,{back:-10,gap:[-10,10],west:-9.4});
 function SixthStone({room,reduced}:{room:RoomCtx;reduced:boolean}){
+ const lifted=room.save&&roomState(room.save).settled;
  return <>
   <mesh position={[0,-1.1,0]} geometry={plane} scale={[40,1,40]} material={mat('#0e0a08',1)} raycast={noRaycast}/>
   <mesh position={[0,-.7,0]} geometry={plane} scale={[16,1,16]} material={lit('#c4501c')} raycast={noRaycast}/>
@@ -297,11 +298,11 @@ function SixthStone({room,reduced}:{room:RoomCtx;reduced:boolean}){
    <Solid ctx={room} parts={[[0,4.5,-9.4,24,9,1.2]]} color="#221c18" jitter={0} roughness={.7} radius={thin}/>
    <mesh position={[0,3.3,-8.5]} rotation={[Math.PI/2,0,0]} material={iron} castShadow raycast={noRaycast}><cylinderGeometry args={[3.5,3.5,.4,40]}/></mesh>
    {/* The ring of blades and the sixth stone at its heart. */}
-   <Spin position={[0,3.3,-7.95]} speed={.22} reduced={reduced}>
+   <Spin position={[0,3.3,-7.95]} speed={.22} reduced={reduced||!!lifted}>
     <mesh scale={2.95} geometry={ring} material={brass} castShadow raycast={noRaycast}/><mesh scale={1.15} geometry={ring} material={brass} raycast={noRaycast}/>
     <Instances parts={ssBlades} geometry={geo.tent} color="#c4c7cf" material={steel}/>
    </Spin>
-   <Spin position={[0,3.3,-7.8]} axis="y" speed={.7} reduced={reduced}><mesh scale={.62} geometry={shard} material={glow('#fff3cf','#ffc45a',2.4)} raycast={noRaycast}/></Spin>
+   {!lifted&&<Spin position={[0,3.3,-7.8]} axis="y" speed={.7} reduced={reduced}><mesh scale={.62} geometry={shard} material={glow('#fff3cf','#ffc45a',2.4)} raycast={noRaycast}/></Spin>}
    <SolidKit ctx={room} url={G.column} parts={ssColumns} material={mapTint('/assets/env/kenney-graveyard-descent/Textures/colormap.png','#9a7a5a',.9)} radius={p=>.2*Math.min(p[3],p[5])}/>
    {([[-6.6,5,1.6,.18],[-6.6,1.9,1,-.29],[6.6,5,1.6,-.18],[6.6,1.9,1,.29]] as const).map(([x,y,r,v])=><Spin key={x+':'+y} position={[x,y,-8.75]} speed={v} reduced={reduced}><mesh geometry={GEAR} scale={[r,r,1]} material={iron} castShadow raycast={noRaycast}/></Spin>)}
    <Solid ctx={room} parts={ssPistons} geometry={geo.cyl} radius={fixed(.25)} color="#5a4c3c" roughness={.4} metalness={.7}/>
@@ -405,12 +406,33 @@ function HollowLight({reduced}:{reduced:boolean}){
   </group>
  </>
 }
+// The six plinths key into the cap. After the circuit closes, each stone
+// retains its own colour. Remove the live fractures and their violet light.
+const closedCircuit=Set3D.arrange(l=>{
+ l.stem('#101d2b',0,.039,0,3.584,.19);
+ l.stem('#334051',0,.139,0,2.848,.081);
+ for(const r of [.59,1.162,2.652,3.276])l.ring(Set3D.brass,0,.182,0,r,true);
+ for(let i=0;i<36;i++){
+  const t=Math.PI*i/18,x=Math.cos(t),z=Math.sin(t);
+  l.box('#e8cf8e',x*2.958,.209,z*2.958,.237,.042,.069,-t);
+ }
+ STONE_COLOURS.forEach((color,i)=>{
+  const a=(30+60*i)*Math.PI/180,x=Math.cos(a),z=Math.sin(a);
+  l.box('#c69051',x*1.928,.244,z*1.928,2.91,.157,.371,-a);
+  l.glass(color,x*1.871,.325,z*1.871,2.846,.042,.092,-a);
+  l.box('#f8d691',x*1.872,.337,z*1.872,.542,.152,.542,-a+.785);
+  l.put('stone',color,[x*1.872,.468,z*1.872,.267,.301,.267,-a],'glass');
+ });
+ l.stem('#955c33',0,.321,0,.519,.33);
+ l.put('point','#fff0ba',[0,.775,0,.413,.596,.413],'glass');
+});
 function HeartBelow({room,reduced}:{room:RoomCtx;reduced:boolean}){
+ const sealed=room.save&&roomState(room.save).settled;
  return <>
   <Floor parts={slabs(1.2,{gap:.07,jitter:.015,seed:(i,j)=>i*31+j*7})} color="#25212b" seam="#5a1a50" base="#09070c" jitter={.14} roughness={.6}/>
   <group>
-   <Instances parts={hbCircuit} color="#ffe9a8" material={lit('#ffe6a0')} shadow={false}/><Instances parts={hbFractures} color="#c070ff" material={lit('#b45cff',.85)} shadow={false}/>
-   <HollowLight reduced={reduced}/>
+   <Instances parts={hbCircuit} color="#ffe9a8" material={lit('#ffe6a0')} shadow={false}/>{!sealed&&<Instances parts={hbFractures} color="#c070ff" material={lit('#b45cff',.85)} shadow={false}/>}
+   {sealed?<group position={[HOLLOW[0],0,HOLLOW[1]]}><Set3D.SetPieces layout={closedCircuit}/><Set3D.Halo at={[0,.715,0]} size={3.654} color="#ffdb85"/></group>:<HollowLight reduced={reduced}/>}
    {/* The hollow: black, rimmed in violet, with the force bulging up through it. */}
    <mesh position={[HOLLOW[0],-.2,HOLLOW[1]]} geometry={plane} rotation={[0,0,0]} scale={[7.4,1,7.4]} material={lit('#000000')} raycast={noRaycast}/>
    <mesh position={[HOLLOW[0],-.19,HOLLOW[1]]} rotation={[-Math.PI/2,0,0]} material={lit('#b05cff')} raycast={noRaycast}><ringGeometry args={[3.5,3.68,64]}/></mesh>
@@ -423,10 +445,10 @@ function HeartBelow({room,reduced}:{room:RoomCtx;reduced:boolean}){
   </group>
   <group userData={{blocksLabels:true}}>
    <Cavern room={room} parts={hbRock} color="#221d27"/>
-   <Instances parts={hbBulges} geometry={geo.rock} color="#07050b" material={voidMat}/>
+   {!sealed&&<Instances parts={hbBulges} geometry={geo.rock} color="#07050b" material={voidMat}/>}
    <SolidKit ctx={room} url={G.square} parts={hbPylons} material={mapTint('/assets/env/kenney-graveyard-descent/Textures/colormap.png','#4a4258',.9)} radius={p=>.17*Math.min(p[3],p[5])}/>
   </group>
-  <Light position={[HOLLOW[0],1.8,HOLLOW[1]]} color="#b45cff" intensity={40} distance={18}/><Light position={[0,3.4,-8.6]} color="#ffd27a" intensity={26} distance={13}/><Light position={[-3,3,-2]} color="#69aaff" intensity={25} distance={10}/><Light position={[4,3,2]} color="#ffb463" intensity={22} distance={10}/>
+  <Light position={[HOLLOW[0],1.8,HOLLOW[1]]} color={sealed?'#ffcf90':'#b45cff'} intensity={40} distance={18}/><Light position={[0,3.4,-8.6]} color="#ffd27a" intensity={26} distance={13}/><Light position={[-3,3,-2]} color="#69aaff" intensity={25} distance={10}/><Light position={[4,3,2]} color="#ffb463" intensity={22} distance={10}/>
  </>;
 }
 
@@ -439,12 +461,6 @@ const fmStairWalls:Part[]=[[-3.2,1.6,-11.6,1.2,3.2,11],[3.2,1.6,-11.6,1.2,3.2,11
 const fmYoke:Part[]=[[0,7.1,SHAFT_Z,9.8,.55,.6],[0,6.62,SHAFT_Z,.3,.45,.3]];
 const fmLanterns:Part[]=[-1,1].flatMap(s=>[-6.6,-8,-9.4,-10.8,-12.2,-13.6,-15].map(z=>[s*2.25,stepTop(z),z,2.4,2.4,2.4] as Part));
 const fmLanternGlow:Part[]=fmLanterns.map(([x,y,z])=>[x,y+.42,z,.13,.2,.13]);
-type Person=[number,number,number,number,number];// x, floor y, z, height, facing
-const crowd=(seed:number,spots:[number,number][]):Person[]=>spots.map(([x,z],i)=>[x+(rand(seed+i+3)-.5)*.2,stepTop(z),z+(rand(seed+i+7)-.5)*.15,1.45+rand(seed+i)*.3,rand(seed+i+9)*6]);
-const fmMarket=crowd(1,[[-1.9,-7.7],[-1.7,-9.1],[1.8,-8.4],[-6.6,-5.9],[-7.2,-4.6],[-6.4,-3.2],[-1.85,-14.3],[1.9,-12.9],[-7.3,-1.4]]);
-const fmPrisoners=crowd(31,[[1.9,-7],[1.7,-9.8],[-1.8,-11.5],[1.8,-11.5],[-6.7,-1.8],[-7.6,-2.6],[6.4,-6.4],[7,-5.8],[1.85,-14.9]]);
-const fmChoir=crowd(61,[[-1.9,-10.4],[1.85,-10.6],[-1.7,-12.6],[-1.9,-13.4],[1.6,-13.8],[-1.2,-16.6],[0,-16.9],[1.2,-16.6],[-7.8,-3.8]]);
-const bodies=(c:Person[]):Part[]=>c.map(([x,y,z,h,r])=>[x,y+h*.37,z,.44,h*.37,.38,r]),heads=(c:Person[]):Part[]=>c.map(([x,y,z,h,r])=>[x,y+h*.85,z,.15,.17,.15,r]);
 const fmBanners:[string,Part[]][]=[['#9a3a2a',[[-4.7,5.6,-6.25,1.3,3.6,.05],[4.7,5.6,-13.05,1.3,3.6,.05]]],['#3e5a9a',[[4.7,5.6,-6.25,1.3,3.6,.05],[-4.7,5.6,-9.65,1.3,3.6,.05]]],['#4c6a3a',[[4.7,5.6,-9.65,1.3,3.6,.05],[-4.7,5.6,-13.05,1.3,3.6,.05]]]];
 const fmInlays:Part[]=Array.from({length:6},(_,i)=>{const a=i/6*Math.PI*2+Math.PI/6;return [Math.cos(a)*3.3,.006,Math.sin(a)*3.3,.28,.002,.28,a] as Part;});
 const fmRock=cavern(181,{back:-19.5,gap:[-6,6],tall:1.6,west:-8.6,low:.55});
@@ -480,8 +496,6 @@ function FirstMorning({room,reduced}:{room:RoomCtx;reduced:boolean}){
    <mesh position={[0,4.3,SHAFT_Z]} scale={1.75} geometry={BELL} material={bronze} castShadow raycast={noRaycast}/>
    <mesh position={[0,4.75,SHAFT_Z]} scale={.26} geometry={orb} material={bronze} raycast={noRaycast}/>
    <KitInstances url={G.lantern} parts={fmLanterns} material={mat('#3a332c',.6,.5)} shadow={false}/>
-   <Instances parts={bodies(fmMarket)} geometry={capsule} color="#8a4a32" jitter={.3}/><Instances parts={bodies(fmPrisoners)} geometry={capsule} color="#6f7562" jitter={.25}/><Instances parts={bodies(fmChoir)} geometry={capsule} color="#45598c" jitter={.2}/>
-   <Instances parts={heads([...fmMarket,...fmPrisoners,...fmChoir])} geometry={orb} color="#c09a76" jitter={.3} shadow={false}/>
   </group>
   <Motes reduced={reduced}/>
   <Light position={[0,7,-6.6]} color="#ffe2b0" intensity={40} distance={20}/><Light position={[0,4.6,-13]} color="#ffc070" intensity={12} distance={10}/><Light position={[0,3.4,-1]} color="#ffdcb4" intensity={8} distance={12}/><Light position={[-6.8,2.4,-3.4]} color="#ffc78f" intensity={5} distance={6}/>
@@ -491,26 +505,248 @@ function FirstMorning({room,reduced}:{room:RoomCtx;reduced:boolean}){
 // ── Rooms by number ──
 const ROOMS:Record<number,(p:{room:RoomCtx;reduced:boolean})=>ReactNode>={1:FoundersDescent,2:AbandonedWatch,3:EngineOfHunger,4:LastLivingKeeper,5:FractureGallery,6:SixthStone,7:HeartBelow,8:FirstMorning};
 /** The eight Last Descent rooms, chosen by scene id. */
-export default function LastDescent({scene,save,reduced}:RoomProps){if(save?.journey&&save.journey.stage!=='road')return <DepthCrossing journey={save.journey} reduced={reduced}/>;const Room=ROOMS[Number(scene.split('-')[1])]??FoundersDescent;return <Room key={scene} room={{save,scene}} reduced={reduced}/>;}
 
-function DepthCrossing({journey:{location,stage,stop},reduced}:{journey:Journey;reduced:boolean}){
- if(stop==='observatory')return <><CrossingFloor/><Light position={[0,3.4,-2.18]} color="#ffd678" intensity={8}/></>;
+const scratchedStone=Set3D.arrange(l=>{
+ for(const side of [-1,1])for(let i=0;i<4;i++){
+  const y=fdSteps[i][1]*2;
+  Set3D.lamp(l,side*2.583,y,-6.1-i*.62,.92,'#ffd197');
+  for(let j=0;j<=i%3;j++)l.glass('#f0c57f',side*(1.721+j*.115),y-.18,-5.784-i*.62,.032,.164,.012);
+ }
+});
+const welcome=Set3D.arrange(l=>{
+ for(const side of [-1,1])for(let i=0;i<3;i++){
+  const x=side*(3.89+i*.133),z=-5.918-i*1.59;
+  Set3D.flowers(l,x,0,z,.675);Set3D.lamp(l,x,0,z,.875,'#ffe2ad',1.158);
+ }
+});
+// From the steps the party can recognise the workers, captives and singers
+// they have met. The last two rows sit on the stair treads, not in the air.
+function LastCompany({save}:RoomProps){
+ if(!save)return null;
+ const {settled,won,fork}=roomState(save);
+ switch(save.scene.id){
+  case 'depth-1':return <>
+   <Set3D.SetPieces layout={scratchedStone}/>
+   <pointLight position={[-1.9,2.6,-5.41]} color="#f8b678" intensity={10} distance={6.7}/>
+  </>;
+  case 'depth-2':return settled||won?null:<>
+   <Player who="guard" at={[1.671,0,-3.482]} yaw={-.68} talk={fork}/>
+   <Player who="runner" at={[-1.884,0,-3.849]} yaw={.58} pose={fork?undefined:'worried'}/>
+   {!fork&&<Player who="guard" part="watch" at={[-3.087,0,-4.693]} yaw={.224}/>}
+  </>;
+  case 'depth-3':return settled?null:<>
+   {save.party.slice(0,3).map((a,i)=><Reflection key={a.id} person={a} at={[[0,2.117,-7.26],[-1.322,1.925,-7.194],[1.328,1.925,-7.234]][i] as Vec3} yaw={(i===1?1:i===2?-1:0)*.387}/>)}
+   <mesh position={[0,3,-6.77]} geometry={discZ} scale={2.53} material={beam('#ffca99',.124)} raycast={noRaycast}/>
+   <pointLight position={[.448,3.867,-4.989]} color="#ffd495" intensity={14} distance={5.8}/>
+  </>;
+  case 'depth-4':return <Player who="neris" at={[-.171,0,-3.28]} yaw={.333} talk/>;
+  case 'depth-5':return settled||won?null:<>
+   <Player who="sentinel" at={[-3.733,0,-4.576]} yaw={.652} size={.939}/>
+   <Player who="sentinel" part="crack" at={[.133,0,-5.098]} yaw={-.159}/>
+   <pointLight position={[-2.068,1.926,-3.39]} color="#84f0ff" intensity={12} distance={6.38}/>
+  </>;
+  case 'depth-6':return settled||won?null:<Player who="colossus" at={[.245,0,-4.025]} yaw={.065} size={1.06}/>;
+  case 'depth-7':return <>
+   <Player who="neris" at={settled?[2.918,0,-4.46]:[-2.155,0,-2.418]} yaw={settled?-.677:2.519} talk={settled}/>
+   {STONE_COLOURS.map((color,i)=>{
+    const a=i*Math.PI/3,x=Math.cos(a)*1.776,z=Math.sin(a)*1.776;
+    return <group key={i} position={[x,.049,z]}>
+     <mesh geometry={geo.disc} scale={[.214,1,.214]} material={lit(settled?'#fff0bb':color)} raycast={noRaycast}/>
+     <Set3D.Halo at={[0,.092,0]} color={color} size={settled?1.2:.526}/>
+    </group>;
+   })}
+  </>;
+  case 'depth-8':return <>
+   <Set3D.SetPieces layout={welcome}/>
+   <Player who="baker" at={[-2.918,0,-2.546]} yaw={.931} talk/>
+   <Player who="child" at={[-3.239,0,-3.819]} yaw={1.405}/>
+   <Player who="blower" at={[-2.631,0,-4.812]} yaw={.652}/>
+   <Player who="apprentice" at={[2.658,0,-3.046]} yaw={-.952}/>
+   <Player who="porter" at={[3.287,0,-4.722]} yaw={-.776} talk/>
+   <Player who="singer" at={[1.416,stepTop(-6.3),-6.3]} yaw={-.543}/>
+   <Player who="chorister" at={[-1.346,stepTop(-7),-7]} yaw={.433}/>
+   <Player who="elder" at={[-1.37,stepTop(-9.1),-9.1]} yaw={.547}/>
+   <Player who="clerk" at={[1.415,stepTop(-9.8),-9.8]} yaw={-.359}/>
+  </>;
+  default:return null;
+ }
+}
+export default function LastDescent({scene,save,reduced}:RoomProps){if(save?.journey&&save.journey.stage!=='road')return <DepthCrossing journey={save.journey} reduced={reduced}/>;const Room=ROOMS[Number(scene.split('-')[1])]??FoundersDescent;return <><Room key={scene} room={{save,scene}} reduced={reduced}/>{save&&<Company key={'cast-'+scene} save={save} reduced={reduced}><LastCompany scene={scene} save={save} reduced={reduced}/></Company>}</>;}
+
+const stepsHome=Set3D.arrange(l=>{
+ for(let j=0;j<13;j++){
+  const Y=(j+1)*.149,Z=-2.569-.269*j;
+  l.box('#525b78',-.935,Y/2,Z,3.17,Y,.276);
+  for(const s of [-1,1]){
+   l.box(Set3D.brass,-.935+s*1.142,Y+.006,Z,.058,.025,.273);
+   if(j%3===0)Set3D.lamp(l,-.935+s*1.435,Y,Z,.913,'#ffb364');
+  }
+ }
+ for(let i=0;i<13;i++)Set3D.letter(l,-2.141+rand(i)*2.622,.013+i*.005,-1.038+rand(18+i)*.413,i*.39);
+});
+const hearthStone=Set3D.arrange(l=>{
+ const {brass,timber,oak}=Set3D;
+ l.box('#cc9470',-.8,1.697,-4.499,8.39,3.392,.31);
+ for(let i=-4;i<=3;i++)l.box(timber,i*1.773,1.634,-4.279,.126,3.263,.23);
+ for(const y of [.21,3.096])l.box(oak,-.74,y,-4.34,8.546,.19,.317);
+ for(let j=0;j<8;j++){
+  l.box('#854c37',-2.752,.173+j*.331,-3.756,1.562,.319,.764);
+  for(const s of [-1,1])l.box(j%2?'#946249':'#aa6f49',-2.741+s*.68,.173+j*.331,-3.311,.353,.317,.416);
+ }
+ l.box('#28161d',-2.741,.828,-3.295,1.017,1.351,.224);
+ l.box(oak,-2.731,1.78,-3.291,1.99,.173,.848);
+ l.box('#5f4137',-2.745,3.11,-3.766,1.185,1,.663);
+ for(let i=0;i<4;i++)l.stem(timber,-2.75,.15+i*.081,-2.927+rand(i)*.171,.085,.83,0,Math.PI/2);
+ Set3D.lamp(l,-3.536,1.871,-3.263);
+ for(let j=0;j<3;j++){
+  l.box(oak,1.623,1.12+j*.589,-3.962,2.254,.093,.659);
+  for(let i=0;i<6;i++){
+   const x=.795+i*.354,y=1.183+j*.59,h=.228+rand(i+j*6)*.189;
+   l.stem(['#c68835','#9c6738','#427178','#64402e'][(i+j)%4],x,y+h*.5,-3.871,.125,h);
+   l.stem(brass,x,y+h,-3.871,.132,.048);
+  }
+ }
+});
+const covenant=Set3D.arrange(l=>{
+ l.box('#c6aa7e',-.784,1.949,-4.172,1.354,1.764,.153);
+ for(let j=0;j<8;j++)l.box('#503c39',-.802,2.619-j*.113,-4.08,.653+rand(j+99)*.419,.048,.018);
+ l.stem('#a02a21',-.62,1.389,-4.068,.176,.081,Math.PI/2);
+});
+const supper=Set3D.arrange(l=>{
+ const {brass}=Set3D;
+ Set3D.woodTable(l,0,0,2.976,1.044);
+ l.box('#a53a28',-.337,.835,-.019,.669,.017,1.064);
+ for(let j=0;j<3;j++)l.box('#fad89e',-.341,.849,-.462+j*.036,.668,.012,.017);
+ for(let j=0;j<4;j++){
+  const x=-1.138+j*.751;
+  l.stem('#e4d5ac',x,.864,.112,.246,.047);l.ring('#558983',x,.891,.112,.206,true);
+  l.stem('#75472c',x+.18,.952,-.277,.09,.217);
+  l.stem(brass,x+.18,1.068,-.277,.084,.03);
+  l.put('stone','#b77727',[x,.931,.129,.143,.082,.085,j]);
+ }
+});
+const nightSky=Set3D.arrange(l=>{
+ for(let i=0;i<426;i++){
+  const a=rand(i)*6.284,r=7.3+rand(300+i)*6.4,s=.009+rand(i+209)*.035;
+  l.glass(i%3?'#96cefd':'#ffda73',r*Math.cos(a),rand(i+310)*12.41-3,r*Math.sin(a),s,s,s);
+ }
+ for(let i=-5;i<5;i++){
+  const x=i*2.181;
+  Set3D.archway(l,x,-1.11,-5.64,1.69,4.611,'#414567',.568);
+  Set3D.lamp(l,x,.1,-5.663,.71,'#7fdef6',1.188);
+ }
+});
+const starlight=Set3D.arrange(l=>{
+ for(let i=0;i<28;i++){
+  const a=i*Math.PI/14;
+  l.glass(i%3?'#ffcb6b':'#fff6c3',Math.cos(a)*1.222,Math.sin(a)*1.222,0,.054,.055,.042);
+ }
+ for(const r of [.71,1.222,1.347])l.ring(Set3D.brass,0,0,0,r);
+ for(let i=0;i<8;i++){
+  const a=i*Math.PI*.25;
+  l.box('#ad7d37',.762*Math.cos(a),.762*Math.sin(a),0,1.216,.037,.028,0,0,a);
+ }
+});
+const ballots=Set3D.arrange(l=>{
+ Set3D.woodTable(l,-.76,-2.097,2.386,1.137,.819);
+ for(let i=0;i<11;i++)Set3D.letter(l,-.694+rand(i)*.584,.834+i*.034,-2.36+rand(i)*.297,rand(i)-.5);
+ Set3D.letter(l,-1.246,.834,-1.865,-.141,1.02);
+});
+function PostalSky({reduced}:{reduced:boolean}){
+ return <><Set3D.SetPieces layout={nightSky}/><Set3D.SetPieces layout={ballots}/>
+  <group position={[-1.125,2.066,-3.144]} rotation-y={.52}>
+   <Float speed={reduced?0:1.23} floatIntensity={.307} rotationIntensity={.391}>
+    <Set3D.SetPieces layout={starlight}/>
+    <group rotation={[.82,1.084,.058]}><Set3D.SetPieces layout={starlight}/></group>
+    <group rotation={[1.31,.181,.111]}><Set3D.SetPieces layout={starlight}/></group>
+    <mesh><icosahedronGeometry args={[.346,2]}/><meshBasicMaterial color="#ffdc73" toneMapped={false}/></mesh>
+    <Set3D.Halo at={[0,.01,.37]} size={3.614}/>
+   </Float>
+   <Light position={[0,0,.08]} color="#ffa927" intensity={8.21}/>
+  </group>
+  <Set3D.PostBird at={[-1.791,.819,-2.121]} reduced={reduced}/>
+  <Balustrade/>
+ </>;
+}
+const framing=Set3D.arrange(l=>{
+ const {brass,timber,oak}=Set3D;
+ for(const x of [-3.436,.371]){
+  l.box(timber,x,1.98,-3.281,.218,3.96,.315);
+  for(const y of [.845,1.221,3.401])l.box(brass,x,y,-3.281,.256,.142,.364);
+  l.rod(oak,[x,2.877,-3.281],[x+(x>0?-1:1)*.739,3.778,-3.281],.145);
+ }
+ l.box(oak,-1.518,3.847,-3.281,4.295,.334,.322);
+ for(const s of [-1,1])for(let i=0;i<9;i++){
+  l.stem('#6f393c',s*3.01-1.01,.291,-.927-i*.326,.124,.596);
+  l.stem('#c4874e',s*3.01-1.01,.53,-.927-i*.326,.136,.115);
+ }
+ for(const c of [-1,1])l.glass('#ff7f2b',-1.48+c*.61,.084,-3.36,.86,.084,.67);
+ l.box(brass,.541,.081,-2.357,1.018,.162,1.22,-.547);
+ for(let j=-2;j<=2;j++)l.box('#875f44',.542+j*.13,.165,-2.362+j*.084,.104,.014,1.109,-.547);
+ l.rod('#8e5b31',[-1.43,.614,-2.327],[-.036,1.136,-2.272],.047);
+ l.rod(brass,[-.141,1.136,-2.338],[.07,1.136,-2.203],.047);
+ l.rod('#825b49',[-.053,1.136,-2.29],[.45,.18,-2.42],.051);
+});
+const mould=Set3D.arrange(l=>{
+ l.box('#4c3542',0,.084,0,.757,.171,.59);
+ l.box('#99624b',0,.176,0,.702,.043,.519);
+ for(const s of [-1,1])l.box('#c38c5b',0,.219,s*.251,.742,.086,.057);
+ l.put('stone','#e4ad6b',[-.097,.241,0,.174,.059,.146]);
+ for(let i=0;i<4;i++)l.rod('#e4ad6b',[0,.234,-.097+.067*i],[.211+Math.sin(1.31*i)*.062,.222,-.116+.081*i],.029);
+ l.rod('#e4ad6b',[-.121,.243,.063],[.029,.235,.186],.052);
+});
+const doorway=Set3D.arrange(l=>{
+ for(const s of [-1,1])l.box('#30212a',-.82+s*.747,1.106,-4.097,.134,2.419,.221);
+ l.box('#30212a',-.82,2.304,-4.097,1.674,.119,.221);
+ l.glass('#fff3bb',-.82,1.16,-4.096,1.364,2.256,.109);
+ for(let i=0;i<19;i++)l.put('stone','#eac190',[-1.734+rand(i)*1.793,.087,-4.036+rand(i+26)*.924,.192,.099,.119,i*.79]);
+});
+const returnPost=Set3D.arrange(l=>{
+ Set3D.woodTable(l,-.95,-2.127,2.779,1.003,.834);
+ l.box('#544334',-.949,.857,-2.187,1.094,.031,.644);
+ Set3D.letter(l,-.94,.891,-2.173,.153,1.22);
+ l.stem('#342b41',-.16,.928,-2.236,.11,.176);
+ l.rod('#fff1c5',[-.164,1.007,-2.228],[.088,1.498,-2.251],.026);
+ l.stem(Set3D.brass,-1.801,.882,-2.117,.214,.093);
+ l.put('stone','#c18540',[-1.801,1.016,-2.117,.159,.143,.162]);
+ l.stem('#694231',-1.801,1.243,-2.117,.045,.232);
+});
+function DepthCrossing({journey:{location,stage,stop,guest,history,lanterns},reduced}:{journey:Journey;reduced:boolean}){
+ if(stage==='vow')return <Daybreak reduced={reduced} lanterns={lanterns}/>;
+ const result=stage==='result'?history.at(-1)?.result:undefined,home=location==='hearth';
+ const out=result==='both'||result==='people';
  return <>
-  <CrossingFloor/>
-  {stage==='vow'?<Light position={[0,2.65,-3.15]} color="#ffda79" intensity={9}/>:location==='hearth'?
-   <Light position={[-1.3,1.7,-2.39]} color="#ff993e" intensity={9}/>:
-   location==='foundry'?<>
-    <StudioProp slot="briarwatch-bell" height={2.45} rotation={-.62} position={[0,.63,-4.18]}>
-     <group position={[0,1.85,-4.11]} scale={1.6}><mesh geometry={geo.bell} material={mat('#c29659',.43,.58)}/></group>
+  <CrossingFloor chapter={6} boards={home}/>
+  {stop==='observatory'?<PostalSky reduced={reduced}/>:home?<><Set3D.SetPieces layout={hearthStone}/>
+   <Set3D.SetPieces layout={out?doorway:covenant}/>
+   {out&&<><Set3D.Halo at={[-.85,1.364,-3.847]} size={4.58}/><Light position={[-.85,1.382,-3.683]} color="#ffe7b8" intensity={5.611}/></>}
+   <group position={[-.732,0,-1.776]} rotation-y={.217}><Set3D.SetPieces layout={supper}/></group>
+   {[-1,0,1].map(i=><Flame key={i} reduced={reduced} position={[-2.764+i*.176,.599,-2.967]} size={i?.874:1.68}/>)}
+   <Light position={[-2.684,.817,-2.434]} color="#ff953f" intensity={6.44}/>
+   <Candlelight at={[.862,0,-2.873]} reduced={reduced}/>
+  </>:location==='foundry'?<>
+   <Arcade chapter={6} windows={false}/><Set3D.SetPieces layout={framing}/>
+   <StudioProp slot="briarwatch-bell" height={2.46} rotation={.093} position={[-1.52,.669,-3.273]}>
+    <group position={[-1.52,1.922,-3.273]} scale={1.6}><mesh geometry={geo.bell} material={mat('#c29659',.43,.58)}/></group>
+   </StudioProp>
+   <Instances parts={chain(-1.52,-3.275,2.794,4.1)} geometry={geo.link} color="#b68757"/>
+   {!result&&<group position={[-.317,0,-1.315]} rotation-y={.22}><Set3D.SetPieces layout={mould}/></group>}
+   <Set3D.Flywheel position={[-1.433,.631,-2.339]} radius={.436} reduced={out||reduced}/>
+   <Set3D.Halo at={[-1.52,.41,-3.273]} size={2.897}/>
+   {[-1,1].map(x=><Light key={x} position={[-1.46+x*.958,.594,-2.983]} color="#ff7125" intensity={5.1}/>)}
+   {!reduced&&<Sparkles count={51} position={[-1.418,1.131,-2.408]} scale={[3.4,2,2]} color="#ffb55b" size={4.6} speed={.55}/>}
+  </>:<>
+   <Set3D.SetPieces layout={nightSky}/>
+   <Set3D.SetPieces layout={stepsHome}/>
+   {guest?<WritingDesk at={[-.873,0,-1.653]} yaw={.314} mugs/>:<Set3D.SetPieces layout={returnPost}/>}
+   <Float speed={reduced?0:1.09} floatIntensity={.391} rotationIntensity={.194}>
+    <StudioProp slot="resonance-seal" height={1.886} position={[-.913,1.491,-4.307]} rotation={-1.318}>
+     <group position={[-.913,2.433,-4.307]} scale={.789}><Set3D.SetPieces layout={starlight}/></group>
     </StudioProp>
-    <Instances parts={chain(0,-4.15,2.89,6.1)} geometry={geo.link} color="#b68757"/>
-    {[-1,1].map(x=><Light key={x} position={[x*1.87,1.33,-1.17]} color="#ff823a" intensity={11}/>)}
-    {!reduced&&<Sparkles count={40} position={[0,1.13,-2.08]} scale={[5.4,2,3]} color="#ffb55b" size={3.8} speed={.55}/>}
-   </>:<>
-    <Float speed={reduced?0:1.5} floatIntensity={.5} rotationIntensity={.35}>
-     <StudioProp slot="resonance-seal" height={1.61} position={[0,1.28,-3.84]} rotation={-1.48}/>
-    </Float>
-    <Light position={[.49,1.86,-2.87]} color="#83cbff" intensity={7}/>
-   </>}
+    <Set3D.Halo at={[-.913,2.472,-4.18]} size={3.904} color="#899dff"/>
+   </Float>
+   <Light position={[-.918,2.486,-3.372]} color="#91bcff" intensity={8.119}/>
+   <Candlelight at={[-2.333,0,-1.741]} reduced={reduced}/>
+  </>}
  </>;
 }

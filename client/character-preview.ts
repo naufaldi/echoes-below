@@ -5,15 +5,23 @@ import {ENEMY_ROLES} from '../shared/enemy-roles.js';
 
 /** Role-specific presentation slots, independent of shared model classes and saved outcomes. */
 export const HERO_SLOTS={guardian:'fighter',scout:'rogue',adept:'wizard',cleric:'cleric'} as const;
-const HUMAN_HERO_VARIANTS:Readonly<Record<string,string>>={guardian:'human-fighter',scout:'human-rogue'};
+// Only these shipped filenames are eligible for a race-specific body. Match a
+// companion first and never let player names or arbitrary save fields select a URL.
+const BODIES:Readonly<Record<string,Readonly<Record<string,string>>>>={
+ human:{guardian:'human-fighter',scout:'human-rogue'},
+ elf:{adept:'elf-wizard',cleric:'elf-cleric'},
+ dwarf:{guardian:'dwarf-guard',scout:'dwarf-scout',adept:'dwarf-wizard',cleric:'dwarf-cleric'},
+ halfling:{guardian:'halfling-guard',scout:'halfling-scout',adept:'halfling-wizard',cleric:'halfling-cleric'},
+};
 const NPC_SLOTS:Readonly<Record<string,string>>={
- 'chime-nell':'nell-vale',scrit:'scrit',apprentice:'ilyra','ink-apprentice':'ilyra','field-medic':'field-medic',guards:'goblin-guard','guard-extra':'goblin-guard',vark:'commander-vark',courier:'courier','index-librarian':'ilyra','side:ferry-return':'ferryman','ally:ferry-return':'ferryman','ally:medic-return':'field-medic',
+ 'local-belfry':'kes-roofer','local-post':'night-clerk','local-barge':'anja-barge','local-press':'vela-press','local-window':'harl-vale','local-kiln':'harl-vale','local-hearth':'harl-vale','local-mint':'bess-mint','local-orchard':'jory-orchard','local-switch':'ren-switch','local-crypt':'sael-choir','local-foundry':'ione-foundry',
+ 'chime-nell':'nell-vale','little-nell':'nell-vale',scrit:'scrit',apprentice:'ilyra','ink-apprentice':'ilyra','ally:apprentice-testimony':'ilyra','field-medic':'field-medic',guards:'goblin-guard','guard-extra':'goblin-guard',vark:'commander-vark',courier:'courier','index-librarian':'ilyra','index-sentinel':'bone-sentinel','bell-sentry':'goblin-guard','side:ferry-return':'ferryman','ally:ferry-return':'ferryman','ally:medic-return':'field-medic',
 };
 const ARCHIVE_SIDE_NPCS:Readonly<Record<string,{slot:string;name:string}>>={
  'side:water-names':{slot:'elian',name:'Elian, the ferry clerk'},
  'side:borrowed-memory':{slot:'sera',name:'Sera, the witness keeper'},
 };
-const NPC_NAMES:Readonly<Record<string,string>>={'council marshal rusk':'council-marshal-rusk','the glassblower':'cleric','keeper neris':'keeper-neris','the ferryman':'ferryman','warden ys':'warden-ys','archivist sel':'archivist-sel','conductor aras':'conductor-aras','surveyor tavin':'tavin','tavin, surveyor':'tavin','tavin':'tavin','ilyra, restored librarian':'ilyra','the courier':'courier'};
+const NPC_NAMES:Readonly<Record<string,string>>={'council marshal rusk':'council-marshal-rusk','the glassblower':'glassblower','keeper neris':'keeper-neris','the ferryman':'ferryman','warden ys':'warden-ys','archivist sel':'archivist-sel','conductor aras':'conductor-aras','surveyor tavin':'tavin','tavin, surveyor':'tavin','tavin':'tavin','ilyra, restored librarian':'ilyra','the courier':'courier'};
 // Stable combatant IDs from server/encounters.ts. The ordinary roles remain reusable.
 const NAMED_ENCOUNTERS:Readonly<Record<string,{slot:string;role:Actor['enemyRole'];name:string}>>={
  vark:{slot:'commander-vark',role:'hobgoblin_commander',name:'commander vark'},
@@ -25,7 +33,7 @@ const NAMED_ENCOUNTERS:Readonly<Record<string,{slot:string;role:Actor['enemyRole
 };
 const LEGACY_ENEMIES:Readonly<Record<string,string>>={'goblin sentry':'goblin-guard','goblin guard':'goblin-guard','commander vark':'commander-vark'};
 function lookup(map:Readonly<Record<string,string>>,key:string){return Object.hasOwn(map,key)?map[key]:undefined;}
-export const CHARACTER_PREVIEW_SLOTS=[...new Set(['mira-pathfinder','dwarf-fighter',...Object.values(HERO_SLOTS),...Object.values(HUMAN_HERO_VARIANTS),...Object.values(ARCHIVE_SIDE_NPCS).map(n=>n.slot),...Object.values(NPC_SLOTS),...Object.values(NPC_NAMES),...Object.values(LEGACY_ENEMIES),...Object.values(NAMED_ENCOUNTERS).map(n=>n.slot),...Object.keys(ENEMY_ROLES).map(role=>role.replaceAll('_','-'))])];
+export const CHARACTER_PREVIEW_SLOTS=[...new Set(['mira-pathfinder','oren-watch','dwarf-fighter',...Object.values(HERO_SLOTS),...Object.values(BODIES).flatMap(row=>Object.values(row)),...Object.values(ARCHIVE_SIDE_NPCS).map(n=>n.slot),...Object.values(NPC_SLOTS),...Object.values(NPC_NAMES),...Object.values(LEGACY_ENEMIES),...Object.values(NAMED_ENCOUNTERS).map(n=>n.slot),...Object.keys(ENEMY_ROLES).map(role=>role.replaceAll('_','-'))])];
 type VisualActor=Pick<Actor,'id'|'classId'>&Partial<Pick<Actor,'name'|'enemyRole'|'side'|'assetId'|'raceId'|'appearanceId'>>&{entityKind?:'npc'};
 export function archiveSideNpcSlot(subject:Pick<VisualActor,'id'|'name'|'entityKind'>){
  const npc=Object.hasOwn(ARCHIVE_SIDE_NPCS,subject.id)?ARCHIVE_SIDE_NPCS[subject.id]:undefined;
@@ -33,6 +41,7 @@ export function archiveSideNpcSlot(subject:Pick<VisualActor,'id'|'name'|'entityK
 }
 const defenders=new Set([...Object.values(NAMED_ENCOUNTERS).map(n=>n.slot),...Object.keys(ENEMY_ROLES).map(role=>role.replaceAll('_','-'))]);
 export function characterSlot(a:VisualActor):string|undefined{
+ if(a.id==='fork-ally'&&a.classId==='goblin')return 'goblin-scout';
  if(a.side==='enemy'&&/^exp-[012]$/.test(a.id)&&a.appearanceId&&defenders.has(a.appearanceId))return a.appearanceId;
  const namedEncounter=Object.hasOwn(NAMED_ENCOUNTERS,a.id)?NAMED_ENCOUNTERS[a.id]:undefined;
  if(a.side==='enemy'&&namedEncounter&&(a.enemyRole?namedEncounter.role===a.enemyRole:(a.name??'').toLowerCase()===namedEncounter.name))return namedEncounter.slot;
@@ -41,6 +50,15 @@ export function characterSlot(a:VisualActor):string|undefined{
  if(named)return named;
  if(a.side==='enemy')return lookup(LEGACY_ENEMIES,(a.name??'').toLowerCase().replace(/ \d+$/,''));
  return Object.hasOwn(HERO_SLOTS,a.classId)?HERO_SLOTS[a.classId as keyof typeof HERO_SLOTS]:undefined;
+}
+/** The fallback rigs share bodies. Cache by the visible headpiece, never the player's name. */
+export function stockDetail(actor:Pick<Actor,'classId'>&Partial<VisualActor>){
+ const slot=actor.id?characterSlot({...actor,id:actor.id}):undefined;
+ switch(slot){
+  case 'nell-vale':case 'scrit':case 'courier':case 'commander-vark':case 'field-medic':case 'glassblower':case 'ilyra':case 'ferryman':case 'goblin-guard':case 'goblin-scout':return slot;
+ }
+ if(actor.raceId==='dwarf'||actor.raceId==='halfling'||actor.raceId==='elf')return actor.raceId;
+ return actor.classId==='cleric'&&actor.side!=='enemy'?'sun':'';
 }
 export function localCast(){
  if(!import.meta.env?.DEV||typeof window==='undefined'||window.location.hostname!=='127.0.0.1')return [];
@@ -58,12 +76,21 @@ export function previewCharacterUrl(actor:VisualActor){
 export function previewSlot(actor:VisualActor,optedIn:readonly string[]){
  const slot=characterSlot(actor);
  const heroSlot=lookup(HERO_SLOTS,actor.classId);
- if(slot==='rogue'&&actor.id==='mira'&&actor.raceId==='elf'&&actor.side!=='enemy'&&optedIn.includes('mira-pathfinder'))return 'mira-pathfinder';
- if(slot==='fighter'&&actor.raceId==='dwarf'&&actor.side!=='enemy'&&optedIn.includes('dwarf-fighter'))return 'dwarf-fighter';
- // When both base bodies are available, scale the round-eared one for short races.
- const roundEars=actor.raceId!=='elf'&&((actor.raceId??'human')==='human'||!!heroSlot&&optedIn.includes(heroSlot));
- const humanVariant=(!actor.side||actor.side==='party')&&roundEars&&slot===heroSlot?lookup(HUMAN_HERO_VARIANTS,actor.classId):undefined;
- if(humanVariant&&optedIn.includes(humanVariant))return humanVariant;
+ if(slot==='glassblower'&&!optedIn.includes(slot)&&optedIn.includes('cleric'))return 'cleric';
+ if(slot==='goblin-guard'&&actor.id==='guard-extra'&&optedIn.includes('goblin-scout'))return 'goblin-scout';
+ if(slot==='rogue'&&(actor.id==='mira'||actor.id==='mirror-mira')&&actor.raceId==='elf'&&actor.side!=='enemy'&&optedIn.includes('mira-pathfinder'))return 'mira-pathfinder';
+ if(slot==='fighter'&&(actor.id==='oren'||actor.id==='mirror-oren')&&actor.raceId==='dwarf'&&actor.side!=='enemy'&&optedIn.includes('oren-watch'))return 'oren-watch';
+ if(heroSlot&&slot===heroSlot&&actor.side!=='enemy'){
+  const race=actor.raceId??'human';
+  const body=Object.hasOwn(BODIES,race)?lookup(BODIES[race],actor.classId):undefined;
+  if(body&&optedIn.includes(body))return body;
+  // The first local pack included only one short actor.
+  if(race==='dwarf'&&slot==='fighter'&&optedIn.includes('dwarf-fighter'))return 'dwarf-fighter';
+  if((race==='dwarf'||race==='halfling')&&optedIn.includes(heroSlot)){
+   const shared=lookup(BODIES.human,actor.classId);
+   if(shared&&optedIn.includes(shared))return shared;
+  }
+ }
  return slot&&optedIn.includes(slot)?slot:undefined;
 }
 

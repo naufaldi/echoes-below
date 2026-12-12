@@ -1,13 +1,13 @@
 import type {Actor,Entity} from '../shared/types.js';
-import {archiveSideNpcSlot,characterPresentation,previewCharacterUrl} from './character-preview.js';
+import {stockDetail,archiveSideNpcSlot,characterPresentation,previewCharacterUrl} from './character-preview.js';
 /** Portrait rules from CHARACTERS.md §6: one rendered snapshot per look, with optional painted overrides for named characters. */
 export const PORTRAIT_EXPRESSIONS=['neutral','smile','worried','angry','hurt'] as const;
 export type PortraitExpression=typeof PORTRAIT_EXPRESSIONS[number];
 export type PortraitSubject=Pick<Actor,'id'|'classId'|'appearanceId'>&Partial<Pick<Actor,'raceId'|'assetId'|'name'|'side'|'enemyRole'>>&{entityKind?:'npc'};
 /** Everything that changes how the model looks, and nothing else: hp, name and position never trigger a new snapshot. */
-export interface PortraitLook{asset:string;preserveAsset:boolean;fallback:{asset:string;preserveAsset:boolean}|null;classId:Actor['classId'];raceId:string;appearanceId:string;assetId:string}
-export function portraitLook(s:PortraitSubject):PortraitLook{const {primary,baseline}=characterPresentation(s);return {...primary,fallback:primary!==baseline?baseline:null,classId:s.classId,raceId:s.raceId??'human',appearanceId:s.appearanceId,assetId:s.assetId??''};}
-export function portraitKey(look:PortraitLook,expression:PortraitExpression='neutral'){return [look.asset,look.classId,look.raceId,look.appearanceId,look.assetId,expression].join('|');}
+export interface PortraitLook{detail?:string;asset:string;preserveAsset:boolean;fallback:{asset:string;preserveAsset:boolean}|null;classId:Actor['classId'];raceId:string;appearanceId:string;assetId:string}
+export function portraitLook(s:PortraitSubject):PortraitLook{const {primary,baseline}=characterPresentation(s);return {...primary,detail:stockDetail(s),fallback:primary!==baseline?baseline:null,classId:s.classId,raceId:s.raceId??'human',appearanceId:s.appearanceId,assetId:s.assetId??''};}
+export function portraitKey(look:PortraitLook,expression:PortraitExpression='neutral'){return [look.asset,look.classId,look.raceId,look.appearanceId,look.assetId,look.detail??'',expression].join('|');}
 /** Engine ids that are the same named character in §6.2. */
 const CHARACTER_IDS:Record<string,string>={'index-librarian':'ilyra',apprentice:'ilyra','ink-apprentice':'ilyra'};
 export const portraitCharacterId=(id:string)=>CHARACTER_IDS[id]??id;
@@ -46,7 +46,9 @@ export function privateStoryPortraitUrl(subject:PortraitSubject|undefined|null){
 export function npcPortraitSubject(e:Entity){
  return {id:e.id,name:e.name,...(e.kind==='npc'&&archiveSideNpcSlot({id:e.id,name:e.name,entityKind:'npc'})?{entityKind:'npc' as const}:{}),classId:npcModelClass(e),appearanceId:npcAppearance(e),side:(e.id.startsWith('ally:')||e.id.startsWith('side:')?'party':'enemy') as Actor['side']};
 }
-export function npcModelClass(e:Pick<Entity,'id'|'modelClassId'>):Actor['classId']{return e.modelClassId??(e.id==='courier'?'scout':e.id==='vark'?'vark':'goblin');}
+export function npcModelClass(e:Pick<Entity,'id'|'modelClassId'>&Partial<Pick<Entity,'name'>>):Actor['classId']{
+ if(e.id==='fork-ally'&&(e.name==='Scrit’s runner'||e.name==='Scrit’s cousin'))return 'goblin';
+ return e.modelClassId??(e.id==='courier'?'scout':e.id==='vark'?'vark':'goblin');}
 const PARTY_MODELS:readonly Actor['classId'][]=['guardian','scout','adept','cleric'];
 /** An NPC on a party model (the courier, the ferryman) wears the darker `ash` palette unless its look is authored, so it never reads as Mira or the hero (#98, until #11 gives NPCs their own models). The world and the portrait share this. */
 export function npcAppearance(e:Pick<Entity,'id'|'modelClassId'|'appearanceId'>){return e.appearanceId??(PARTY_MODELS.includes(npcModelClass(e))?'ash':'moss');}

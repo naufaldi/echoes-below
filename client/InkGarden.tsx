@@ -1,21 +1,65 @@
+import {useMemo,useRef} from 'react';
+import {useFrame} from '@react-three/fiber';
+import {Sparkles} from '@react-three/drei';
+import type {Group} from 'three';
 import type {Scene} from '../shared/types';
-export default function InkGarden({state}:{state:NonNullable<Scene['inkGarden']>}){
- return <group>
-  <group position={[-3,0,-1.5]}>{Array.from({length:8},(_,i)=>{const x=(i%4)*.38-.55,z=Math.floor(i/4)*.45-.2,h=.7+(i%3)*.18;return <group key={i} position={[x,0,z]}>
-   <mesh position={[0,.12,0]}><cylinderGeometry args={[.16,.2,.24,8]}/><meshStandardMaterial color="#6a5849"/></mesh>
-   <mesh position={[0,h/2,0]}><cylinderGeometry args={[.018,.035,h,5]}/><meshStandardMaterial color="#304c43"/></mesh>
-   <mesh position={[.04,h-.1,0]} rotation={[0,i*.36,.16]}><boxGeometry args={[.22,.42,.035]}/><meshStandardMaterial color="#839383"/></mesh>
-   {[0,1,2].map(line=><mesh key={line} position={[.04,h-.22+line*.085,.023]}><boxGeometry args={[.12,.014,.008]}/><meshStandardMaterial color="#283c37"/></mesh>)}
-   {state.sleeved&&<mesh position={[0,.35,0]}><cylinderGeometry args={[.13,.18,.65,8,1,true]}/><meshStandardMaterial color="#a28460" side={2}/></mesh>}
-  </group>;})}</group>
-  {!state.lanternTaken&&<group position={[-1,0,-2]}>
-   <mesh position={[0,.18,0]}><cylinderGeometry args={[.35,.42,.36,8]}/><meshStandardMaterial color="#68583f"/></mesh>
-   <mesh position={[0,.7,0]}><cylinderGeometry args={[.16,.2,.4,8]}/><meshStandardMaterial color="#dfbe6f" transparent opacity={.45}/></mesh>
-   {[-1,1].flatMap(x=>[-1,1].map(z=><mesh key={x+':'+z} position={[x*.2,.68,z*.2]}><boxGeometry args={[.045,.72,.045]}/><meshStandardMaterial color="#776849"/></mesh>))}
-   <mesh position={[0,state.ready?1:1.14,0]}><coneGeometry args={[.36,.2,8]}/><meshStandardMaterial color="#645d49"/></mesh>
-   <mesh position={[0,.66,0]}><sphereGeometry args={[state.ready?.095:.13,8,6]}/><meshBasicMaterial color={state.ready?'#ffd48d':'#b58856'}/></mesh>
-   {!state.ready&&[0,1,2].map(i=><mesh key={i} position={[i*.04,1.35+i*.2,0]}><sphereGeometry args={[.12+i*.035,7,5]}/><meshBasicMaterial color="#343d3c" transparent opacity={.3-i*.05}/></mesh>)}
-   <pointLight position={[0,1,0]} color="#ffc779" intensity={state.ready?7:2} distance={5}/>
-  </group>}
+import StudioProp from './StudioProp';
+import {Halo,SetPieces,arrange,brass,iron,lamp} from './rooms/SetPieces';
+import {geo,rand} from './rooms/kit';
+
+const plinth=arrange(l=>{
+ for(const x of [-.231,.231])for(const z of [-.22,.22])l.box('#623d34',x,.203,z,.063,.406,.063);
+ l.box('#a16543',0,.418,0,.681,.074,.623);
+ l.ring(brass,0,.477,0,.267,true);
+});
+const wick=arrange(l=>lamp(l,0,0,0,1.451));
+function Wisp({reduced}:{reduced:boolean}){
+ const mist=useRef<Group>(null);
+ useFrame(({clock})=>{
+  if(mist.current&&!reduced)mist.current.children.forEach((o,i)=>{
+   const t=(clock.elapsedTime*.467+i*.2)%1;
+   o.position.set(Math.sin(3.31*t+i)*t*.183,.948+t*.828,0);
+   o.scale.setScalar((.104+t*.149)*Math.sin(t*Math.PI));
+  });
+ });
+ return <group ref={mist}>
+  {Array.from({length:5},(_,i)=><mesh key={i} position={[Math.sin(i)*.097,1.053+i*.127,0]} geometry={geo.rock} scale={.119+.012*i}>
+   <meshBasicMaterial color="#554841" opacity={.198} transparent depthWrite={false}/>
+  </mesh>)}
  </group>;
+}
+export default function InkGarden({state,reduced}:{state:NonNullable<Scene['inkGarden']>;reduced:boolean}){
+ const garden=useMemo(()=>arrange(l=>{
+  for(let i=0;i<9;i++){
+   const x=(i%3-1)*.483,z=Math.floor(i/3)*.418-.421;
+   const h=.791+rand(i+67)*.583;
+   l.stem('#643e33',x,.138,z,.221,.256);l.stem('#301d24',x,.269,z,.201,.029);
+   for(const y of [.039,.221])l.stem('#af6746',x,y,z,.226,.041);
+   if(state.sleeved)l.stem('#bf873c',x,.446,z,.126,.391);
+   for(let j=0;j<4;j++){
+    const top=state.lanternTaken&&j%3?.45:Math.max(.475,h-rand(i+j)*.345);
+    const a=i*1.82+j*1.571,tx=x+Math.cos(a)*.151,tz=z+Math.sin(a)*.173;
+    l.rod(iron,[x,.263,z],[tx,top,tz],.016);
+    if(top<.55)continue;
+    const page=j%3===0;
+    l.box(page?'#cabe8f':j===2?'#528773':'#22534d',tx,top+.078,tz,page?.155:.059,.347,.016,.277,0,j*.164-.221);
+    if(page){
+     for(let n=0;n<5;n++)l.box('#3c5144',tx+.005,top+.019+n*.038,tz+.013,n===4?.069:.101,.012,.006,.277);
+    }
+   }
+  }
+ }),[state.sleeved,state.lanternTaken]);
+ return <>
+  <group userData={{blocksLabels:true}} position={[-3,0,-1.5]}><SetPieces layout={garden}/></group>
+  <group position={[-1,0,-2]}>
+   <SetPieces layout={plinth}/>
+   {!state.lanternTaken&&<>
+    <StudioProp slot="archive-lantern" position={[0,.463,0]} height={.954} rotation={.61}><group position-y={.468}><SetPieces layout={wick}/></group></StudioProp>
+    {!state.ready&&<Wisp reduced={reduced}/>}
+    <Halo at={[0,.923,.049]} color="#ffb456" size={state.ready?3.67:2.416}/>
+    <pointLight position={[0,1.173,.281]} color="#ffb469" intensity={state.ready?8.5:4.2} distance={4.814}/>
+   </>}
+  </group>
+  {!reduced&&<Sparkles position={[-2.5,1.323,-2.477]} scale={[4.729,2.017,3.918]} count={32} size={2.667} opacity={.744} color="#ffec94" speed={.211}/>}
+ </>;
 }

@@ -59,6 +59,20 @@
 .app .objective p{font:400 15px/1.45 var(--font-body);color:var(--ui-foreground)}
 .app .actions-panel{padding:16px 12px;scrollbar-color:#697986 transparent}
 .app .actions-panel>*{flex-shrink:0}
+.app .tactical-controls{margin-top:4px;min-width:0;color:var(--ui-foreground);line-height:1.38;overflow-wrap:anywhere}
+.tactical-controls>strong{font:600 17px/1.25 var(--font-display)}
+.app .tactical-controls small,.app .tactical-controls label{color:var(--ui-muted-foreground);font:500 13px/1.38 var(--font-ui)}
+.app .tactical-controls .turn-state{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+.app .tactical-controls .turn-chip{min-width:0;gap:4px;font-size:12px;padding:4px 5px;border-radius:4px;white-space:normal;line-height:1.25}
+.tactical-controls .turn-chip i{font-size:9px}
+.app .tactical-controls label{margin-top:10px;color:var(--ui-primary)}
+.app .tactical-controls select{display:block;min-width:0;margin-top:4px;box-sizing:border-box;font:500 14px/1.35 var(--font-ui);color:var(--ui-foreground);padding:8px 22px 8px 8px}
+.app .tactical-controls button{width:100%;color:var(--ui-primary);border-radius:4px;font-size:14px;background:#30261d8c;border-color:#ae855357}
+.app .tactical-controls button:hover:not(:disabled){background:#4d3928}
+@media(max-width:760px){
+ .app .tactical-controls select{font-size:16px;min-height:44px}
+ .app .tactical-controls button{min-height:44px}
+}
 .app .action {
  background:linear-gradient(97deg,#4966842e,#6287a20e);
  border:1px solid #86a6c52e;border-radius:5px;corner-shape:bevel;

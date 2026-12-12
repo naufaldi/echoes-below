@@ -1,6 +1,8 @@
+import {Company,Player,roomState} from './Company';
 import StudioProp from '../StudioProp';
 import {StoneSlabs} from './StoneSurface';
-import {CrossingFloor} from './CrossingFloor';
+import {CrossingFloor,Candlelight,Arcade} from './CrossingFloor';
+import * as Set3D from './SetPieces';
 import type {Journey} from '../../shared/journey';
 import {fixed,slabs} from './parts';
 import {useEffect,useMemo,useRef,type ReactNode} from 'react';
@@ -317,6 +319,7 @@ const bellBeam:Part[]=[[-8.2,8.6,-1,.3,.3,12.6]],gallBells:Part[]=[-5.6,-2.4,.8,
 const shattered:Part[]=[[6.7,.2,-3.6,.2,2.6,.2,.3,Math.PI/2],[7.3,.22,-1.4,.22,2.2,.22,-.4,Math.PI/2],[6.6,.18,1.6,.18,1.8,.18,.9,Math.PI/2],[7.2,.2,3.8,.2,2.4,.2,-.2,Math.PI/2]],shards:Part[]=[[6.6,0,-2.4,2,2,2,.5],[7,0,.4,2.2,2.2,2.2,1.8],[6.4,0,2.8,1.8,1.8,1.8,3]];
 const soundRings=[1.5,1.75,2].map((r,i)=>({r,tilt:[.25,-.5,.9][i]}));
 function LastConductor({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
+ const open=!!ctx.save&&ctx.save.facts.some(f=>f.id==='decision:choir-7'||f.id==='victory:choir-7');
  const rings=useRef<THREE.Group>(null);
  useFrame(({clock})=>{if(!rings.current||reduced)return;rings.current.children.forEach((c,i)=>{c.rotation.y=clock.elapsedTime*(.2+i*.12)*(i%2?-1:1);});});
  return <>
@@ -325,7 +328,7 @@ function LastConductor({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
    <Shell ctx={ctx} wall={DUNGEON.wall} z={-11.6} h={3} cols={[]} westCols={[[-9.6,-7.6],[-9.6,-1],[-9.6,5.6]]} colH={8.6}/>
    <Solid ctx={ctx} parts={organPipes} geometry={geo.cyl} color="#b9bdca" roughness={.4} metalness={.45} jitter={.1} radius={fixed(.3)}/>
    <Solid ctx={ctx} parts={organCase} color="#3a2c2c" jitter={.06} radius={(p)=>Math.min(p[3],p[5])/2} shadow={false}/>
-   <Solid ctx={ctx} parts={podium} geometry={hex} color="#4a4658" radius={fixed(1.6)}/><Solid ctx={ctx} parts={cageBars} geometry={geo.cyl} color="#c0b48a" roughness={.4} metalness={.7} radius={fixed(.1)} shadow={false}/>
+   <Instances parts={podium} geometry={hex} color="#4a4658"/>{!open&&<Solid ctx={ctx} parts={cageBars} geometry={geo.cyl} color="#c0b48a" roughness={.4} metalness={.7} radius={fixed(.1)} shadow={false}/>}
    <Solid ctx={ctx} parts={galleryDeck} color="#40363a" jitter={.05} radius={side}/><Solid ctx={ctx} parts={galleryRail} color="#5b5050" radius={fixed(.1)} shadow={false}/><Solid ctx={ctx} parts={galleryBrackets} color="#40363a" radius={fixed(.2)} shadow={false}/>
    <Solid ctx={ctx} parts={bellBeam} color="#33292a" radius={side} shadow={false}/><Solid ctx={ctx} parts={gallBells} geometry={geo.bell} color="#9a7a45" roughness={.4} metalness={.7} radius={fixed(.8)} shadow={false}/>
    <Solid ctx={ctx} parts={shattered} geometry={geo.cyl} color="#8d929e" roughness={.4} metalness={.7} radius={fixed(.35)}/>
@@ -334,7 +337,7 @@ function LastConductor({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
   <group>
    <Instances parts={organMouths} color="#0c0b12" material={decal('#0c0b12')} shadow={false}/><group userData={{blocksLabels:true}}><Solid ctx={ctx} parts={bellRopes} geometry={geo.cyl} color="#8a7a5e" radius={fixed(.05)} shadow={false}/></group>
    {/* Aras's cage of sound: three rings of brass turning around the bars. Still when motion is reduced. */}
-   <group ref={rings} position={[0,2.3,-7.4]}>{soundRings.map(({r,tilt},i)=><mesh key={i} rotation={[Math.PI/2+tilt,0,0]} material={glow('#d9c2ff',.75)} raycast={noRaycast}><torusGeometry args={[r,.035,5,40]}/></mesh>)}</group>
+   {!open&&<group ref={rings} position={[0,2.3,-7.4]}>{soundRings.map(({r,tilt},i)=><mesh key={i} rotation={[Math.PI/2+tilt,0,0]} material={glow('#d9c2ff',.75)} raycast={noRaycast}><torusGeometry args={[r,.035,5,40]}/></mesh>)}</group>}
    <mesh position={[0,.52,-7.4]} rotation={[-Math.PI/2,0,0]} material={glow('#b48cff',.5)} raycast={noRaycast}><circleGeometry args={[1.3,24]}/></mesh>
    <Lancets parts={naveLancets(-11.05,[-6.4,6.4],6.8,1)} color="#c3a8ff"/>
    <Shafts parts={[shaft(0,-6.8,15,.9,-.18,0),shaft(-3,1.2,15,1,-.3,.25)]} color="#c8b4ff" opacity={.06}/>
@@ -379,18 +382,174 @@ function DoorBeneathSong({ctx,reduced}:{ctx:RoomCtx;reduced:boolean}){
 }
 
 const ROOMS:Record<string,(p:{ctx:RoomCtx;reduced:boolean})=>ReactNode>={'choir-1':HallOfBreaths,'choir-2':ResonanceLibrary,'choir-3':SilentRefectory,'choir-4':ChoirOfStone,'choir-5':PilgrimStair,'choir-6':UnfinishedDuet,'choir-7':LastConductor,'choir-8':DoorBeneathSong};
-export default function HollowChoir({scene,save,reduced}:RoomProps){if(save?.journey&&save.journey.stage!=='road')return <ChoirCrossing journey={save.journey} reduced={reduced}/>;const Room=ROOMS[scene]??HallOfBreaths;return <Room key={scene} ctx={{save,scene}} reduced={reduced}/>;}
 
-function ChoirCrossing({journey:{location}}:{journey:Journey;reduced:boolean}){
- const crypt=location==='crypt';
+const lastBar=Set3D.arrange(l=>{
+ for(const side of [-1,1])for(let i=0;i<3;i++){
+  const x=side*(1.866+i*1.238),y=1.118+i*.437,z=-6.092+.131*(i%2);
+  l.stem('#aa986c',x,(y+6.59)*.5,z,.011,6.59-y);
+  l.box(i===1?'#52649c':'#873f46',x,y,z,.549,.774,.138,.25+side*.23);
+  l.box('#d9b876',x,y,z+.096,.384,.562,.066);
+  l.box('#663531',x,y,z+.134,.316,.502,.032);
+  l.ring('#fff0b0',x,y,z+.16,.093);
+ }
+});
+const smallSlate=Set3D.arrange(l=>{
+ l.box('#a97a52',0,.32,0,1.12,.654,.076);
+ l.box('#213944',0,.32,.04,1.042,.58,.038);
+ // A tiny chalk face peers over the bottom line of the slate.
+ for(let i=0;i<3;i++)l.box('#cdcbb3',-.165,.469-i*.087,.068,i===2?.427:.56,.019,.012);
+ for(const s of [-1,1])l.box('#ffedd5',.292+s*.074,.417,.065,.036,.069,.018);
+ for(let i=-3;i<=3;i++)l.box('#ffedd5',.292+i*.044,.218+i*i*.008,.065,.047,.022,.014,0,0,i*.32);
+});
+const twinKeys=Set3D.arrange(l=>{
+ for(const side of [-1,1]){
+  const x=side*1.283,tone=side===1?'#bad3ff':'#ffcb67';
+  l.stem('#38415c',x,.317,-5.92,.294,.629);l.stem('#4c4554',x,.666,-5.92,.47,.095);
+  l.ring(tone,x,1.38,-5.92,.237);l.box(tone,x,.992,-5.92,.09,.476,.066);
+  l.box(tone,x+.068,.849,-5.92,.21,.116,.076);
+ }
+});
+function ChoirCompany({save}:RoomProps){
+ if(!save)return null;
+ const {settled,won,fork}=roomState(save);
+ switch(save.scene.id){
+  case 'choir-1':return <><Player who="chorister" at={settled?[-.924,0,-2.298]:[-1.973,0,-4.984]} yaw={.681} pose={settled?undefined:'worried'} talk={settled}/>
+   <pointLight color="#ffd59b" intensity={8} position={[-1.272,2.538,-3.821]} distance={5}/>
+   {settled&&<Set3D.Halo at={[-1.811,1.973,-5.926]} size={1.107} color="#ffe4a1"/>}
+  </>;
+  case 'choir-2':return <><Set3D.SetPieces layout={lastBar}/>
+   <Player who="singer" at={[1.718,0,-4.608]} yaw={-1.42} talk={settled}/>
+   <Player who="chorister" at={[-2.07,0,-4.471]} yaw={2.081}/>
+   <Set3D.Halo at={[0,1.36,-6.35]} size={1.291} color={settled?'#ffd586':'#b9d8ff'}/>
+  </>;
+  case 'choir-3':return <>
+   <Player who="child" at={[-1.79,0,-2.787]} yaw={.523} size={.914} talk={settled}/>
+   <group position={[-.026,.844,-6.821]} rotation-x={-.12}><Set3D.SetPieces layout={smallSlate}/></group>
+   <Player who="singer" at={[-3.3,0,-4.804]} yaw={.64} talk={settled}/>
+   <Player who="elder" at={[1.843,0,-4.561]} yaw={-.83}/>
+   <Player who="chorister" at={[3.323,0,-4.557]} yaw={-.933} talk={settled}/>
+  </>;
+  case 'choir-4':return <>
+   {!settled&&!won&&<><Player who="sentinel" at={[-2.611,0,-4.844]} yaw={.45} size={1.16}/>
+    <Player who="sentinel" part="east" at={[2.635,0,-4.836]} yaw={-.362} size={1.16}/><Player who="aras" at={[-.158,0,-4.214]} yaw={.283} talk/></>}
+   {fork&&<Player who="chorister" at={[3.086,0,-1.192]} yaw={-1.961}/>}
+  </>;
+  case 'choir-5':return <Set3D.Halo at={[-7,1.928,-.45]} size={settled?1.522:.768} color="#f4cc78"/>;
+  case 'choir-6':return <>
+   {!settled&&<Set3D.SetPieces layout={twinKeys}/>}
+   <Player who="singer" at={settled?[-.819,0,-4.532]:[-2.574,0,-4.403]} yaw={settled?1.134:-.413} talk={settled}/>
+   <Player who="chorister" at={settled?[.936,0,-4.445]:[2.586,0,-4.38]} yaw={settled?-1.228:.562}/>
+  </>;
+  case 'choir-7':return won?null:<Player who="aras" at={settled?[-1.584,0,-4.681]:[0,.512,-7.4]} yaw={.293} talk/>;
+  case 'choir-8':return <>
+   <Player who="singer" at={[-1.88,0,-4.631]} yaw={.44} talk/>
+   <Player who="chorister" at={[2.482,0,-3.837]} yaw={-.425}/>
+   <Player who="elder" at={[3.805,0,-3.212]} yaw={-.871}/>
+  </>;
+  default:return null;
+ }
+}
+
+export default function HollowChoir({scene,save,reduced}:RoomProps){if(save?.journey&&save.journey.stage!=='road')return <ChoirCrossing journey={save.journey} reduced={reduced}/>;const Room=ROOMS[scene]??HallOfBreaths;return <><Room key={scene} ctx={{save,scene}} reduced={reduced}/>{save&&<Company key={'cast-'+scene} save={save} reduced={reduced}><ChoirCompany scene={scene} save={save} reduced={reduced}/></Company>}</>;}
+
+const organ=Set3D.arrange(l=>{
+ const {brass,timber}=Set3D;
+ for(let k=-15;k<=12;k++){
+  const h=2.776+(Math.cos(k*.63)+1)*1.08,x=k*.326-.48;
+  l.stem(k%3===0?'#936238':'#ae9376',x,h/2,-4.628,.145,h);
+  for(const y of [.89,h-.133])l.stem(brass,x,y,-4.628,.16,.184);
+  l.box('#473641',x,1.331,-4.506,.172,.394,.035);
+  l.glass('#d4aeff',x,1.457,-4.473,.119,.104,.021);
+  l.put('point','#a77b51',[x,h+.27,-4.628,.159,.54,.159]);
+ }
+ for(const y of [.497,.636])l.box(timber,0,y,-4.328,10.083,.149,.281);
+ for(let i=0;i<31;i++){
+  const x=i*.112-2.54;
+  l.box('#e5cfb2',x,.78,-4.017,.105,.105,.546);
+  if(![2,6].includes(i%7))l.box('#392835',x+.051,.873,-4.096,.064,.079,.347);
+ }
+ for(let side of [-1,1]){
+  for(let i=0;i<13;i++){
+   const y=3.913+Math.sin(i*.26)*.75;
+   l.box('#67273d',side*(3.51+.126*i),y*.5,-3.94+Math.sin(i*1.36)*.12,.143,y,.29);
+   l.stem(brass,side*(3.51+.126*i),1.984,-3.94+Math.sin(i*1.36)*.12,.135,.084);
+  }
+ }
+});
+const gallery=Set3D.arrange(l=>{
+ const {brass,timber}=Set3D;
+ for(let j=0;j<3;j++){
+  const z=-2.483-j*.628,y=.667+j*.346;
+  l.box('#523c41',-.6,y/2,z,5.28,y,.609);
+  l.box('#88384a',-.6,y+.026,z,5.251,.058,.524);
+  l.box(brass,-.6,y,z+.296,5.258,.078,.082);
+  for(let i=0;i<8;i++)l.box(timber,i*.676-2.993,y+.074,z,.081,.149,.483);
+ }
+ for(const x of [-2.67,1.121])Set3D.lamp(l,x,1.404,-3.604,.814,'#ffb57c',.94);
+ l.box(timber,-.605,1.223,-2.948,.621,.399,.484);
+});
+const cylinder=Set3D.arrange(l=>{
+ const {brass,iron}=Set3D;
+ for(const [y,r,h] of [[.103,1.047,.206],[.35,.897,.331],[.546,1.009,.137],[2.424,1.009,.115],[2.535,.884,.139]])l.stem(y===.35||y===2.289?iron:brass,0,y,0,r,h);
+ for(let i=0;i<21;i++){
+  const a=i*.2992;
+  l.glass('#f2bf65',Math.cos(a)*.906,2.552,Math.sin(a)*.906,.041,.053+i%4*.037,.045);
+  if(Math.sin(a)<.25)l.stem(brass,Math.cos(a)*.907,1.53,Math.sin(a)*.907,.043,1.855);
+ }
+ l.stem(brass,0,2.63,0,.073,.518);l.ring(brass,0,2.967,0,.158);
+});
+const reliquaries=Set3D.arrange(l=>{
+ for(let j=0;j<3;j++){
+  const y=.563+j*.401;
+  l.box('#534452',-1.677,y/2,-2.429-j*.651,3.596,y,.633);
+  l.box(Set3D.brass,-1.677,y,-2.429-j*.651,3.641,.062,.693);
+ }
+});
+const confessions=Set3D.arrange(l=>{
+ for(let i=0;i<6;i++)for(let j=0;j<3;j++){
+  const x=i*.548-3.036,z=-2.361-j*.66,y=.606+j*.4;
+  const h=.417+rand(90+i*j+j)*.161;
+  l.stem('#554166',x,y+.039,z,.179,.078);
+  l.put('stone',i%2?'#8a659b':'#597084',[x,y+h*.417,z,.188,h*.411,.183]);
+  l.stem('#ccb28b',x,y+h*.812,z,.105,.12);l.stem('#67402f',x,y+h,z,.069,.087);
+  l.glass(i%2?'#fedb98':'#8bdadb',x,y+h*.513,z+.176,.167,.118,.038);
+ }
+});
+const score=Set3D.arrange(l=>{
+ Set3D.woodTable(l,0,0,1.741,.811,1.013);
+ for(const i of [-1,1]){
+  l.box('#e8bf82',.341*i,1.062,0,.659,.069,.652);
+  for(let j=0;j<5;j++){
+   l.box('#664534',.341*i,1.106,-.193+j*.093,.546,.021,.018);
+   l.stem('#2e2426',.341*i+Math.sin(j*3.7)*.166,1.118,-.193+j*.093,.034,.021);
+  }
+ }
+});
+function ChoirCrossing({journey:{location,stage,guest,history},reduced}:{journey:Journey;reduced:boolean}){
+ const done=stage==='result',last=history.at(-1)?.result;
  return <>
-  <CrossingFloor/>
-  {!crypt&&<>
-   {[-3.4,-2.68,2.68,3.4].map(x=><StudioProp key={x} slot="choir-stone-breath-pipe" height={Math.abs(x)>3?4.28:3.2} rotation={x>0?-.45:.45} position={[x,-.93,-4.95]}/>)}
-   {location==='balcony'?<StudioProp slot="choir-hanging-manuscript" position={[0,1.41,-3.9]} height={2.01} rotation={-1.42}/>:
-    <StudioProp slot="choir-six-socket-plinth" height={.93} position={[0,-.86,-2.4]} rotation={.48}/>}
-  </>}
-  <pointLight position={[-1.63,1.62,-1.2]} intensity={7.5} distance={4} color={crypt?'#dda6ff':'#a5a6ff'}/>
-  <pointLight position={[1.6,1.1,-.83]} intensity={4.5} distance={4} color="#ffab63"/>
+  <CrossingFloor chapter={5}/><Arcade chapter={5}/>
+  <Set3D.SetPieces layout={organ}/>
+  {[-3.697,-3.026,2.211,2.971].map(x=><StudioProp key={x} slot="choir-stone-breath-pipe" height={Math.abs(x+.3)>3?3.828:3.133} rotation={x>0?-.45:.45} position={[x,.002,-3.665]}/>)}
+  {location==='balcony'?<>
+    <StudioProp slot="choir-hanging-manuscript" position={[-2.318,1.451,-2.82]} height={1.567} rotation={-1.29}/>
+    {!done?<group position={[-.73,0,-2.772]} rotation-y={.286}>
+     <Set3D.SetPieces layout={cylinder}/>
+     <mesh position={[0,1.53,0]}><cylinderGeometry args={[.925,.925,1.852,32,1,true]}/><meshStandardMaterial transparent depthWrite={false} opacity={.174} color="#ffb971" roughness={.26} metalness={.5}/></mesh>
+     <pointLight color="#ffce67" intensity={2.53} position={[0,1.611,.57]} distance={2.54}/>
+     <Set3D.Flywheel position={[.973,.801,.248]} radius={.332} reduced={reduced} rate={.47}/>
+    </group>:<group position={[-.735,0,-2.77]} rotation-y={.35}><Set3D.SetPieces layout={score}/></group>}
+   </>:location==='crypt'?<>
+    <Set3D.SetPieces layout={reliquaries}/>
+    {(!done||last==='proof')&&<><Set3D.SetPieces layout={confessions}/>{[-2.512,-1.244,-.753].map(x=><Set3D.Halo key={x} at={[x,1.71,-2.868]} size={1.917} color="#dfa1ff"/>)}</>}
+   </>:guest?<group position={[-.952,0,-2.43]} rotation-y={.236}>
+    <Set3D.SetPieces layout={score}/>
+    <StudioProp slot="choir-six-socket-plinth" height={.462} position={[1.924,0,-.442]} rotation={.48}/>
+    <mesh position={[0,.866,.564]} geometry={geo.cyl} material={mat('#c89653',.35,.3)} rotation-z={Math.PI/2} scale={[.068,3.426,.068]}/>
+    {[-1.65,1.65].map(x=><mesh key={x} position={[x,.435,.564]} geometry={geo.cyl} material={mat('#c89653',.35,.3)} scale={[.059,.87,.059]}/>)}
+   </group>:<Set3D.SetPieces layout={gallery}/>}
+  <Candlelight at={[-2.256,.01,-.872]} reduced={reduced}/>
+  <pointLight position={[1.125,2.781,-2.765]} color="#e679fd" intensity={9} distance={5.33}/>
+  <pointLight position={[-1.131,1.822,-1.276]} color="#ae9bff" intensity={5.98} distance={5.53}/>
  </>;
 }

@@ -8,7 +8,10 @@ import {verifiedSlots} from './studio-pack.js';
 // Run the game and its API together. The development-only preview route stays on loopback.
 export async function startGame({database,open=true,port=5187}:{database?:string;open?:boolean;port?:number}={}){
  const local=process.env.LOCALAPPDATA,custom=process.env.ECHOES_CHARACTER_PREVIEW_DIR;
- const directory=custom||(local&&join(local,'EchoesBelow','SeventhChime-v1','play'));
+ // An owner can move the private game export with the project. Its manifest
+ // is checked exactly like the installed pack, never copied to the public build.
+ const bundled=resolve(fileURLToPath(new URL('../output/playtest-v1/play',import.meta.url)));
+ const directory=custom||(existsSync(join(bundled,'..','play-manifest.json'))&&existsSync(bundled)?bundled:local&&join(local,'EchoesBelow','SeventhChime-v1','play'));
  const verified=directory&&!custom?await verifiedSlots(directory):undefined;
  const slots=verified?[...verified.keys()].sort():custom&&existsSync(custom)?
   readdirSync(custom,{withFileTypes:true}).filter(f=>f.isFile()&&/^[a-z0-9-]+\.glb$/.test(f.name)).map(f=>f.name.slice(0,-4)):[];

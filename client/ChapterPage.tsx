@@ -4,7 +4,7 @@ import {CHAPTER_PAGES} from '../shared/chapter-pages';
 import {CAMPAIGN_MAP} from '../shared/campaign-map';
 import {dueChapterPage,markPageSeen,recapRows,seenPages,type ChapterPageView} from './chapter-flow';
 import {CHAPTER_ONE} from './descent-map';
-import {chapterArt,BellMark,Flourish} from './BookArt';
+import {BellMark,Flourish} from './BookArt';
 import GameButton from './GameButton';
 import {Dialog,Overlay} from './Modal';
 import {prefetch} from './rooms/registry';
@@ -44,7 +44,6 @@ export default function ChapterPages({page,save,busy,onDone,onRead,onContinue,on
 function ChapterTitlePage({chapter,onNext}:{chapter:number;onNext:()=>void}){
  const p=pageFor(chapter);
  return <Overlay className="ending chapter-page chapter-title-page" labelledBy="chapter-title" onClose={onNext} chapter={moodOf(chapter)}>
-  <img className="chapter-illustration" src={chapterArt(chapter)} alt=""/>
   <article onKeyDown={onEnter(onNext)}>
    <div className="title-seal"><Flourish/><BellMark/><Flourish/></div>
    <div className="eyebrow">CHAPTER {p.numeral}</div>
@@ -68,7 +67,6 @@ function ChapterRecapPage({save,chapter,busy,onNext,onRead,onContinue,onRestart}
  </>;
  return <Overlay className={'ending chapter-page chapter-recap-page'+(recap?' ending-page':'')} labelledBy="chapter-end-title" onClose={closing?undefined:onNext} chapter={moodOf(chapter)}>
 
-  <img className="chapter-illustration" src={chapterArt(chapter)} alt=""/>
   <article className="ending-story" onKeyDown={closing?undefined:onEnter(onNext)}>{story}</article>
   {recap&&<aside className="ending-recap" aria-label={`Chapter ${p.numeral} in brief`}>
    <h3>Your choices <small>{recap.choices.length}</small></h3>

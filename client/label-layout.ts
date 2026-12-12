@@ -1,3 +1,20 @@
+import type {Object3D} from 'three';
+
+/** Collect once per label layout. Rebuild for doors, new rooms and props
+ * arriving under Suspense. Skip nested roots because raycasts recurse.
+ * Actor silhouettes are handled in screen space, never by skinning every
+ * vertex of a character standing between a label and the camera. */
+export function labelBlockers(scene:Object3D){
+ const roots:Object3D[]=[];
+ function visit(node:Object3D){
+  if(!node.visible)return;
+  if(node.userData.blocksLabels)roots.push(node);
+  else for(const child of node.children)visit(child);
+ }
+ visit(scene);
+ return roots;
+}
+
 export interface Rect {x:number;y:number;width:number;height:number}
 export interface LabelCandidate extends Rect{id:string;priority:number}
 export function overlaps(a:Rect,b:Rect){return a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;}

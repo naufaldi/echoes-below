@@ -6,7 +6,8 @@ import {useModal} from './Modal';
 import GameButton from './GameButton';
 import type {Actor,BackgroundId,CompanionSetup} from '../shared/types';
 
-export type Pose='idle'|'walk'|'signature'|'talk';
+import type {Pose} from './character-performance';
+export type {Pose} from './character-performance';
 export interface Page {
  title:string;role:string;text:string;quote:string;poses:Pose[];
  actor?:Actor;prop?:string;height?:number;slot?:string;speaker?:string;
@@ -24,23 +25,33 @@ export function castPages(name:string,hero:CompanionSetup,background:BackgroundI
  const add=(actor:Actor,role:string,text:string,quote:string,poses:Pose[])=>pages.push({title:actor.name,actor,role,text,quote,poses,slot:previewSlot(actor,slots)});
  const party=(id:string,who:string,setup:CompanionSetup,role:string,text:string,quote:string)=>{
   const actor={...demoActor(id,setup.classId,[0,0]),...setup,name:who};
-  const poses:Pose[]=['idle','walk','signature'];
-  if(import.meta.env.DEV&&['mira-pathfinder','dwarf-fighter','wizard','cleric'].includes(previewSlot(actor,slots)??''))poses.push('talk');
+  const poses:Pose[]=['idle','walk','signature','talk','guard','dodge','hit','item'];
   add(actor,role+' · '+CLASS_BY_ID.get(setup.classId)!.name,text,quote,poses);
  };
  party('hero',name.trim()||'Alden',hero,'Your hero',...origins[background]);
  party('mira','Mira',others.mira,'Pathfinder','Mira draws the roads as she walks them. The margins of her maps fill up with good places to sleep, the names of dogs and, lately, questions about her brother.','A path looks different on the way back. Turn round once in a while.');
  party('oren','Oren',others.oren,'Keeper of the watch','Oren remembers the weight of every person he has carried out of a ruin. He will let you take the first watch. He will stay up and keep you company anyway.','One more cup. I salted the soup a little and we’ll need to drink it all.');
  const nell={...demoActor('chime-nell','scout',[0,0]),name:'Nell Vale',appearanceId:'saffron'};
- add(nell,'Postwoman · Larkspur Row','Every morning Nell puts on her yellow coat and walks the same six streets in the same order. This week her street went missing. She has kept up the round.','You can tell a love letter by the fold. Four tries, usually.',previewSlot(nell,slots)?['idle','talk']:['idle','walk']);
+ add(nell,'Postwoman · Larkspur Row','Every morning Nell puts on her yellow coat and walks the same six streets in the same order. This week her street went missing. She has kept up the round.','You can tell a love letter by the fold. Four tries, usually.',previewSlot(nell,slots)?['idle','walk','talk','letter','map']:['idle','walk']);
  const scrit={...demoActor('scrit','goblin',[0,0]),name:'Scrit',side:'enemy' as const,appearanceId:'moss'};
- add(scrit,'Scout · The relay','Scrit counts the caravans by the sound of their wheels. He can tell you when a cart is empty and when the driver is crying. He charges extra for the second part.','Don’t look at my hands. Look at who’s taking notes.',previewSlot(scrit,slots)?['idle','walk','talk']:['idle','walk']);
+ add(scrit,'Camp cook · The relay','Scrit used to put a pebble in his pocket for every mouth at the fire. Now he keeps one for every bowl he can still fill.','Stir from the bottom. That’s where the good bits hide.',previewSlot(scrit,slots)?['idle','walk','talk','taste','share']:['idle','walk']);
  if(import.meta.env.DEV){
   const prop=(slot:string,title:string,role:string,height:number,text:string,speaker:string,quote:string)=>{if(slots.includes(slot))pages.push({prop:slot,slot,title,role,text,quote,height,speaker,poses:[]});};
   prop('briarwatch-belfry','The Rain Belfry','Briarwatch · West ridge',2.38,'The masons built a roof to keep the rain off the bell. It rained inside the tower for nine straight days. On the tenth they took the roof down.','Kes','Leave the bell a little sky. It sounds better.');
   prop('broken-supply-cart','The last cart','Briarwatch · Old road',1.36,'There are still three days of provisions under the broken seat. The horse is missing. So are the other nine carts in a line that ran from here to the tollhouse.','Mira','Someone took the trouble to feed the horse.');
   prop('wayfarer-shelter','Oren’s old tent','Briarwatch · Sheltered camp',1.46,'Half the cloth came from a market stall. The rest came from the cloak of a very tall friend. The roof leaks over precisely one bedroll.','Oren','A dry tent for two. Or a thoroughly diplomatic tent for three.');
   prop('briarwatch-pine','A weather pine','Briarwatch · North slope',2.3,'A single row of old pines marks the original post road. On foggy days the carriers used to find the next tree by following the smell of sap.','Nell','Three scratches for the post. Four for a safe bed.');
+  const move:Pose[]=['idle','walk','signature','talk','guard','dodge','hit'];
+  const local=(actor:Actor,role:string,story:string,quote:string,poses=move)=>{
+   if(previewSlot(actor,slots))add(actor,role,story,quote,poses);
+  };
+  local({...demoActor('courier','scout',[0,0]),name:'The courier',side:'enemy',appearanceId:'ash'},'Witness · Prison Alcove','The last courier still wears the brass button of the west post. Someone has polished it with a thumb until the number is almost gone.','Let me tell it once without you writing anything down.',['idle','walk','talk','captive','injured']);
+  local({...demoActor('guards','goblin',[0,0]),name:'Pell',side:'enemy',enemyRole:'goblin_guard'},'Passage guard · The relay','Pell put his name down for the night watch because it came with a second helping. Now he keeps watch over a nearly empty pot.','Count the bowls. We’re expecting one more.');
+  local({...demoActor('guard-extra','goblin',[0,0]),name:'Minn',side:'enemy',enemyRole:'goblin_scout'},'Lookout · The relay','Minn marks each trip to the surface with a knot in her hood. Her little sister thinks the knots are lucky. Minn has stopped counting.','You can see the kitchen chimney from the top step.');
+  local({...demoActor('vark','vark',[0,0]),name:'Commander Vark',side:'enemy'},'Commander · The bell watch','At his first posting Vark had to learn the sound of every bell in the valley. One night the bronze under his feet answered him.','Wait for the sound to die away. Tell me what you hear after that.',[...move,'press']);
+  local({...demoActor('ink-apprentice','adept',[0,0]),name:'The apprentice',side:'enemy',appearanceId:'moon'},'Copyist · The Ink Garden','She was hired for the steadiness of her hand. Her first month’s pay went on oil, a wick, and one little lamp of her own.','A sentence can grow back. A name takes longer.',['idle','walk','talk','listen']);
+  local({...demoActor('archive-7-foe-1','skeleton',[0,0]),name:'Archivist Sel',side:'enemy'},'Keeper of debts · The Drowned Archive','Sel writes receipts on the backs of old letters. Once, a debtor turned one over and found her mother’s handwriting.','Of course you can read the small print. I have a glass here somewhere.');
+  local({...demoActor('roots-6-foe-1','skeleton',[0,0]),name:'The Rootbound Warden',side:'enemy'},'Gaoler · The Rootbound Prison','A sapling has grown through a gap in the Warden’s collar. Each spring the watch changes just long enough to prune it.','The roots know which way you came in.');
  }
  return pages;
 }
@@ -51,7 +62,7 @@ export default function CastBook({pages,view,show,close,tripo}:{pages:Page[];vie
  const {angle,index,pose,closeUp}=view,page=pages[index],count=pages.length;
  const next=(dir:number)=>show({...firstPage,index:(index+count+dir)%count});
  const turn=(n:number)=>show({...view,angle:((n%360)+360)%360});
- const controls={idle:'At rest',walk:'Walk',signature:'Class move',talk:'Talk'};
+ const controls:Record<Pose,string>={idle:'At rest',walk:'Walk',signature:'Attack',talk:'Talk',guard:'Defend',dodge:'Dodge',hit:'Hit',item:'Potion',letter:'Letter',map:'Map',taste:'Taste',share:'Share',press:'Hold seal',listen:'Listen',captive:'Captive',injured:'Freed'};
  return <section ref={ref} className="cast-book" tabIndex={-1} role="dialog" aria-modal="true" aria-label="Meet the cast" onKeyDown={e=>{
   if(e.altKey||e.ctrlKey||e.metaKey||e.defaultPrevented)return;
   if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();next(e.key==='ArrowLeft'?-1:1);}
@@ -65,7 +76,7 @@ export default function CastBook({pages,view,show,close,tripo}:{pages:Page[];vie
     <p>{page.text}</p><blockquote>“{page.quote}”{page.speaker&&<cite>{page.speaker}</cite>}</blockquote>
    </div>
    {page.poses.length>0&&<div className="cast-poses" role="group" aria-label="Animation">
-    {page.poses.map(p=><GameButton key={p} aria-pressed={pose===p} onClick={()=>show({...view,pose:p})}>{controls[p]}</GameButton>)}
+    {page.poses.map(p=><GameButton key={p} data-pose={p} aria-pressed={pose===p} onClick={()=>show({...view,pose:p})}>{controls[p]}</GameButton>)}
    </div>}
    <div className="cast-pages">
     <GameButton aria-label="Previous page" onClick={()=>next(-1)}>←</GameButton>

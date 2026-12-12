@@ -118,8 +118,11 @@ export interface Entity {
   kind: "clue" | "door" | "npc" | "trap" | "exit" | "camp" | "seal";
 }
 export interface Scene {
+  /** Only the outcome already recorded in the party's journal for this room. */
+  resolution?:0|1;
+  mealShared?:true;
   inkGarden?: {sleeved:boolean;ready:boolean;departed:boolean;lanternTaken:boolean};
-  infirmary?: {braced:boolean;drained:boolean;rescued:boolean};
+  infirmary?: {braced:boolean;drained:boolean;rescued:boolean;spilled?:true};
   bellIndex?: {read:boolean;solved:boolean;sequence:import("./bell-index.js").IndexPlate[]};
   counterweight?:{pawlReleased:boolean;weightSeated:boolean;locked:boolean};
   id: SceneId;

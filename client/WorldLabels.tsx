@@ -2,7 +2,7 @@ import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 
 import {useFrame,useThree} from '@react-three/fiber';
 import {Html} from '@react-three/drei';
 import * as THREE from 'three';
-import {focusPriority,placeLabels,type LabelCandidate,type PlacedLabel,type Rect} from './label-layout';
+import {focusPriority,labelBlockers,placeLabels,type LabelCandidate,type PlacedLabel,type Rect} from './label-layout';
 type Entry={id:string;text:string;detail?:string;priority:number;error?:boolean;actor?:boolean;anchor:THREE.Object3D;onSelect:()=>void};
 let labelFont:{text:string;detail:string}|null=null;let measureContext:CanvasRenderingContext2D|null=null;
 /** Pill size from the label's own font tokens, so overlap avoidance reserves what is actually drawn. */
@@ -45,11 +45,11 @@ function Layer({registry,muteActors}:{registry:Map<string,Entry>;muteActors:bool
    const top=Math.min(...points.map(p=>(1-p.y)*size.height/2)),bottom=Math.max(...points.map(p=>(1-p.y)*size.height/2));
    bodies.push({x:left,y:top,width:right-left,height:bottom-top});
   }
-  const candidates:LabelCandidate[]=[];
+  const candidates:LabelCandidate[]=[],walls=labelBlockers(scene);
   for(const entry of registry.values()){
    entry.anchor.getWorldPosition(scratch.current);const world=scratch.current.clone();const p=world.clone().project(camera);if(p.z< -1||p.z>1||Math.abs(p.x)>1||Math.abs(p.y)>1)continue;
    const direction=world.clone().sub(camera.position);const distance=direction.length();ray.current.set(camera.position,direction.normalize());ray.current.far=Math.max(0,distance-.15);
-   const occluded=ray.current.intersectObjects(scene.children,true).some(hit=>{let node:THREE.Object3D|null=hit.object;while(node){if(node.userData.blocksLabels)return true;node=node.parent;}return false;});if(occluded)continue;
+   if(ray.current.intersectObjects(walls,true).length)continue;
    candidates.push({id:entry.id,x:(p.x+1)*size.width/2,y:(1-p.y)*size.height/2,...pillSize(entry.text,entry.detail,entry.priority>=80),priority:entry.priority});
   }
   setLabels(placeLabels(candidates,{x:0,y:0,width:size.width,height:size.height},blocked,bodies).map(box=>({...registry.get(box.id)!,...box})));

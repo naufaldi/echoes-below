@@ -346,17 +346,21 @@ export function publicSave(s:Save):PublicSave{
  const scene=structuredClone(baseScenes[sceneId]);
  projectFork(s,scene);
  projectObjective(s,scene);
+ if(sceneId.startsWith('archive-')&&flags[sceneId+':resolved']&&s.facts.some(f=>f.id==='decision:'+sceneId)){
+  if(flags[sceneId+':choice:0'])scene.resolution=0;
+  else if(flags[sceneId+':choice:1'])scene.resolution=1;
+ }
  if(sceneId==='aftermath'&&flags.aftermathUnhurt)scene.description=UNHURT_AFTERMATH;
  if(s.tactical&&sceneId==='archive-3'){
   scene.bellIndex=bellIndexState(flags);
   scene.entities.push({id:'index-console',name:scene.bellIndex.solved?'Catalogue · name recovered':'Catalogue plates',kind:'clue',position:[-3,-2],description:'Three bronze plates preserve the librarian’s identity.'});
  }
- if(s.tactical&&sceneId==='archive-3'&&s.mode!=='combat'){
+ if(sceneId==='archive-3'&&s.mode!=='combat'){
   if(flags['archive-3:resolved'])scene.description=expeditionRoom(sceneId)!.outcomes[flags['archive-3:choice:0']?0:1];
   scene.entities.push({id:'index-librarian',name:flags['archive-3:choice:0']?'Ilyra, restored librarian':'Bronze librarian',kind:'npc',modelClassId:'guardian',appearanceId:'bronze',position:[-2.4,3],description:'The keeper of the catalogue waits beside the suspended chains.'});
   if(!flags['archive-3:resolved']&&!flags['archive-3:defendersDefeated'])scene.entities.push({id:'index-sentinel',name:'Catalogue sentinel',kind:'npc',modelClassId:'skeleton',position:[2.3,3],description:'A bound skeleton guards the missing catalogue drawer.'});
  }
- if(s.tactical&&sceneId==='archive-4'&&flags['archive-4:resolved'])scene.description=expeditionRoom(sceneId)!.outcomes[flags['archive-4:choice:0']?0:1];
+ if(sceneId==='archive-4'&&flags['archive-4:resolved'])scene.description=expeditionRoom(sceneId)!.outcomes[flags['archive-4:choice:0']?0:1];
  projectInfirmary(s,scene);
  if(sceneId==='hall'){
   const locked=!!flags['counterweight:solved'];
@@ -386,10 +390,19 @@ export function publicSave(s:Save):PublicSave{
   scene.description='The courier stands free beside the open gate, ready to testify about Vark and the dangerous force below. A ledger lies on the nearby desk.';
   scene.objective='Follow the courier’s testimony to the bell chamber.';
  }
+ if(sceneId==='cookfire'&&flags.passage){
+  const passage=scene.entities.find(e=>e.id==='passage');
+  if(passage)passage.open=true;
+ }
  if(s.tactical&&sceneId==='cookfire'&&s.mode==='explore'&&flags.passage&&canSpeakToScrit(s)){
   scene.objective='Speak with Scrit or continue to the captive courier.';
   scene.description=flags.fed?'Scrit tends the shared meal. The guards have granted passage to the prison; the cook is willing to talk before you leave.':'The guards have lowered their spears and handed over the prison key. Scrit waits beside his thin pot of soup.';
-  if(flags.fed){ const cook=scene.entities.find(e=>e.id==='scrit')!; cook.name='Scrit, camp cook'; cook.description='Scrit shares the donated food around the cookfire.'; }
+ }
+ if(sceneId==='cookfire'&&s.mode==='explore'&&flags.fed){
+  const cook=scene.entities.find(e=>e.id==='scrit')!;
+  cook.name='Scrit, camp cook';cook.description='Scrit shares the donated food around the cookfire.';
+  scene.mealShared=true;
+  if(!s.tactical){scene.objective='Continue through the open prison passage.';scene.description='Scrit stirs the shared meal. At a nod from the cook, the guards step aside.';}
  }
  if(s.mode==='combat'){
   scene.entities=scene.entities.filter(e=>!['guards','vark'].includes(e.id));
@@ -400,6 +413,10 @@ export function publicSave(s:Save):PublicSave{
  if(sceneId==='cookfire'&&guardsDefeated){ scene.entities=scene.entities.filter(e=>!['scrit','guards'].includes(e.id)); scene.description='The guards have fallen. Scrit has fled deeper into the relay. The passage to the prison is clear.'; scene.objective='Continue through the open prison passage.'; }
  const recap=campaignRecap(s),chapters=chapterRecaps(s),journey=projectChime(s,scene);
  if(journey?.stage==='road')placeGuest(s,scene);
+ // A failed bargain changes the ferryman's offer. He still waits at the last landing.
+ if(sceneId==='archive-8'&&s.mode==='explore'&&!scene.entities.some(e=>e.id==='ally:ferry-return'||e.id==='side:ferry-return')){
+  scene.entities.push({id:'archive-boatman',name:'The ferryman',kind:'npc',modelClassId:'scout',position:[-1.815,3.692],description:'He holds the boat steady by the last post, listening to the stone.'});
+ }
  return{...structuredClone(visible),tacticalProposal:tacticalProposal(s),...(s.tactical?{logistics:structuredClone(logisticsFor(s)),quests:questProgress(s)}:{}),scene,...(journey?{journey}:{}),...(recap?{recap}:{}),...(chapters?.length?{chapterRecaps:chapters}:{}),actions:legalActions(s),checkpoints:checkpointIds,};
 }
 export function fact(s:Save,id:string,text:string){

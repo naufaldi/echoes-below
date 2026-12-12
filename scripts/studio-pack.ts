@@ -14,7 +14,7 @@ export function selfContained(bytes:Buffer){
  }catch{return false;}
 }
 
-/** The automatic Windows pack lives outside the project. Verify each game export
+/** Either local pack stays outside public assets. Verify each game export
  * individually, so one missing file leaves the rest of the party intact. */
 export async function verifiedSlots(directory:string){
  const slots=new Map<string,string>();

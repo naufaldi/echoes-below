@@ -7,11 +7,6 @@ import {endingParagraphs,pathTaken,recapRows} from './ending-recap';
 import {endingSlots,recordFound,type FoundEnding} from './endings-found';
 
 // #69 The ending as a full page (ROADMAP D2, NVL): its title and prose, the run's recap, the endings this browser has found, and the credits.
-const covers:Record<CampaignRecap['endingId'],[string,string]>={
- 'open-relay':['relay','62% 36%'],'long-way-home':['morning','58% 40%'],'iron-watch':['depth','67% 38%'],'broken-chain':['foundry','58% 28%'],
- 'night-post':['observatory','60% 23%'],'street-of-lamps':['market','65% 43%'],'brass-verdict':['mint','52% 29%'],
- 'wandering-house':['orchard','65% 30%'],'seventh-door':['doorstep','62% 28%']
-};
 function EndingCollection({found,current}:{found:FoundEnding[];current:string}){
  const slots=endingSlots(found);
  return <section className="ending-shelf">
@@ -31,15 +26,12 @@ function remember(recap:CampaignRecap){const ending={id:recap.endingId,title:rec
 export default function EndingPage({save,recap,busy,onRead,onRestart}:{save:PublicSave;recap:CampaignRecap;busy:boolean;onRead:()=>void;onRestart:()=>void}){
  // Recording is idempotent, so a repeated initialiser (Strict Mode) writes the same list.
  const[found]=useState(()=>remember(recap)),{depths}=pathTaken(save);
- const [art,position]=covers[recap.endingId]??covers['open-relay'],image='/assets/illustrations/'+art+'.webp';
  return <Overlay className="ending ending-page epilogue-page" labelledBy="ending-title">
-  <img className="chapter-illustration" src={image} alt=""/>
-  <article className="ending-story">
-   <header className="ending-cover">
-    <img alt="" src={image} style={{objectPosition:position}}/>
+  <header className="ending-cover">
     <div className="eyebrow">THE DESCENT IS OVER</div>
     <h2 id="ending-title" tabIndex={-1}>{recap.title}</h2>
-   </header>
+  </header>
+  <article className="ending-story">
    {endingParagraphs(save,recap.title).map((p,i)=><p key={i}>{p}</p>)}
    {recap.epilogues?.length&&<section className="final-letters"><h3>Letters after the last bell</h3>{recap.epilogues.map((note,i)=><details name="letters" key={i}><summary>{i===0?'You · ':''}{note.who}</summary><p>{note.text}</p></details>)}</section>}
    <div className="ending-actions"><button className="primary" onClick={onRead}>Read your story →</button><Credits className="ending-quiet"/><button className="ending-quiet" disabled={busy} onClick={onRestart}>Begin another journey</button></div>

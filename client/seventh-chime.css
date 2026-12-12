@@ -10,9 +10,9 @@ ui-button { display:contents }
 .app :is(button,summary,input,select,a):focus-visible { outline:2px solid var(--ui-ring);outline-offset:3px }
 .app.title-mode {
  min-height:0;isolation:isolate;
- background:var(--ui-background) url(/assets/illustrations/relay.webp) 60% 50%/cover no-repeat;
+ background:#040b15;
 }
-.title-mode .world { inset:36% 0 0 40%;pointer-events:none }
+.app.title-mode:not([data-gallery]) .world {inset:0 0 0 29%;mask-image:linear-gradient(90deg,transparent,#000 22%);cursor:grab}
 .title-mode .vignette {
  background:linear-gradient(90deg,rgba(4,11,21,.99),rgba(6,15,27,.95) 28%,rgba(6,15,27,.70) 38%,rgba(6,15,27,.05) 58%,transparent 80%),
  linear-gradient(0deg,rgba(2,8,16,.72),transparent 14%);
@@ -20,6 +20,9 @@ ui-button { display:contents }
 .title-mode .topbar {inset:16px 20px auto auto;width:auto;height:auto;padding:0;background:none;border:0;box-shadow:none}
 .title-mode .topbar::after {display:none}
 .app .top-controls .icon-btn {background:rgb(9 16 26/.86);color:var(--ui-foreground);border:1px solid var(--ui-border);display:grid;place-items:center;padding:0}
+.app .top-controls .room-lens[aria-pressed=true]{color:var(--ui-primary);border-color:currentColor}
+@media(max-width:425px){.app .top-controls:has(.room-lens){gap:4px}.app:has(.room-lens) .brand span{font-size:16px}}
+@media(max-width:371px){.app:has(.room-lens) .brand span{display:none}}
 .title-mode .top-controls .icon-btn {width:42px;height:42px;border-radius:50%;corner-shape:round;font-size:22px}
 .title-mode .creation {
  position:absolute;left:clamp(24px,4.5vw,105px);top:50%;transform:translateY(-50%);
@@ -106,13 +109,13 @@ ui-button { display:contents }
 }
 @media(max-width:1080px){
  .title-mode .creation {left:3vw;width:420px}
- .title-mode .world {left:44%}
+ .app.title-mode:not([data-gallery]) .world {left:33%}
  .title-mode .vignette{background:linear-gradient(90deg,#060d18f7 10%,#06101ce6 36%,transparent 66%)}
 }
 @media(max-width:820px){
- .app.title-mode{overflow:auto;scroll-padding-bottom:136px;background-position:68% 0;background-size:auto max(292px,36svh)}
+ .app.title-mode{overflow:auto;scroll-padding-bottom:136px;background:var(--ui-background)}
  .title-mode .vignette{background:linear-gradient(0deg,var(--ui-background),transparent 38%,transparent 73%,#06101c95);height:max(300px,37svh)}
- .title-mode .world{inset:clamp(82px,12.5svh,118px) 0 auto;height:clamp(194px,25.5svh,310px)}
+ .app.title-mode:not([data-gallery]) .world{inset:0 0 auto;height:max(292px,36svh);mask-image:none}
  .title-mode .topbar{top:12px;right:12px}
  .title-mode .top-controls .icon-btn{width:36px;height:36px}
  .title-mode .creation {position:relative;top:0;left:0;transform:none;margin:auto;width:min(540px,100% - 36px);max-height:none;padding-bottom:0}

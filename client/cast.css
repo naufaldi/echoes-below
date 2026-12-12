@@ -27,9 +27,12 @@
 .cast-story blockquote {font-style:italic;color:#f5ddb4;border-left:1px solid var(--ui-primary);padding-left:20px}
 .cast-story cite{display:block;margin-top:5px;font:500 14px/1.45 var(--font-ui);color:var(--ui-muted-foreground)}
 .cast-poses,.cast-tools>div,.cast-pages,.cast-pages>div>div{display:flex;align-items:center;gap:9px}
-.cast-poses{flex-wrap:wrap;margin-top:28px}
+.cast-poses{flex-wrap:wrap;margin-top:24px}
+.cast-poses:has(>:nth-child(8)){display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.app .cast-story .cast-poses:has(>:nth-child(8)) button{padding-inline:3px;width:100%}
 .cast-pages{margin-top:32px;gap:20px;border-top:1px solid var(--ui-border);padding-top:22px;justify-content:space-between}
 .cast-pages>div {display:grid;justify-items:center;gap:8px;letter-spacing:.12em;font:500 12px/1.4 var(--font-ui);font-variant-numeric:tabular-nums}
+.cast-pages>div>div:has(>:nth-child(12)){gap:clamp(3px,.42vw,6px)}
 .cast-pages i {width:5px;height:5px;transform:rotate(45deg);background:#758497}
 .cast-pages .marked {background:var(--ui-primary);box-shadow:0 0 5px #dca96690}
 .app .cast-pages button{font-size:22px;min-width:64px;padding:6px}
@@ -64,6 +67,7 @@
 }
 @media(max-width:375px){
  .build-switch{gap:10px}.build-switch .cast-open svg{display:none}.build-switch button{font-size:15px}
+ .app .cast-poses:has(>:nth-child(8)) button{font-size:13px}
  .cast-head span{font-size:18px}.cast-pages>div>div{gap:7px}
 }
 @media(max-width:820px) and (max-height:520px) {

@@ -1,17 +1,45 @@
 import {actorDisplayName} from '../shared/visual-identity.js';
 import {attackCue} from '../shared/animation-cues.js';
-import type {Actor,AnimationCue} from '../shared/types.js';
+import type {Actor,AnimationCue,OutcomeCheck} from '../shared/types.js';
+import {projectileStyle,PROJECTILE_FLIGHT_SECONDS} from './projectile-presentation.js';
 
-/** What one revealed playback beat did to the scene. Derived from saved frames; never a new outcome. */
-export interface WorldCue {key:string;actorId:string;kind?:AnimationCue;changes:{actorId:string;delta:number}[];missTargetId?:string;}
+/** One revealed playback beat. A replay of the log history is never a new cue. */
+export interface WorldCue {key:string;actorId:string;kind?:AnimationCue|'guard'|'recover';changes:{actorId:string;delta:number}[];missTargetId?:string;targetId?:string;}
+export interface TimedCue extends WorldCue {style?:ReturnType<typeof projectileStyle>;release:number;impact:number}
+export type Reaction='hit'|'dodge'|'guard';
 
-export function cueFor(key:string,actorId:string,kind:AnimationCue|undefined,text:string,before:Actor[],after:Actor[]):WorldCue{
+export function cueFor(key:string,actorId:string,kind:AnimationCue|undefined,text:string,before:Actor[],after:Actor[],check?:OutcomeCheck):WorldCue{
  const changes=after.flatMap(a=>{const old=before.find(b=>b.id===a.id);return old&&old.hp!==a.hp?[{actorId:a.id,delta:a.hp-old.hp}]:[];});
- // Both rule sets phrase a miss as "<attacker> attacks <target>[ with <attack>]: miss"; other phrasing shows no miss marker.
- const named=/attacks (.+?):\s*miss\b/i.exec(text)?.[1]?.trim().toLowerCase();
- const enemies=after.filter(a=>a.side==='enemy'),names=after.filter(a=>a.id!==actorId).map(a=>({id:a.id,name:actorDisplayName(a,enemies).toLowerCase()}));
- const missTargetId=named?names.filter(n=>named===n.name||named.startsWith(n.name+' with ')).sort((x,y)=>y.name.length-x.name.length)[0]?.id:undefined;
- // Echo attack logs carry no cue, so a scout's shot or an adept's spell still flies.
- const attacker=after.find(a=>a.id===actorId)??before.find(a=>a.id===actorId);
- return {key,actorId,kind:kind??(attacker&&/ attacks /.test(text)?attackCue(attacker.classId):undefined),changes,missTargetId};
+ const prev=before.find(a=>a.id===actorId),actor=after.find(a=>a.id===actorId)??prev;
+ const attack=check?.kind==='attack'&&check.actorId===actorId?check:undefined;
+ const checked=attack&&after.find(a=>a.id===attack.targetId&&a.id!==actorId);
+ const saved=kind==='spell'&&check?.kind==='save'&&check.actorId!==actorId?after.find(a=>a.id===check.actorId):undefined;
+ // Older saves name the target only in the transcript. Match the longest numbered name.
+ const named=!check?/ attacks (.+?):\s*miss\b/i.exec(text)?.[1]?.trim().toLowerCase():undefined;
+ const enemies=after.filter(a=>a.side==='enemy');
+ const fallback=named&&after.filter(a=>a.id!==actorId).map(a=>({id:a.id,name:actorDisplayName(a,enemies).toLowerCase()}))
+  .filter(n=>named===n.name||named.startsWith(n.name+' with ')).sort((x,y)=>y.name.length-x.name.length)[0];
+ const missTargetId=saved&&check?.success?saved.id:attack?.success===false?checked?.id:fallback?fallback.id:undefined;
+ const targetId=checked?.id??saved?.id??missTargetId??changes.find(c=>c.actorId!==actorId&&c.delta<0)?.actorId;
+ const potion=!!prev&&!!actor&&actor.potions<prev.potions;
+ const heal=changes.some(c=>c.delta>0);
+ const inferred=actor&&(attack||/ attacks /.test(text))?attackCue(actor.classId):actor?.guard&&prev&&!prev.guard?'guard':potion?'item':heal&&/ restores /.test(text)?'spell':undefined;
+ const action=kind==='item'&&!potion&&/second wind/i.test(text)?'recover':kind??inferred;
+ return {key,actorId,kind:action,changes,missTargetId,targetId};
+}
+
+/** A single timeline keeps the projectile, target and floating result together, even on a miss. */
+export function timeCue(cue:WorldCue,actors:Actor[],reduced:boolean,socket:(id:string,style:'arrow'|'acid'|'venom'|'spell')=>{releaseSeconds:number;present?:boolean}):TimedCue{
+ const source=actors.find(a=>a.id===cue.actorId);
+ const style=source&&cue.targetId&&(cue.kind==='ranged'||cue.kind==='spell')?
+  projectileStyle(cue.kind,source,source.enemyRole==='venom_stalker'&&socket(source.id,'venom').present):undefined;
+ const release=style&&!reduced?socket(cue.actorId,style).releaseSeconds||(style==='spell'?.48:.38):0;
+ const impact=reduced?0:style?release+PROJECTILE_FLIGHT_SECONDS:cue.kind==='melee'?.51:cue.kind==='item'||cue.kind==='recover'||cue.kind==='spell'?.48:0;
+ return {...cue,style,release,impact};
+}
+export function reactionFor(cue:TimedCue|undefined,actor:Pick<Actor,'id'|'guard'>):{kind:Reaction;delay:number;damage:number}|undefined{
+ if(!cue)return;
+ const change=cue.changes.find(c=>c.actorId===actor.id);
+ if(change&&change.delta<0)return {kind:'hit',delay:cue.impact,damage:-change.delta};
+ if(cue.missTargetId===actor.id)return {kind:actor.guard?'guard':'dodge',delay:Math.max(0,cue.impact-.22),damage:0};
 }

@@ -1,6 +1,6 @@
 /* The story is the foreground. Leave a clear stage for the cast beside each choice. */
 .app[data-crossing] {--page-width:clamp(494px,43vw,728px);background:var(--ui-background);min-height:0}
-.app[data-crossing] .world {right:var(--page-width);background-position:64% 50%;background-size:cover}
+.app[data-crossing] .world {right:var(--page-width);cursor:grab}
 .app[data-crossing] .vignette {right:var(--page-width);background:linear-gradient(0deg,#040815a8,transparent 20%,transparent 78%,#040815a8),linear-gradient(270deg,#091422a8,transparent 15%)}
 .chime-page {
  position:absolute;inset:66px 0 0 auto;width:var(--page-width);display:flex;flex-direction:column;
@@ -82,7 +82,7 @@
 }
 @media(max-width:820px){
  .app[data-crossing] {--stage-height:clamp(245px,40svh,400px);overflow:auto}
- .app[data-crossing] .world,.app[data-crossing] .vignette{inset:0 0 auto;height:var(--stage-height);background-position:54% 57%}
+ .app[data-crossing] .world,.app[data-crossing] .vignette{inset:0 0 auto;height:var(--stage-height)}
  .app[data-crossing] .vignette{background:linear-gradient(0deg,var(--ui-background),transparent 13%,transparent 70%,#020714a6)}
  .app[data-crossing] .chime-page{position:relative;inset:auto;width:100%;margin-top:var(--stage-height);overflow:visible;box-shadow:none}
  .chime-page article{padding:4px 19px 24px}
@@ -101,7 +101,6 @@
 .app .ending {isolation:isolate;inset:0;background:var(--ui-background);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--ui-border) transparent;align-content:safe center;justify-content:safe center;padding:84px clamp(25px,6vw,96px) 60px;color:var(--ui-foreground)}
 .app:has(.ending) .topbar {z-index:16;background:linear-gradient(#020916ea,transparent)}
 .app:has(.ending) .chapter-track{visibility:hidden}
-.app .ending .chapter-illustration {animation:none;position:fixed;inset:0;width:100%;height:100%;object-fit:cover;object-position:60% center;z-index:-2}
 .ending::before {content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(90deg,#04101ef7,#091421f5 52%,#030815c9),linear-gradient(0deg,#040a14a1,transparent)}
 .app .chapter-title-page {display:flex;align-items:flex-start}
 .chapter-title-page::before {background:linear-gradient(90deg,rgba(3,9,19,.94),rgba(4,12,22,.77) 35%,rgba(3,9,19,0) 70%),linear-gradient(0deg,#020a14b5,transparent 52%)}
@@ -119,11 +118,21 @@
 .app .ending .ending-actions button {white-space:normal}
 .app .ending-recap {padding-inline-start:26px;border-color:var(--ui-border)}
 .app .ending-recap h3,.app .ending .chapter-section,.final-letters h3 {color:var(--ui-primary);font:600 12px/1.55 var(--font-ui);text-transform:uppercase;letter-spacing:.13em}
-.ending-cover {position:relative;isolation:isolate;min-height:clamp(144px,19vh,212px);display:flex;flex-direction:column;justify-content:flex-end;margin:0 0 20px;background:#05111f;border-block:1px solid var(--ui-border)}
-.ending-cover img,.ending-cover::after{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2}
-.ending-cover::after{content:"";background:linear-gradient(0deg,#05111fff,#05111f88 36%,transparent 85%),linear-gradient(70deg,#05111fef,transparent 73%);z-index:-1}
-.ending-cover .eyebrow,.ending-cover h2{padding-inline:20px;text-shadow:0 2px 10px #010916}
-.app .ending-cover h2{font-size:clamp(34px,3.5vw,56px);margin:8px 0 17px}
+/* Align the panorama with the existing canvas. */
+.app[data-epilogue]{--skyline:clamp(226px,35svh,420px)}
+.app[data-epilogue] .world{inset:0 0 auto;height:var(--skyline);pointer-events:none}
+.app[data-epilogue] .vignette,.app[data-epilogue] .camera-view{display:none}
+.app[data-epilogue] .ending.epilogue-page{padding-block:0 38px;row-gap:18px;align-content:start;background:linear-gradient(transparent 0,transparent calc(var(--skyline) * .65),#06101e var(--skyline),#06101e 100%) local}
+.app[data-epilogue] .epilogue-page::before{display:none}
+.app .epilogue-page .ending-cover{grid-column:1/-1;min-height:var(--skyline);display:flex;flex-direction:column;justify-content:flex-end;margin:0;isolation:isolate;position:relative;border-bottom:1px solid var(--ui-border);text-shadow:0 1px 10px #031027}
+.ending-cover::before{content:"";position:absolute;inset:0 30% 0 -60%;background:linear-gradient(90deg,#030b16de 48%,transparent);z-index:-1}
+.app .epilogue-page .ending-cover h2{font-size:clamp(35px,4.56vw,68px);margin:6px 0 20px;max-width:59%;text-shadow:0 2px 14px #020c18}
+@media(max-width:820px){
+ .app[data-epilogue]{--skyline:clamp(274px,39svh,389px)}
+ .app .epilogue-page .ending-cover{margin:0 0 16px}
+ .app .epilogue-page .ending-cover h2{font-size:clamp(30px,7.71vw,46px);max-width:none;margin:2px 0 14px}
+ .ending-cover::before{background:linear-gradient(0deg,#051022d9,transparent 42%);inset:0 -20px}
+}
 .app .ending-page .endings-found{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(3px,.55vw,10px);margin-top:12px}
 .app .ending-page .endings-found li{min-height:0;padding:0;border:0;color:#f2cc8b}
 .endings-found svg{display:block;width:100%;max-height:42px}
@@ -136,13 +145,10 @@
  .app .epilogue-page{padding-block:72px 28px}
  .app .epilogue-page .ending-actions{margin:16px 0 0;gap:12px}
  .epilogue-page .ending-story p{margin-bottom:10px}
- .epilogue-page .ending-cover{margin-bottom:16px}
  .app .epilogue-page .final-letters{margin:14px 0}
  .app .epilogue-page .final-letters summary{padding:6px 0;font-size:16px}
 }
 @media(max-width:600px){
- .ending-cover .eyebrow,.app .ending-cover h2{padding-inline:14px}
- .ending-cover{min-height:182px}
  .ending-page .ending-path{gap:7px}
  .ending-page .ending-path-rooms{gap:3px}
 }
@@ -160,7 +166,6 @@
  .app .chapter-title-page article{width:100%;max-width:none}
  .app .ending h2{font-size:clamp(34px,8.6vw,48px)}
  .chapter-title-page::before{background:linear-gradient(0deg,#071322 23%,#04111ee6 54%,transparent 85%)}
- .app .chapter-title-page .chapter-illustration{height:61svh;object-position:64% 50%}
  .app[data-crossing]:has(.ending) .topbar{position:absolute;margin:0}
 }
 
@@ -174,3 +179,23 @@
 .app .actions-panel button.action[data-guest] strong::before{content:"“";font-size:1.24em;line-height:0;margin-right:5px;color:#90dccf}
 .app .actions-panel button.action[data-letter] {color:#ffdfa0;border-color:#e4b674ab;background:linear-gradient(115deg,#48331d,#231e18)}
 .app .actions-panel button.action[data-letter] strong::before {content:"✉";margin-right:7px;color:var(--ui-primary)}
+
+/* The overlay is ink over the same live world, including the chapter title. */
+.app .ending.chapter-page {background:transparent;backdrop-filter:none}
+.app .ending.epilogue-page{backdrop-filter:none}
+.app[data-chapter-view] :is(.chime-page,.party-panel,.actions-panel,.scene-heading,.managed-world-label,.drawer-toggle,.chapter-track,.world-label-layer){visibility:hidden}
+.app[data-chapter-view] .world,.app[data-chapter-view] .vignette{inset:0;height:auto;background:none}
+.app[data-chapter-view="title"] .world{left:28%;mask-image:linear-gradient(90deg,transparent,#000 24%)}
+.app[data-chapter-view="title"] .ending::before{background:linear-gradient(90deg,#061021f7 23%,#061021b5 36%,transparent 63%),linear-gradient(0deg,#041024ab,transparent 28%)}
+.camera-view{position:absolute;bottom:24px;left:28px;z-index:2;display:flex;align-items:center;gap:12px}
+.camera-view button{display:flex;align-items:center;gap:7px;padding:9px 13px;background:#081421db;color:var(--ui-foreground);border:1px solid var(--ui-border);border-radius:6px;font:550 14px/1.26 var(--font-ui)}
+.camera-view button:hover{color:var(--ui-primary);border-color:currentColor}
+.camera-view small{font:500 13px var(--font-ui);color:#fffbef;text-shadow:0 0 4px #01060a,0 1px 4px #01060a}
+.app:not([data-gallery]) .world:active{cursor:grabbing}
+@media(max-width:860px){
+ .app[data-chapter-view="title"] .world{inset:0 0 auto;height:51svh;mask-image:none}
+ .app[data-chapter-view="title"] .ending::before{background:linear-gradient(0deg,#071322 52%,transparent 77%)}
+ .camera-view{left:13px;top:calc(var(--stage-height) - 49px);bottom:auto}
+ .camera-view button{padding:8px 11px;font-size:13px}
+ .camera-view small{display:none}
+}

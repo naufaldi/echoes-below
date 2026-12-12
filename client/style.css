@@ -122,7 +122,7 @@ h1,h2{font-family:var(--font-display);font-weight:600;margin:12px 0}h2{font-size
 small{font-size:max(var(--fs-2xs),.83em)}
 h1,h2,h3,h4,legend{text-wrap:balance}
 .story-text,.modal p,.ending p,.intro,.class-detail,.journal-logs p,.pack-panel p{text-wrap:pretty}
-.party-stats,.pack-counts,.panel-label>span,.roll-badge,.initiative-strip,.initiative-order b,.turn-chip,.action-count,.check-preview,.chapter-track span,.tactical-controls,.class-card small{font-size:var(--fs-xs);color:var(--text-secondary);margin-top:3px;white-space:nowrap}
+.party-stats,.pack-counts,.panel-label>span,.roll-badge,.initiative-strip,.initiative-order b,.turn-chip,.action-count,.check-preview,.chapter-track span,.class-card small{font-size:var(--fs-xs);color:var(--text-secondary);margin-top:3px;white-space:nowrap}
 
 /* Controls: themed native inputs, one focus ring, press feedback. Hover-only effects need a fine pointer so they never stick on touch. Action rows draw the ring inset because the scrolling list clips anything outside it. */
 button,input,select,textarea{font:inherit}

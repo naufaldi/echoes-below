@@ -15,3 +15,8 @@ artifacts/
 # Development-only rogue fixture; never ship.
 public/__elf-rogue-preview.glb
 public/__rogue-combat-fixture.json
+
+# Local playtest exports contain private artwork and recordings.
+/output/playtest-v1/
+/output/audio/
+/output/characters/cast-workshop-v1/

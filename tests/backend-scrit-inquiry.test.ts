@@ -71,6 +71,8 @@ test('successful distraction and legacy distracted saves do not reopen the camp 
 test('peaceful cookfire labels and objective reflect the accepted meal',()=>{
  const s=applyAction(arrival(),'offer',()=>1),view=publicSave(s);
  assert.equal(view.scene.entities.find(e=>e.id==='scrit')!.name,'Scrit, camp cook');
+ assert.equal(view.scene.mealShared,true);
+ assert.equal(publicSave(arrival()).scene.mealShared,undefined);
  assert.match(view.scene.description,/shared meal/);assert.doesNotMatch(view.scene.objective,/Get past/);
  assert.equal(publicSave(arrival()).scene.entities.find(e=>e.id==='scrit')!.name,'Scrit, hungry cook');
 });

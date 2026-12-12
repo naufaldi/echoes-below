@@ -12,7 +12,7 @@ The launcher uses the first available loopback port starting at 5187. Your adven
 
 ## Your first descent
 
-Choose **The Seventh Chime** to follow Nell Vale. The **Classic** campaign and previous saves keep their original route. Both campaigns cover six chapters and 46 main rooms. Choose Fighter, Rogue, Wizard or Cleric, a race, a palette and a background. Use **Party & rules** to change Mira and Oren. **Meet the cast** lets you turn and inspect the actual 3D models. Echo Rules and Free story mode are the quickest way in. Curated tactics adds a grid, companion control and spell slots. Both rulesets use a subset of tabletop features.
+Choose **The Seventh Chime** to follow Nell Vale. The **Classic** campaign and previous saves keep their original route. Both campaigns cover six chapters and 46 main rooms. Choose Fighter, Rogue, Wizard or Cleric, a race, a palette and a background. Use **Party & rules** to change Mira and Oren. In **Meet the cast**, drag a figure to turn it, inspect it up close and play its walk, attack, defense, dodge, hit and potion animations. In rooms, try **Closer look** and drag to orbit. A miss, a block and a hit play different reactions. Echo Rules and Free story mode are the quickest way in. Curated tactics adds a grid, companion control and spell slots. Both rulesets use a subset of tabletop features.
 
 - Read the scene, then select a choice. The game asks before a check, a cost or a decision that closes a path. Inspect a check to see who will roll, the modifier, the target and the chance of success. Skipping the animation keeps the result.
 - At each of six crossings with Nell, take one of two roads or pass. A rescue lights a lantern. Testimony helps with a later check. Risk a roll to try for both. Mira can give advantage and Oren can protect a rescue on a miss. Three lanterns or three testimonies open additional choices at the last bell.
@@ -38,9 +38,11 @@ The bundled 3D models use the existing Quaternius and environment kits. Most shi
 
 ### Local studio preview
 
-`npm run play` can use an optional, private pack of Tripo Studio game exports, including the team's existing cast and props, the Briarwatch belfry, Nell and Oren. Blender was used to prepare animation, posing and equipment. On Windows the launcher checks `%LOCALAPPDATA%/EchoesBelow/SeventhChime-v1/play/` against the adjacent `play-manifest.json`. Missing or invalid entries fall back to the bundled models. The pack is separate from this repository. The local cast is active at `/?studio=local`. Open `/` on the same server for the bundled models.
+`npm run play` supports a private art pack with Tripo Studio characters, scenery and props. The complete pack covers all 16 race and class combinations, companion variants and new scenes. Blender and Three.js handle rigging, fitted gear, animation and staging. The browser opens `/?studio=local` when the launcher finds local models. Open `/` on that server to compare the bundled cast. Both use the same saves.
 
-The preview route serves only on loopback during development. The public production build contains the bundled models and new illustrations. See [character preview](docs/CHARACTER-PREVIEW.md) for manual selections using `ECHOES_CHARACTER_PREVIEW_DIR`. Candidate models still need the project’s release checks and licence approval before public distribution.
+The launcher looks in `output/playtest-v1/play/`, then `%LOCALAPPDATA%/EchoesBelow/SeventhChime-v1/play/` on Windows. Keep `play-manifest.json` one level above `play/`. A missing or invalid entry in that pack falls back to the bundled artwork. A fresh Git checkout runs with the bundled assets. The private files stay out of Git. Owners of the source pack can open `output/characters/cast-workshop-v1/blender/Echoes Below.blend` and press Space in the viewport to compare performances. The timeline has markers for each movement.
+
+The preview route serves only on loopback during development. The production build uses the licensed model kits, in-game 3D sets and portraits rendered from the characters. See [character preview](docs/CHARACTER-PREVIEW.md) for manual selections using `ECHOES_CHARACTER_PREVIEW_DIR`. Candidate models still need the project’s release checks and licence approval before public distribution.
 
 ### Audio
 

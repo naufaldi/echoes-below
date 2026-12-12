@@ -26,10 +26,10 @@ export function TurnPlayback({before,after,reduced,autoAdvance,barks,onFrame,onR
   setRevealed(false);if(!panel.current?.contains(document.activeElement))panel.current?.focus({preventScroll:true});
   const previous=index?frames[index-1]:null;
   const visible=playbackStartSave(before,after,frames,index);
-  show.current(visible);playFrameCues('start',frame,previous??before);
+  cued.current(null);show.current(visible);playFrameCues('start',frame,previous??before);
   const first=group.length===1?frame.log.rolls[0]:undefined,roll=first?{key:frame.log.id,actorId:frame.actorId,sides:first.sides,rolling:true,kept:null}:null;rolled.current(roll);
   let shown=false;
-  const reveal=()=>{if(shown)return;shown=true;setRevealed(true);rolled.current(roll&&{...roll,rolling:false,kept:first!.kept});cued.current(group.length===1?cueFor(frame.log.id,frame.actorId,frame.log.animation,frame.log.text,[...visible.party,...(previous?.enemies??before.enemies)],[...frame.party,...frame.enemies]):null);show.current(playbackRevealSave(before,after,frames,index,last));playFrameCues('reveal',final,previous??before);};
+  const reveal=()=>{if(shown)return;shown=true;setRevealed(true);rolled.current(roll&&{...roll,rolling:false,kept:first!.kept});cued.current(group.length===1?cueFor(frame.log.id,frame.actorId,frame.log.animation,frame.log.text,[...visible.party,...(previous?.enemies??before.enemies)],[...frame.party,...frame.enemies],frame.log.check):null);show.current(playbackRevealSave(before,after,frames,index,last));playFrameCues('reveal',final,previous??before);};
   // A press while the die is still in the air lands it now, so the step's roll and cue are never skipped.
   const t=setTimeout(reveal,reduced?100:frame.log.rolls.length?1250:300);revealNow.current=()=>{clearTimeout(t);reveal();};
   return()=>{clearTimeout(t);revealNow.current=null;};

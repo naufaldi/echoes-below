@@ -41,3 +41,9 @@ test('speaker portraits follow the party, enemies and scene NPCs',()=>{
  assert.equal(portraitSubjectFor('nobody',save),null);
  assert.equal(npcModelClass({id:'vark'}),'vark');assert.equal(npcModelClass({id:'scrit'}),'goblin');
 });
+
+test('two speakers on one fallback body do not reuse the other’s headpiece',()=>{
+ const cook=key({id:'scrit',side:'enemy',classId:'goblin',appearanceId:'moss'});
+ assert.notEqual(cook,key({id:'guards',side:'enemy',classId:'goblin',appearanceId:'moss'}));
+ assert.equal(key({name:'The glassblower'}),key());
+});

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {animationClip} from '../shared/animation-cues';
 import {expressionClip} from './portrait-look';
-import {disposeOutfit,dressCharacter,raceBreadth} from './character-dress';
+import {disposeOutfit,dressCharacter,raceBreadth,wardrobe} from './character-dress';
 import {subscribePortraits,nextPortraitJob,finishPortrait,followNeutral,type PortraitJob,type PortraitTiming} from './portrait-store';
 /** CHARACTERS.md §6.1 framing. SIDE −1 puts the camera at the character's right, so a +Z-facing model turns toward the right of the frame, into the story box (§6.2). */
 export const PORTRAIT_SIZE=512;const SIDE=-1,YAW=20*Math.PI/180,PITCH=8*Math.PI/180,FOV=30,HEAD_SHARE=.45,EYE_FROM_TOP=.4,HEAD_MAX=.4,EYES_UP_HEAD=.5;
@@ -34,10 +34,10 @@ function headBounds(model:THREE.Object3D,head:THREE.Object3D){
  });return box;
 }
 const findHead=(root:THREE.Object3D)=>{let head:THREE.Object3D|undefined;root.traverse(n=>{if(!head&&/^(?:mixamorig[:_])?head$/i.test(n.name))head=n;});return head;};
-/** Poses the dressed model (first frame of the expression's clip, else Idle), then aims the camera so the head fills ~45% of the frame with the eyes ~40% from the top. */
+/** Poses the dressed model (the expression's clip, else a relaxed stance), then aims the camera so the head fills ~45% of the frame with the eyes ~40% from the top. */
 function stageModel(studio:Studio,gltf:{scene:THREE.Object3D;animations:THREE.AnimationClip[]},job:PortraitJob,asset:SnapshotAsset){
- const {subject}=job,names=gltf.animations.map(c=>c.name);const pose=expressionClip(names,job.expression)??(job.expression==='neutral'?animationClip(names,'idle',subject):undefined);
- const model=dressCharacter(gltf.scene,subject,asset.preserveAsset);model.traverse(n=>{n.frustumCulled=false;if((n as THREE.Mesh).isMesh){(n as THREE.Mesh).castShadow=false;(n as THREE.Mesh).receiveShadow=false;}});
+ const {subject}=job,names=gltf.animations.map(c=>c.name);const pose=expressionClip(names,job.expression)??(job.expression==='neutral'?['Rest','Idle','Unarmed_Idle'].find(n=>names.includes(n))??animationClip(names,'idle',subject):undefined);
+ const model=dressCharacter(gltf.scene,subject,asset.preserveAsset);wardrobe(model)('social');model.traverse(n=>{n.frustumCulled=false;if((n as THREE.Mesh).isMesh){(n as THREE.Mesh).castShadow=false;(n as THREE.Mesh).receiveShadow=false;}});
  const holder=new THREE.Group();holder.scale.set(asset.asset==='/__elf-rogue-preview.glb'?1:raceBreadth(subject.raceId,asset.asset),1,1);holder.add(model);studio.stage.add(holder);
  const mixer=new THREE.AnimationMixer(model);const clip=gltf.animations.find(c=>c.name===pose);if(clip){mixer.clipAction(clip).play();mixer.update(0);}
  holder.updateMatrixWorld(true);const bounds=new THREE.Box3();model.traverseVisible(n=>{const mesh=n as THREE.SkinnedMesh;if(!mesh.isMesh)return;if(mesh.isSkinnedMesh)(mesh as {boundingBox:THREE.Box3|null}).boundingBox=null;bounds.expandByObject(mesh,false);});const height=Math.max(.001,bounds.max.y-bounds.min.y);

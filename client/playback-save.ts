@@ -12,7 +12,12 @@ export function playbackStartSave(before:PublicSave,after:PublicSave,frames:Pres
  // The first frame can already contain the attack's final HP. Keep the same-room opponents
  // from the pre-action save until reveal, but show new combatants when initiative starts.
  const enemies=previous?.enemies.length?previous.enemies:!previous&&room===before&&before.enemies.length?before.enemies:frame.enemies;
- const visible={...room,activeReaction:frame.log.actionKind==='reaction'?frame.actorId:undefined,mode:frame.mode??room.mode,actions:[],party:previous?.party??before.party,enemies,logs:before.logs};
+ // Echo can move an actor and attack in one frame. Use the roll for the approach.
+ // Carry over only the actor's destination. HP, reactions and other results wait.
+ const approach=!room.tactical&&room.scene.id===before.scene.id&&frame.log.check?.kind==='attack'
+  ?[...frame.party,...frame.enemies].find(a=>a.id===frame.actorId):undefined;
+ const entering=(actors:PublicSave['party'])=>approach?actors.map(a=>a.id===approach.id?{...a,position:approach.position}:a):actors;
+ const visible={...room,activeReaction:frame.log.actionKind==='reaction'?frame.actorId:undefined,mode:frame.mode??room.mode,actions:[],party:entering(previous?.party??before.party),enemies:entering(enemies),logs:before.logs};
  // A frame without a turn keeps none, unless a combatant speaks it (initiative is rolled before the first turn opens).
  const turn=frame.turn??(combatant(after,frame.actorId)?after.turn:null);
  return {...visible,turn:turnFor(visible,turn,frame.actorId)};

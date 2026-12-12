@@ -29,3 +29,56 @@ test('an Echo attack log without a saved cue still presents a scout shot or an a
  assert.equal(cueFor('log-9','mira',undefined,'Mira guards.',[scout],[scout]).kind,undefined);
  assert.equal(cueFor('log-10','mira','item','Mira attacks Bound skeleton: miss.',[scout,skeleton],[scout,skeleton]).kind,'item');
 });
+
+import {timeCue,reactionFor} from '../client/combat-cue.js';
+import {movementFor,performance,performanceClip} from '../client/character-performance.js';
+import {PROJECTILE_FLIGHT_SECONDS} from '../client/projectile-presentation.js';
+const socket=()=>({releaseSeconds:17/30});
+const elf={...actor('hero','Lane',16,'party'),classId:'scout',potions:2,guard:false} as Actor;
+const goblin={...actor('foe','Cook',10),classId:'goblin',guard:false} as Actor;
+const result={kind:'attack',actorId:'hero',targetId:'foe',skill:'attack',sides:20,natural:1,modifier:3,total:4,dc:12,success:false} as const;
+test('a saved target owns the miss even with conflicting words, and guards and dodges are different reactions',()=>{
+ const other={...goblin,id:'extra',name:'Tom'},cast=[elf,goblin,other];
+ const cue=timeCue(cueFor('a','hero',undefined,'Lane attacks Tom: miss.',cast,cast,result),cast,false,socket);
+ assert.equal(cue.targetId,'foe');assert.equal(cue.missTargetId,'foe');assert.equal(cue.style,'arrow');
+ assert.equal(cue.impact,17/30+PROJECTILE_FLIGHT_SECONDS);
+ assert.deepEqual(movementFor(elf,cue),{key:'a',kind:'ranged',delay:0,damage:0});
+ assert.equal(movementFor(other,cue),undefined);
+ assert.deepEqual(reactionFor(cue,goblin),{kind:'dodge',delay:cue.impact-.22,damage:0});
+ assert.equal(reactionFor(cue,{...goblin,guard:true})?.kind,'guard');
+ const still=timeCue(cue,cast,true,socket);assert.equal(still.impact,0);assert.equal(reactionFor(still,goblin)?.delay,0);
+});
+test('attacks wait for contact, magic saves show the defender, and loading a save does not replay a strike',()=>{
+ const cast=[elf,goblin],after=[elf,{...goblin,hp:0}];
+ const hit=timeCue(cueFor('b','hero','melee','',cast,after,{...result,success:true}),after,false,socket);
+ assert.deepEqual(reactionFor(hit,goblin),{kind:'hit',delay:.51,damage:10});
+ assert.equal(hit.missTargetId,undefined);assert.equal(movementFor(elf),undefined);
+ const spell=timeCue(cueFor('c','hero','spell','',cast,cast,{...result,kind:'save',actorId:goblin.id,targetId:undefined,success:true}),cast,false,()=>({releaseSeconds:0}));
+ assert.equal(spell.style,'spell');assert.equal(spell.missTargetId,goblin.id);
+ assert.equal(spell.release,.48);assert.equal(reactionFor(spell,goblin)?.kind,'dodge');
+});
+test('a single turn can be a guard, a potion or a recovery, never an old attack',()=>{
+ const guarded={...elf,guard:true},braced={combat:true,moving:false,talking:false};
+ assert.equal(cueFor('d','hero',undefined,'',[elf],[guarded]).kind,'guard');
+ assert.equal(cueFor('e','hero',undefined,'',[elf],[{...elf,potions:1}]).kind,'item');
+ assert.equal(cueFor('f','hero','item','Lane uses Second Wind.',[elf],[elf]).kind,'recover');
+ assert.equal(performance(guarded,braced),'braced');
+ assert.equal(performance(guarded,{...braced,combat:false}),'rest');
+ assert.equal(performance(guarded,{...braced,combat:false,moving:true}),'stroll');
+ assert.equal(performance({...guarded,hp:0},{...braced,move:'guard'}),'death');
+ for(const [pose,clip] of [['idle','Rest'],['walk','Walk'],['signature','Attack_Ranged'],['guard','Guard'],['dodge','Dodge'],['hit','Hit'],['item','Use_Item'],['talk','Talk']] as const){
+  const state=performance(elf,{...braced,combat:false,pose});
+  assert.equal(performanceClip(['Idle','Hit',clip],state,elf),clip);
+ }
+});
+
+test('a camp activity never replaces movement, conversation, death or a combat beat',()=>{
+ const acting={combat:false,moving:false,talking:false,activity:'investigate' as const};
+ assert.equal(performance(elf,acting),'investigate');
+ assert.equal(performanceClip(['Idle','Rest','Investigate'],'investigate',elf),'Investigate');
+ assert.equal(performanceClip(['Idle','Rest'],'tend',elf),'Rest');
+ assert.equal(performance(elf,{...acting,moving:true}),'stroll');
+ assert.equal(performance(elf,{...acting,talking:true}),'talk');
+ assert.equal(performance({...elf,hp:0},acting),'death');
+ assert.equal(performance(elf,{...acting,combat:true,move:'dodge'}),'dodge');
+});

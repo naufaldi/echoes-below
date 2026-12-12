@@ -4,7 +4,7 @@ import type {ChimeSite} from '../shared/journey.js';
 /** The party only learns what happened at a place it chose. Keep this book out of the client. */
 interface Crossing {at:SceneId;title:string;opening:string;roads:[ChimeSite,ChimeSite]}
 export const CROSSINGS:Crossing[]=[
- {at:'approach',title:'A letter in the rain',opening:'A woman in a yellow coat steps out of the rain. “Nell Vale. Post.” She hands you a letter addressed to you, in your own hand. Inside is a brass key and a plea. Find Larkspur Row before the last bell. “Funny,” Nell says. “I live there. Can you show me where it is?”',roads:['belfry','post']},
+ {at:'approach',title:'A letter in the rain',opening:'A woman in a yellow coat steps out of the rain. “Nell Vale. Post.” She hands you an envelope. You recognize your own handwriting. A brass key hangs from the red cord. The letter inside says, “Find Larkspur Row before the last bell.” “Funny,” Nell says. “I live there. Can you show me where it is?”',roads:['belfry','post']},
  {at:'archive-1',title:'The drowned address',opening:'Nell spreads an old tax map over the water. Between the tannery and the west wall a whole street has been scraped away. Ink wells up out of the scar. Somewhere below, a printing press starts up.',roads:['barge','press']},
  {at:'market-1',title:'The price of a window',opening:'The market sells the contents of Larkspur Row by the pound. Nell finds her kitchen window for sale. Through it, an old man is still doing the washing up. “Dad?” she says. The plate slips out of his hands.',roads:['kiln','mint']},
  {at:'roots-1',title:'The orchard under the street',opening:'Roots have grown around a row of front doors. Each keyhole exhales the smell of someone’s supper. Nell kneels at a blue door. Someone on the other side is pushing a spoon through the gap, handle first.',roads:['orchard','switch']},
@@ -41,15 +41,15 @@ export const SITES:Record<ChimeSite,Site>={
  post:{
   title:'The Dead Letter Office',lead:'Follow a trail of wet envelopes into the watch post.',
   scene:'A sorting wheel drags a clerk by the sleeve towards its teeth. Red wax is dripping onto an order signed by the council. The brake releases the wheel and tips the wax pan.',
-  witness:'Pell, night clerk',quote:'“It came down in a sealed bag. We had to send every letter back. Even the ones from our own houses.”',
+  witness:'Corin, night clerk',quote:'“It came down in a sealed bag. We had to send every letter back. Even the ones from our own houses.”',
   help:{mira:'“The wheel skips a tooth once a turn. Watch the red envelope.”',oren:'“My old coat will stand a little hot wax. It’s survived a great deal of bad soup.”'},
   move:{guardian:'Catch the axle against your shoulder',scout:'Pick the sleeve stitch by stitch',adept:'Freeze the wax above the page',cleric:'Wake the ward on the mailbag'},
-  people:['Throw the brake for Pell','Pell stumbles out, shirtless and alive. The wax gulps down the order. He pins a brass postal badge to your collar.'],
-  proof:['Slide the order out of the wax','The order is dry. Pell tears free and limps off cradling his arm. You can read the last instruction. Return all mail unopened.'],
-  both:'Pell slips free with the order in his mouth. When he spits it out, his teeth have punched holes through the mayor’s seal.',
-  miss:'The wheel bucks. The wax pan hangs at a dreadful angle above Pell’s shoulder.',
-  lost:'The watch pulls Pell loose after you retreat. By then even the desk has vanished under the red wax.',
-  echo:['Pell has stamped a dry path through the flooded stacks, each footprint marked urgent.','A torn seal on the sluice matches the one on the stolen order.'],
+  people:['Throw the brake for Corin','Corin stumbles out with a sleeve missing. The wax gulps down the order. He pins a brass postal badge to your collar.'],
+  proof:['Slide the order out of the wax','The order is dry. Corin tears free and limps off cradling his arm. You can read the last instruction. Return all mail unopened.'],
+  both:'Corin slips free with the order in his mouth. When he spits it out, his teeth have punched holes through the mayor’s seal.',
+  miss:'The wheel bucks. The wax pan hangs at a dreadful angle above Corin’s shoulder.',
+  lost:'The watch pulls Corin loose after you retreat. By then even the desk has vanished under the red wax.',
+  echo:['Corin has stamped a dry path through the flooded stacks, each footprint marked urgent.','A torn seal on the sluice matches the one on the stolen order.'],
  },
  barge:{
   title:'The Midnight Barge',lead:'Board a funeral boat with someone knocking inside.',

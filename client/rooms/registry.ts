@@ -21,6 +21,6 @@ export const ROOMS:Record<RoomPrefix,RoomEntry>={
  choir:{Room:lazy(loaders.choir),mood:choirMood},
  depth:{Room:lazy(loaders.depth),mood:depthMood},
 };
-const CHAPTER_ONE:RoomEntry={Room:({scene,save,reduced})=>createElement(ChapterOneRoom,{scene,reduced,gateOpen:!!save?.scene.entities.find(e=>e.id==='gate')?.open})};
+const CHAPTER_ONE:RoomEntry={Room:({scene,save,reduced})=>createElement(ChapterOneRoom,{scene,reduced,combat:save?.mode==='combat',gateOpen:!!save?.scene.entities.find(e=>e.id==='gate'||e.id==='passage')?.open,mealShared:save?.scene.mealShared})};
 /** Chapter I scenes (and the creation screen's `approach`) use ChapterOneRooms; Chapters II–VI use their own file; anything else uses the Chapter I aftermath room. */
 export function roomFor(scene:string):RoomEntry{return chapterOneRoom(scene)?CHAPTER_ONE:ROOMS[scene.split('-')[0] as RoomPrefix]??CHAPTER_ONE;}
