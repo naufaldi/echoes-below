@@ -1,6 +1,6 @@
 import {diePocket} from './die-pocket';
 import {makeTableDie} from './die-enamel';
-import {witnessAt} from './StreetWitness';
+import {residentAt} from './StreetWitness';
 import {useEffect,useMemo,useRef} from 'react';
 import {useFrame} from '@react-three/fiber';
 import TextSprite from './TextSprite';
@@ -121,7 +121,7 @@ function TableRoll({roll,save,reduced}:Props){
     return {x:width*(p.x+1)/2,top:height*(1-p.y)/2,bottom:height*(1-q.y)/2};
    };
    const bodies=[...save.party,...save.enemies].map(a=>bounds(a.position[0],0,-a.position[1],actorHeight(a)+.23));
-   const witness=crossing&&save.journey?witnessAt(save.journey):null;
+   const witness=crossing&&save.journey?residentAt(save.journey):null;
    if(witness)bodies.push(bounds(...witness.at,1.9));
    if(!crossing)for(const e of save.scene.entities){
     if(e.kind==='npc'||e.id==='chain')bodies.push(bounds(e.position[0],e.elevation??0,-e.position[1],e.id==='chain'?3.6:1.95));

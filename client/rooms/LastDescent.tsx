@@ -612,18 +612,31 @@ const covenant=Set3D.arrange(l=>{
  for(let j=0;j<8;j++)l.box('#503c39',-.802,2.619-j*.113,-4.08,.653+rand(j+99)*.419,.048,.018);
  l.stem('#a02a21',-.62,1.389,-4.068,.176,.081,Math.PI/2);
 });
-const supper=Set3D.arrange(l=>{
+const supper=(plateInHand=false)=>Set3D.arrange(l=>{
  const {brass}=Set3D;
  Set3D.woodTable(l,0,0,2.976,1.044);
  l.box('#a53a28',-.337,.835,-.019,.669,.017,1.064);
  for(let j=0;j<3;j++)l.box('#fad89e',-.341,.849,-.462+j*.036,.668,.012,.017);
  for(let j=0;j<4;j++){
   const x=-1.138+j*.751;
-  l.stem('#e4d5ac',x,.864,.112,.246,.047);l.ring('#558983',x,.891,.112,.206,true);
   l.stem('#75472c',x+.18,.952,-.277,.09,.217);
   l.stem(brass,x+.18,1.068,-.277,.084,.03);
+  if(plateInHand&&j===2)continue;
+  l.stem('#e4d5ac',x,.864,.112,.246,.047);l.ring('#558983',x,.891,.112,.206,true);
   l.put('stone','#b77727',[x,.931,.129,.143,.082,.085,j]);
  }
+});
+const fullTable=supper(),served=supper(true);
+const barePlaster=Set3D.arrange(l=>{
+ l.box('#734634',-.784,1.949,-4.172,1.354,1.764,.13);
+ for(let j=0;j<14;j++)l.box('#925839',-.78,1.164+j*.123,-4.093,1.308,.091,.042);
+ for(let j=0;j<12;j++)l.put('stone','#f4cc98',[.72*rand(j)-1.4,.08,-3.929+.55*rand(j+19),.151,.084,.131,j*.87]);
+});
+const shutDoor=Set3D.arrange(l=>{
+ for(let i=0;i<7;i++)l.box(i%2?'#285270':'#244b68',-1.382+i*.19,1.131,-4.112,.187,2.229,.119);
+ for(const x of [-1.544,-.084])l.box('#4a2b21',x,1.157,-4.077,.119,2.371,.211);
+ for(const y of [.316,1.95,2.284])l.box('#452b23',-.812,y,-4.001,1.543,.104,.092);
+ l.ring('#ddaf65',-.38,1.006,-3.975,.105);
 });
 const nightSky=Set3D.arrange(l=>{
  for(let i=0;i<426;i++){
@@ -718,9 +731,9 @@ function DepthCrossing({journey:{location,stage,stop,guest,history,lanterns},red
  return <>
   <CrossingFloor chapter={6} boards={home}/>
   {stop==='observatory'?<PostalSky reduced={reduced}/>:home?<><Set3D.SetPieces layout={hearthStone}/>
-   <Set3D.SetPieces layout={out?doorway:covenant}/>
+   <Set3D.SetPieces layout={out?doorway:result==='proof'?barePlaster:result==='lost'?shutDoor:covenant}/>
    {out&&<><Set3D.Halo at={[-.85,1.364,-3.847]} size={4.58}/><Light position={[-.85,1.382,-3.683]} color="#ffe7b8" intensity={5.611}/></>}
-   <group position={[-.732,0,-1.776]} rotation-y={.217}><Set3D.SetPieces layout={supper}/></group>
+   <group position={[-.732,0,-1.776]} rotation-y={.217}><Set3D.SetPieces layout={out?served:fullTable}/></group>
    {[-1,0,1].map(i=><Flame key={i} reduced={reduced} position={[-2.764+i*.176,.599,-2.967]} size={i?.874:1.68}/>)}
    <Light position={[-2.684,.817,-2.434]} color="#ff953f" intensity={6.44}/>
    <Candlelight at={[.862,0,-2.873]} reduced={reduced}/>

@@ -1,9 +1,17 @@
-import type {ComponentType} from 'react';
+import {lazy,Suspense,useState,type ComponentType} from 'react';
 import type {Actor} from '../shared/types';
 import type {Journey} from '../shared/journey';
 import {demoActor} from './CastBook';
 import type {Vec3} from './rooms/kit';
 import type {StoryPose} from './character-performance';
+import {aftermath,animalAt,pilotMark,shoal,underSail} from './crossing-memories';
+import {familyMoment} from './family-moments';
+
+const Farewell=lazy(()=>import('./rooms/DrownedArchive').then(room=>({default:room.Farewell})));
+const Blackbird=lazy(()=>import('./OrchardPerch'));
+const Spaniel=lazy(()=>import('./Whistle'));
+const Recover=lazy(()=>import('./WitnessGesture'));
+const FamilyGesture=lazy(()=>import('./FamilyGesture'));
 
 type Resident={name:string;at:Vec3;yaw:number;role:Actor['classId'];dye:string;height?:number};
 const residents:Record<string,Resident>={
@@ -24,25 +32,42 @@ const residents:Record<string,Resident>={
 };
 // The rescue leaves an open line between the hero and the helper.
 const freed:Vec3=[-1.56,0,-1.38];
-type Cast={actor:Actor;selected:boolean;face:[number,number];onSelect:()=>void;labelMode:'none';reduced:boolean;talking?:boolean;pose?:StoryPose};
-/** A witness is part of the scene, never an extra combatant or a new selectable target. */
+type Cast={actor:Actor;selected:boolean;face:[number,number];onSelect:()=>void;labelMode:'none';reduced:boolean;talking?:boolean;pose?:StoryPose;onModel?:(url:string)=>void};
+/** Only a solo close-up hides the rest of the party. For a shared shot
+ * crossingCompany provides both marks and Nell stays visible. */
 export function witnessAt(j:Journey){
+ return familyMoment(j)?.nell?null:residentAt(j);
+}
+/** A witness is part of the scene, never an extra combatant or a new selectable target. */
+export function residentAt(j:Journey){
  if(j.guest||j.stop||j.stage==='vow')return null;
  const place=j.location??(j.chapter===3?'window':j.chapter===5?'audience':'');
- const person=residents[place],done=j.stage==='result',outcome=j.history.at(-1)?.result;
- // The choice to take the proof can leave someone at their post.
- const held=done&&['proof','lost'].includes(outcome??'')&&['switch','foundry','orchard'].includes(place);
- const left=done&&!held&&(outcome==='lost'||outcome==='proof'||['kiln','balcony','hearth'].includes(place));
- if(!person||left)return null;
- const free=done&&!held;
- return {person,place,free,at:free?freed:person.at};
+ const person=residents[place],done=j.stage==='result';
+ const family=familyMoment(j);
+ if(family?.beat==='coat')return null;
+ if(family)return {person,place,free:false,at:family.at};
+ const stays=aftermath(j);
+ if(!person||stays==='gone')return null;
+ if(stays==='shore')return {person,place,free:false,at:shoal};
+ if(typeof stays==='object')return {person,place,free:false,at:stays.at};
+ const free=done&&!stays;
+ return {person,place,free,at:underSail(j)?pilotMark:free?freed:person.at};
 }
 /** Frame the person and the device they are touching together. */
 export function closeMark(j:Journey){
  if(j.guest?.name==='The glassblower')return {at:[1,0,.1] as Vec3,turn:-.04};
- const witness=witnessAt(j);
+ const family=familyMoment(j);
+ if(family)return family.focus;
+ if(j.location==='orchard'&&aftermath(j)==='gone')return {at:[.049,.016,-2.142] as Vec3,turn:.019};
+ const witness=residentAt(j);
  if(!witness)return;
  const {person,place,free}=witness;
+ const stays=aftermath(j);
+ if(stays==='shore')return {at:[shoal[0],shoal[1]-.124,shoal[2]] as Vec3,turn:.308};
+ if(typeof stays==='object')return {at:stays.at,turn:stays.yaw};
+ if(underSail(j))return {at:[pilotMark[0]-.18,-.36,pilotMark[2]] as Vec3,turn:.42};
+ if(animalAt(j)==='dog')return {at:[-.916,-.231,-1.212] as Vec3,turn:.51};
+ if(place==='orchard'&&animalAt(j))return {at:[witness.at[0]+.247,-.031,witness.at[2]+.18] as Vec3,turn:.23};
  if(free)return {at:freed,turn:.87};
  const x=place==='post'?.76:place==='belfry'?-.55:place==='press'?-.69:place==='mint'?-.59:0;
  const at:Vec3=[person.at[0]+x,person.at[1]+(place==='barge'?.336:0),person.at[2]];
@@ -50,13 +75,31 @@ export function closeMark(j:Journey){
  return {at,turn};
 }
 export function StreetWitness({journey:j,speaking,reduced,Character}:{speaking?:boolean;journey:Journey;reduced:boolean;Character:ComponentType<Cast>}){
- const witness=witnessAt(j);
+ const [resumed]=useState(j.stage==='result');
+ const [rig,loaded]=useState('');
+ const animal=animalAt(j),family=familyMoment(j);
+ const witness=residentAt(j);
+ if(j.stage==='fork'&&animal==='dog')return <Suspense fallback={null}><Spaniel desk reduced={reduced} resumed/></Suspense>;
+ if(family?.beat==='coat')return <group position={family.at} rotation-y={family.yaw}>
+  <Suspense fallback={null}><FamilyGesture key="coat" beat="coat" reduced={reduced} resumed={resumed}/></Suspense>
+ </group>;
  if(!witness)return null;
  const {person,place,free}=witness;
  const {name,yaw,role,dye,height=1}=person;
  const actor={...demoActor(name==='Little Nell'?'little-nell':'local-'+place,role,[0,0]),side:'enemy' as const,name,appearanceId:dye};
- const pose=free?undefined:name==='Little Nell'||place==='hearth'?'worried':'struggle';
- return <group position={witness.at} rotation-y={free?.41:yaw} scale={height}>
-  <Character actor={actor} selected={false} face={[0,-1]} onSelect={()=>{}} labelMode="none" reduced={reduced} talking={speaking??free} pose={pose}/>
- </group>;
+ const atWrist=place==='orchard'&&animal==='blackbird';
+ const stays=aftermath(j),response=typeof stays==='object'?stays:undefined;
+ const pose=response||stays==='shore'||family?.beat==='wait'||family?.beat==='cool'&&j.history.at(-1)?.result==='proof'?'worried':atWrist||family?'listen':free?undefined:name==='Little Nell'||place==='hearth'?'worried':'struggle';
+ const player=<Character actor={actor} selected={false} face={[0,-1]} onSelect={()=>{}} labelMode="none" reduced={reduced} talking={speaking??free} pose={pose} onModel={place==='orchard'||family||response?loaded:undefined}/>;
+ if(underSail(j)||stays==='shore')return <Suspense fallback={null}><Farewell wreck={stays==='shore'} sail={j.history.at(-1)?.result==='both'} reduced={reduced} resumed={resumed}>{player}</Farewell></Suspense>;
+ return <>
+  <group position={witness.at} rotation-y={response?.yaw??family?.yaw??(atWrist?.096:free?.41:yaw)} scale={height}>
+   {player}
+   {response&&rig&&<Suspense fallback={null}><Recover key={rig+response.result} place={response.gesture} result={response.result} reduced={reduced}/></Suspense>}
+   {family&&rig&&<Suspense fallback={null}><FamilyGesture key={rig+family.beat} beat={family.beat} reduced={reduced} resumed={resumed}/></Suspense>}
+   {atWrist&&rig&&<Suspense fallback={null}><Blackbird key={rig} reduced={reduced} resumed={resumed}/></Suspense>}
+  </group>
+  {animal==='blackbird'&&!atWrist&&<Suspense fallback={null}><Blackbird loft reduced={reduced} resumed/></Suspense>}
+  {animal==='dog'&&<Suspense fallback={null}><Spaniel reduced={reduced} resumed={resumed}/></Suspense>}
+ </>;
 }

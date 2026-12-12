@@ -22,7 +22,7 @@ function history(c:ChimeState):Journey['history']{
  return visits.map((v,i)=>{
   if(!v)return {chapter:i+1,title:CROSSINGS[i].title,result:'passed',summary:'You kept to the main road.'};
   const site=SITES[v.site],{result}=v;
-  return {chapter:i+1,title:site.title,result,summary:result==='both'||result==='lost'?site[result]:site[result][1]};
+  return {chapter:i+1,site:v.site,title:site.title,result,summary:result==='both'||result==='lost'?site[result]:site[result][1]};
  });
 }
 function tally(c:ChimeState){

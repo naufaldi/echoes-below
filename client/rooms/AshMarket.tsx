@@ -581,6 +581,17 @@ const mintDie=Set3D.arrange(l=>{
  l.stem(brass,0,2.706,0,.17,1.193);l.stem(iron,0,2.1,0,.687,.315);
  l.stem('#c99546',0,1.91,0,.654,.101);
 });
+const cooledBrass=Set3D.arrange(l=>{
+ l.stem('#ce872a',0,1.012,0,1.071,.05);
+ for(let i=0;i<15;i++){
+  const a=i*.406,r=.815+.181*rand(i+40);
+  l.put('stone',i%3?'#e3a341':'#ffcc68',[Math.cos(a)*r,1.028,Math.sin(a)*r,.171,.027,.205,a]);
+ }
+ for(const [x,z,h] of [[-.669,.982,.482],[-.701,.972,.307],[.596,1.007,.256]]){
+  l.stem('#de8e2c',x,1.027-h/2,z,.051,h);
+  l.put('stone','#da9131',[x,1.043-h,z,.054,.074,.055]);
+ }
+});
 const wages=Set3D.arrange(l=>{
  for(let i=0;i<19;i++){
   const x=-1.86+rand(53+i)*1.829,z=-1.583+rand(311+i)*.48;
@@ -669,7 +680,7 @@ export function TeaService({action,spout}:{action?:THREE.AnimationAction;spout?:
 }
 function MarketCrossing({journey:{location,guest,stage,history},reduced}:{journey:Journey;reduced:boolean}){
  const kiln=location==='kiln',mint=location==='mint',rusk=guest?.name==='Council Marshal Rusk',broken=stage==='result';
- const hot=kiln&&!broken,mark=history.at(-1)?.result;
+ const hot=kiln&&!broken,mark=history.at(-1)?.result,frosted=broken&&mark==='lost';
  return <>
   <CrossingFloor chapter={3}/><Arcade chapter={3}/>
   {rusk?<><Set3D.SetPieces layout={councilStair}/>
@@ -683,13 +694,14 @@ function MarketCrossing({journey:{location,guest,stage,history},reduced}:{journe
    </>}
    {mint?<><group position={[-1.31,0,-2.55]} rotation-y={.32}>
     <Set3D.SetPieces layout={mintDie}/>
+    {broken&&mark==='lost'&&<Set3D.SetPieces layout={cooledBrass}/>}
     {!broken&&[-1,1].map(i=><Instances key={i} parts={chain(i*.619,.402,1.111,2.75)} geometry={geo.link} color="#967148"/>)}
     <Set3D.Flywheel radius={.462} position={[1.102,1.553,.16]} reduced={broken||reduced} rate={.21}/>
    </group>
    {(!broken||mark==='proof')&&<Set3D.SetPieces layout={wages}/>}</>:guest?null:
    <group position={kiln?[-.349,0,-2.152]:[-1.11,0,-2.143]} rotation-y={.32}>
     <Set3D.SetPieces layout={pane}/>
-    <mesh position={[0,1.332,0]}><boxGeometry args={[2.049,2,.031]}/><meshStandardMaterial color={hot?'#ffb263':'#83dacc'} roughness={.13} transparent opacity={broken&&mark==='lost'?.88:.214} depthWrite={false}/></mesh>
+    <mesh position={[0,1.332,0]}><boxGeometry args={[2.049,2,.031]}/><meshStandardMaterial color={frosted?'#f4f9ff':hot?'#ffb263':'#83dacc'} roughness={frosted?.86:.13} emissive={frosted?'#83858e':'#000000'} transparent opacity={frosted?.96:.214} depthWrite={false}/></mesh>
     {kiln&&[-1,1].map(j=><mesh key={j} geometry={geo.box} material={mat('#302632')} position={[-1.318,1.22+j*.148,0]} rotation-z={j*.51} scale={[.871,.068,.068]}/>)}
    </group>}
   </>}

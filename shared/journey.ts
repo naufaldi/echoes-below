@@ -19,5 +19,5 @@ export interface Journey {
  chapter:number;
  lanterns:number;
  proof:number;
- history:{chapter:number;title:string;summary:string;result:ChimeResult|'passed'}[];
+ history:{chapter:number;site?:ChimeSite;title:string;summary:string;result:ChimeResult|'passed'}[];
 }
