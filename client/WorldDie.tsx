@@ -122,7 +122,7 @@ function TableRoll({roll,save,reduced}:Props){
    };
    const bodies=[...save.party,...save.enemies].map(a=>bounds(a.position[0],0,-a.position[1],actorHeight(a)+.23));
    const witness=crossing&&save.journey?witnessAt(save.journey):null;
-   if(witness)bodies.push(bounds(...witness.person.at,1.9));
+   if(witness)bodies.push(bounds(...witness.at,1.9));
    if(!crossing)for(const e of save.scene.entities){
     if(e.kind==='npc'||e.id==='chain')bodies.push(bounds(e.position[0],e.elevation??0,-e.position[1],e.id==='chain'?3.6:1.95));
    }
