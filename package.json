@@ -20,7 +20,7 @@
     "rogue:clean": "node scripts/elf-rogue-preview.mjs clean"
   },
   "dependencies": {
-    "@fastify/static": "^10.1.3",
+    "@fastify/static": "^11.0.0",
     "@ffprobe-installer/ffprobe": "^2.1.2",
     "@react-three/drei": "^10.7.0",
     "@react-three/fiber": "^9.3.0",
