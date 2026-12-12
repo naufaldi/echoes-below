@@ -1,1 +1,3 @@
 *.cmd text eol=crlf
+/public/assets/cast-v1/** -text
+/public/assets/voices-v1/** -text

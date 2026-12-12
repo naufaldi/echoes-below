@@ -10,6 +10,8 @@ import {CrossingFloor,Arcade,Balustrade} from './rooms/CrossingFloor';
 import {arrange,SetPieces,PostBird,Halo,Sky,Water,Flywheel,lamp,letter,volume,woodTable,archway,brass,timber,oak} from './rooms/SetPieces';
 import {Instances,chain,geo,mat,Flame,Light,rand} from './rooms/kit';
 import StudioProp from './StudioProp';
+import PaperWren from './PaperWren';
+import type {Journey} from '../shared/journey';
 
 type Cast={actor:Actor;selected:boolean;face:[number,number];onSelect:()=>void;labelMode:'none';reduced:boolean;talking?:boolean};
 const mail=arrange(l=>{
@@ -160,7 +162,7 @@ function lastCompany(id:EndingId,party:Actor[]):Actor[]{
  case 'seventh-door':return [on(party[0],-1.17,-.04),on(nell,1.158,-.253)];
  }
 }
-export default function EndingStage({id,party,reduced,Character}:{id:EndingId;party:Actor[];reduced:boolean;Character:ComponentType<Cast>}){
+export default function EndingStage({id,party,reduced,paperWing,Character}:{id:EndingId;party:Actor[];reduced:boolean;paperWing?:Journey['paperWing'];Character:ComponentType<Cast>}){
  const {size,camera}=useThree(),actors=lastCompany(id,party);
  const warm=!['broken-chain','iron-watch','night-post','long-way-home'].includes(id);
  useLayoutEffect(()=>{
@@ -181,6 +183,7 @@ export default function EndingStage({id,party,reduced,Character}:{id:EndingId;pa
   <directionalLight position={[-3.33,3.91,-4]} color={warm?'#ffba6e':'#76caff'} intensity={3.147}/>
   <directionalLight position={[.27,1.49,5.22]} color="#fff0de" intensity={warm?.68:1.56}/>
   <FinishSet id={id} reduced={reduced}/>
+  {paperWing&&<PaperWren at={[-.02,2.18,.25]} size={.76} mark={paperWing} reduced={reduced} turn={-.39}/>}
   {actors.map((actor,i)=><Character key={actor.id} actor={actor} onSelect={()=>{}} selected={false} labelMode="none" reduced={reduced} face={[i||actors.length===1?-.65:1.16,-2.353]} talking={i===0}/>)}
   {!reduced&&<Sparkles count={46} scale={[8.1,3.56,4.1]} position={[0,1.66,-.4]} color={warm?'#ffd696':'#91dcff'} size={3.5} speed={.239}/>}
  </>;

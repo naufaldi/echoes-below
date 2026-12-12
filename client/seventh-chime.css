@@ -139,6 +139,9 @@ ui-button { display:contents }
  .creation-options{grid-template-columns:1fr 1fr 1.74fr;gap:6px}
  .creation-options select{padding-inline:7px 16px;font-size:13px;background-position:calc(100% - 10px) 50%,calc(100% - 5px) 50%;background-size:5px 5px}
  .origin-select{grid-column:auto}
+ .origin-text{font-size:13px;line-height:1.25;margin-top:7px}
+ .creation-body{padding-bottom:5px}
+ .creation-footer{padding-top:9px}
 }
 @media(max-width:820px) and (max-height:530px){
  .creation-footer{position:relative}

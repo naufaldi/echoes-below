@@ -1,5 +1,6 @@
 import {BellMark} from './BookArt';
 import {useReadingRole} from './ReadingVoice';
+import {creditedModel} from './character-preview';
 import CastBook,{castPages,firstPage,type Exhibit} from './CastBook';
 import ChimeEncounter from './ChimeEncounter';
 import GameButton from './GameButton';
@@ -68,7 +69,7 @@ export default function App(){
  const pages=useMemo(()=>castPages(name,{classId,raceId:race,appearanceId:appearance},background,companions),[name,classId,race,appearance,background,companions]);
  const display=book&&!save?{view:book,page:pages[book.index],onModel:setModel}:undefined;
  const shownSlot=display?.page.slot;
- const tripo=!!(import.meta.env.DEV&&shownSlot&&shownModel==='/__echoes_character_review/'+shownSlot+'.glb'&&document.querySelector<HTMLMetaElement>('meta[name="echoes-tripo"]')?.content.split(',').includes(shownSlot));
+ const tripo=!!shownSlot&&creditedModel(shownSlot,shownModel);
  const[selected,setSelected]=useState(''),[busy,setBusy]=useState(''),[error,setError]=useState(''),[failure,setFailure]=useState<''|'offline'|'moved'>(''),[pending,setPending]=useState<ActionOption|null>(null),[preview,setPreview]=useState<Preview|null>(null),[intent,setIntent]=useState(''),[speaker,setSpeaker]=useState<Speaker>('dm');
  const[rulesVersion,setRulesVersion]=useState<PublicSave['rulesVersion']>('echo-v1');
  const[packOpen,setPackOpen]=useState(false);

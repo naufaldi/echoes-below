@@ -3,6 +3,7 @@ import {createPortal} from 'react-dom';
 import {CREDITS,SRD_NOTICE} from './asset-credits-data';
 import {creditSections} from './asset-credits';
 import {Dialog} from './Modal';
+import {releaseCast} from './release-media';
 import {hasNarrator} from './recording-cues';
 
 // #69 Credits: every asset manifest's authors and licences, the music, and the SRD 5.2.1 notice. Opened from Settings and from the ending page. The page renders inside the app shell so it keeps the chapter accent and reduced motion.
@@ -13,7 +14,7 @@ export default function Credits({className,onOpenChange}:{className?:string;onOp
  // Escape closes only this page and focus returns to its button (the shared modal contract, #97).
  const show=(value:boolean)=>{setOpen(value);onOpenChange?.(value);};
  const close=()=>show(false);
- const tripo=import.meta.env.DEV&&location.hostname==='127.0.0.1'&&new URLSearchParams(location.search).get('studio')==='local'&&document.querySelector('meta[name="echoes-tripo"]');
+ const tripo=releaseCast.length>0||import.meta.env.DEV&&location.hostname==='127.0.0.1'&&new URLSearchParams(location.search).get('studio')==='local'&&document.querySelector('meta[name="echoes-tripo"]');
  const shell=opener.current?.closest('.app')??document.body;
  return <><button ref={opener} className={className??'credits-link'} onClick={()=>show(true)}>Credits</button>{open&&createPortal(<Dialog backdrop="modal-backdrop credits-backdrop" className="credits-page" labelledBy="credits-title" onClose={close} onBackdrop={close}>
   <button data-autofocus aria-label="Close credits" className="close" onClick={close}>×</button>

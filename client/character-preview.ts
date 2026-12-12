@@ -1,3 +1,4 @@
+import {releaseCast,releasedModel} from './release-media.js';
 import {guardV3PrivateContactUrl} from './guard-private-contact.js';
 import {renderCharacterAsset,isRoguePreview} from './rogue-preview.js';
 import type {Actor} from '../shared/types.js';
@@ -41,6 +42,7 @@ export function archiveSideNpcSlot(subject:Pick<VisualActor,'id'|'name'|'entityK
 }
 const defenders=new Set([...Object.values(NAMED_ENCOUNTERS).map(n=>n.slot),...Object.keys(ENEMY_ROLES).map(role=>role.replaceAll('_','-'))]);
 export function characterSlot(a:VisualActor):string|undefined{
+ if(a.id==='encounter'&&a.side==='enemy'&&a.name==='Nell Vale')return 'nell-vale';
  if(a.id==='fork-ally'&&a.classId==='goblin')return 'goblin-scout';
  if(a.side==='enemy'&&/^exp-[012]$/.test(a.id)&&a.appearanceId&&defenders.has(a.appearanceId))return a.appearanceId;
  const namedEncounter=Object.hasOwn(NAMED_ENCOUNTERS,a.id)?NAMED_ENCOUNTERS[a.id]:undefined;
@@ -60,17 +62,30 @@ export function stockDetail(actor:Pick<Actor,'classId'>&Partial<VisualActor>){
  if(actor.raceId==='dwarf'||actor.raceId==='halfling'||actor.raceId==='elf')return actor.raceId;
  return actor.classId==='cleric'&&actor.side!=='enemy'?'sun':'';
 }
-export function localCast(){
- if(!import.meta.env?.DEV||typeof window==='undefined'||window.location.hostname!=='127.0.0.1')return [];
+// An explicit loopback review can still replace the release with an isolated
+// candidate set. Never interpret a public URL or a character name as a file.
+function reviewSlots(){
+ if(!import.meta.env?.DEV||typeof window==='undefined'||window.location.hostname!=='127.0.0.1')return;
  const params=new URLSearchParams(window.location.search);
- return (params.get('characterPreview')??(params.get('studio')==='local'?document.querySelector<HTMLMetaElement>('meta[name="echoes-local-cast"]')?.content:undefined))?.split(',')??[];
+ if(params.get('elfRoguePreview')==='1')return [];
+ const list=params.get('characterPreview')??(params.get('studio')==='local'?document.querySelector<HTMLMetaElement>('meta[name="echoes-local-cast"]')?.content:undefined);
+ return list?.split(',').filter(id=>/^[a-z0-9-]{1,80}$/.test(id));
+}
+const review=reviewSlots();
+export function localCast(){return review??(typeof window!=='undefined'?releaseCast:[]);}
+export function modelUrl(slot:string){
+ if(import.meta.env?.DEV&&review)return review.includes(slot)?'/__echoes_character_review/'+slot+'.glb':undefined;
+ return releasedModel(slot);
+}
+export function creditedModel(slot:string,url:string){
+ if(modelUrl(slot)!==url)return false;
+ if(import.meta.env?.DEV&&review)return !!document.querySelector<HTMLMetaElement>('meta[name="echoes-tripo"]')?.content.split(',').includes(slot);
+ return true;
 }
 export function previewCharacterUrl(actor:VisualActor){
- if(!import.meta.env?.DEV)return;
- const optedIn=localCast();
- const slot=previewSlot(actor,optedIn);
- if(slot==='goblin-guard'&&actor.side==='enemy'&&new URLSearchParams(window.location.search).get('guardContact')==='v3')return guardV3PrivateContactUrl;
- if(slot)return '/__echoes_character_review/'+slot+'.glb';
+ const slot=previewSlot(actor,localCast());
+ if(import.meta.env?.DEV&&review&&slot==='goblin-guard'&&actor.side==='enemy'&&new URLSearchParams(window.location.search).get('guardContact')==='v3')return guardV3PrivateContactUrl;
+ if(slot)return modelUrl(slot);
 }
 
 export function previewSlot(actor:VisualActor,optedIn:readonly string[]){
@@ -94,7 +109,7 @@ export function previewSlot(actor:VisualActor,optedIn:readonly string[]){
  return slot&&optedIn.includes(slot)?slot:undefined;
 }
 
-/** Shared world/portrait asset choice, including the stock fallback for a missing private file. */
+/** Shared world/portrait asset choice, including a stock fallback for a missing model. */
 export function characterPresentation(actor:VisualActor){
  const baseline={asset:renderCharacterAsset(actor),preserveAsset:Boolean(isRoguePreview(actor))};
  const preview=previewCharacterUrl(actor);

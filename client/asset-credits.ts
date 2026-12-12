@@ -6,7 +6,7 @@ export interface Credit {section:CreditSection;work:string;author:string;licence
 export interface ManifestSource {path:string;json:unknown;}
 /** Manifests without a pack title of their own; an entry's own work overrides it. */
 const WORKS:Record<string,string>={'assets/quaternius':'RPG Character Pack','assets/expansion':'Dungeon props (Poly Pizza)','assets/portraits':'Painted portraits'};
-const SECTIONS:Record<string,CreditSection>={'assets/quaternius':'Characters','assets/kaykit':'Characters','assets/expansion':'Props','assets/portraits':'Portraits','assets/illustrations':'Environments'};
+const SECTIONS:Record<string,CreditSection>={'assets/quaternius':'Characters','assets/kaykit':'Characters','assets/expansion':'Props','assets/portraits':'Portraits','assets/illustrations':'Environments','assets/cast-v1':'Characters','assets/voices-v1':'Sound'};
 
 /** One spelling per licence: CC0 variants become "CC0 1.0", CC-BY-4.0 becomes "CC BY 4.0", QAL-1.0 is spelled out; anything else is kept. */
 export const licenceLabel=(raw:string)=>/\bCC0\b/.test(raw)?'CC0 1.0':/^CC[- ]BY[- ]4\.0$/.test(raw)?'CC BY 4.0':raw==='QAL-1.0'?'Quaternius Asset License 1.0':raw;
@@ -30,7 +30,7 @@ export function buildCredits(manifests:ManifestSource[]):Credit[]{
    const file=`${dir}/${name}`,author=text(e.author,e.creator,m.author),licence=text(e.licence,e.license,m.licence,m.license);
    if(!author)throw Error(`${file}: no author in its manifest`);if(!licence)throw Error(`${file}: no licence in its manifest`);
    const audio=dir==='assets/audio',music=audio&&name.startsWith('music/');
-   const section:CreditSection=dir.startsWith('assets/env/')?'Environments':audio?(music?'Music':'Sound'):SECTIONS[dir]??'Props';
+   const section:CreditSection=dir==='assets/cast-v1'&&e.role==='scenery'?'Environments':dir.startsWith('assets/env/')?'Environments':audio?(music?'Music':'Sound'):SECTIONS[dir]??'Props';
    const work=text(e.work,m.title)??(audio?(name.startsWith('sfx/')?'Sound effects':text(e.title)):WORKS[dir])??dir;
    const by=authorName(author);add({section,work:work.startsWith(by+' ')?work.slice(by.length+1):work,author:by,licence:licenceLabel(licence),licenceUrl:text(e.licenceUrl,m.licenceUrl),source:audio?text(e.source):text(m.storePage,e.original),credit:text(e.credit)},file);
    // A file built from more than one work (Imp-animated.glb: a Bestiary model with animation-library clips) credits each.

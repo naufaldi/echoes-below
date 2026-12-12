@@ -12,6 +12,7 @@ export interface Journey {
  guest?:Pick<Entity,'name'|'modelClassId'|'appearanceId'>;
  meetings?:Receipt[];
  nextPost?:string;
+ paperWing?:'map'|'thread';
  location?:ChimeSite;
  guide?:'mira'|'oren';
  voice?:{who:string;text:string};

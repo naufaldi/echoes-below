@@ -11,6 +11,14 @@ interface Meeting {
  bond:[string,string];lesson:[string,string];
 }
 const guests:Record<string,Meeting>={
+ approach:{
+  chapter:1,name:'Nell Vale',role:'scout',tone:'saffron',title:'The smallest postman',
+  scene:'Something in Nell’s satchel sneezes. A wren folded from a letter hops out. Every time he opens his wings, you catch another word in your own handwriting.',
+  voice:'His name’s Pip. Eleven years I’ve been trying to deliver him. This morning he finally let me read the date under his wing. It’s tomorrow.',
+  companion:'mira',later:'hall',
+  bond:['Let Mira draw Pip a way home','Mira draws a crooked lane along one wing. Pip adds a little square with his beak. “A house?” Nell asks. “A dog,” says Mira. “He’s got the scale wrong.”'],
+  lesson:['Send Pip to scout the hall','Pip slips under the door. When he returns, a red thread trails from his foot. He stretches it across the crack between two flagstones, then steps delicately over it.']
+ },
  'archive-1':{
   chapter:2,name:'The ferryman',role:'scout',tone:'harbour',title:'One seat for the missing',
   scene:'The ferryman will take three passengers. There are four benches in his boat. On the last one, in a neat hand, somebody has painted a single word. Reserved.',
@@ -81,10 +89,15 @@ const guests:Record<string,Meeting>={
  * have stepped forward in the original fork, so use the same figure there. */
 export function roomGuest(s:Save){
  if(!s.chime||s.mode!=='explore'||s.companionStoryId||s.chime.current||s.chime.post?.stage||s.flags[s.sceneId+':resolved']||s.flags[s.sceneId+':defendersDefeated'])return;
+ if(s.sceneId==='approach'&&!s.chime.visits[0])return;
  return guests[s.sceneId];
 }
 export function placeGuest(s:Save,scene:Scene){
  const guest=roomGuest(s);if(!guest)return;
+ if(s.sceneId==='approach'){
+  scene.entities.push({id:'chime-nell',kind:'npc',name:guest.name,position:[-2.54,-1.07],description:guest.title,modelClassId:guest.role,appearanceId:guest.tone});
+  return;
+ }
  const marker=scene.entities.find(e=>e.id==='encounter');if(!marker)return;
  scene.entities=scene.entities.filter(e=>e.id!=='fork-ally'||e.name!==guest.name);
  Object.assign(marker,{kind:'npc',name:guest.name,modelClassId:guest.role,appearanceId:guest.tone??'ash',description:guest.title});
@@ -94,9 +107,11 @@ export function lessonHelp(s:Save,id:string){
  return s.chime?.promises?.some(p=>p.topic==='lesson'&&guests[p.at]?.later===id)?2:0;
 }
 export function promisedTrust(s:Save,rooms:string[],who:Bond){
- return s.chime?.promises?.filter(p=>p.topic==='bond'&&rooms.includes(p.at)&&guests[p.at]?.companion===who).length??0;
+ // The ledger's first cut-off is the entrance to Chapter II.
+ return s.chime?.promises?.filter(p=>p.topic==='bond'&&(p.at==='approach'||rooms.includes(p.at))&&guests[p.at]?.companion===who).length??0;
 }
 function gain(g:Meeting,topic:Topic){
+ if(g.later==='hall'&&topic==='lesson')return 'Pip marks a seam. Inspecting the floor in the next hall is 2 DC easier.';
  return topic==='lesson'?'Lower the main check’s DC by 2 at '+sceneTitle(g.later).replace(/^The /,'the ')+'.':friend(g)+' trusts you more.';
 }
 export function remembers(p:PromiseMade):Receipt{
@@ -120,14 +135,15 @@ export function meetingActions(s:Save):ActionOption[]{
  const g=roomGuest(s),c=s.chime;
  if(!c||!g||c.promises?.some(p=>p.at===s.sceneId)&&!c.meeting)return [];
  const say=(key:string,label:string,description:string):ActionOption=>({id:'chime:meet:'+key,kind:'talk',label,description});
- if(!c.meeting)return [{...say('open','Speak with '+g.name.replace(/^The /,'the '),'Talk before you decide.'),targetId:'encounter'}];
+ if(!c.meeting)return [s.sceneId==='approach'?{...say('open','Ask Nell about the rustling','A small passenger stirs in her satchel.'),targetId:'chime-nell'}:
+  {...say('open','Speak with '+g.name.replace(/^The /,'the '),'Talk before you decide.'),targetId:'encounter'}];
  if(c.meeting==='reply')return [say('return','Return to '+sceneTitle(s.sceneId),'Rejoin the others.')];
  const actions:ActionOption[]=[];
  for(const topic of ['bond','lesson'] as const){
   if(topic==='bond'&&!s.party.some(a=>a.id===g.companion&&a.hp>0&&!s.tactical?.actors[a.id]?.dead))continue;
   actions.push({kind:'interact',id:'chime:meet:'+topic,label:g[topic][0],description:closes(gain(g,topic),['another answer here']),dangerous:true});
  }
- return [...actions,say('leave','Step away','You can come back before deciding or fighting.')];
+ return [...actions,say('leave','Step away',s.sceneId==='approach'?'Return before you leave camp.':'You can come back before deciding or fighting.')];
 }
 export function answerGuest(s:Save,key:string,readRoom:(s:Save)=>string){
  const c=s.chime!,g=guests[s.sceneId];

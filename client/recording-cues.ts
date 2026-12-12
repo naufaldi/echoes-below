@@ -1,8 +1,10 @@
+import {releaseCues,VOICE_ROOT} from './release-media.js';
 /** Exact matches only. Neither unused dialogue nor a service key belongs in the client. */
 export interface Passage {text:string;role?:string;tollAt?:number}
 export interface Take {slot:string;role:string;tollAt?:number}
-export const RECORDING_ROOT='/__echoes_audio/';
-const index=new Set(typeof document==='undefined'?[]:document.querySelector<HTMLMetaElement>('meta[name="echoes-recordings"]')?.content.split(',')??[]);
+const local=import.meta.env?.DEV&&typeof window!=='undefined'&&window.location.hostname==='127.0.0.1'?document.querySelector<HTMLMetaElement>('meta[name="echoes-recordings"]')?.content:undefined;
+export const RECORDING_ROOT=import.meta.env?.DEV&&local?'/__echoes_audio/':VOICE_ROOT;
+const index=new Set(local?.split(',')??releaseCues);
 export const hasNarrator=[...index].some(id=>/^[a-f0-9]{16}$/.test(id));
 export const hasEffect=(id:string)=>index.has('fx-'+id);
 export const canonical=(text:string)=>text.trim().replace(/\s+/g,' ');

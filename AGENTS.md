@@ -18,8 +18,8 @@
 - Odds and hints shown to the player use public data only (modifier, DC). Private clues and outcomes stay on the server.
 - Chapter rooms follow [client/rooms/README.md](client/rooms/README.md). Each chapter edits only its own file and its own kit folder.
 - Assets:
-  - Environment models must be CC0.
-  - Character, creature and prop models must be CC0. The one exception is the Quaternius Asset License, allowed only under `assets/quaternius/` for the Bestiary creature. The allow-list and its reasons are in `scripts/verify-asset-bundle.mjs`.
+  - Environment models, characters, creatures and props must be CC0 except for the two project approvals below. The Quaternius Asset License is allowed only under `assets/quaternius/` for the Bestiary creature.
+  - The owner confirmed distribution rights for this game's specific Tripo and ElevenLabs runtime exports on 2026-12-12. Only the two manifests pinned in `scripts/verify-game-media.mjs` qualify, under `assets/cast-v1/` and `assets/voices-v1/`. This covers the game, including its 3D scenery, narration and effects. Keep studio sources, masters and other candidates private.
   - Music and SFX must be on the licence allow-list in `scripts/verify-asset-bundle.mjs`.
   - Every file needs a manifest entry with its sha256.
   - Downloads go into a fresh, empty temp directory first.

@@ -2,7 +2,8 @@ import type {Actor} from '../shared/types.js';
 
 export const PROJECTILE_FLIGHT_SECONDS=.38;
 export function projectileStyle(kind:'ranged'|'spell',source:Pick<Actor,'enemyRole'>,hasPrivateVenomSocket=false){
- return kind==='spell'?'spell':source.enemyRole==='slime_spitter'?'acid':source.enemyRole==='venom_stalker'&&hasPrivateVenomSocket?'venom':'arrow';
+ // Curated records Resonant bolt as a ranged attack. Its Cast_Spell clip and sound share the spell release.
+ return kind==='spell'||source.enemyRole==='resonant_adept'?'spell':source.enemyRole==='slime_spitter'?'acid':source.enemyRole==='venom_stalker'&&hasPrivateVenomSocket?'venom':'arrow';
 }
 export function acidFloaterDelay(style:'acid'|'venom'|'arrow'|'spell'|undefined,reduced:boolean,releaseSeconds:number){
  return (style==='acid'||style==='venom')&&!reduced?(releaseSeconds+PROJECTILE_FLIGHT_SECONDS)*1000:0;

@@ -34,6 +34,7 @@ class Reader{
  private generation=0;
  private allowed=false;
  private intent:'manual'|'auto'|'paused'='auto';
+ constructor(autoplay:boolean){if(!autoplay)this.intent='paused';}
  get role(){return this.tracks[this.index]?.role??'';}
  get pausedByUser(){return this.intent==='paused';}
  snapshot=()=>this.state;
@@ -108,9 +109,9 @@ class Reader{
 }
 
 /** Changing a setting or opening the journal pauses in place. A different passage gets a new reader. */
-export function useReadingVoice(parts:Passage[],allowed=true){
+export function useReadingVoice(parts:Passage[],allowed=true,autoplay=true){
  const signature=hasNarrator?JSON.stringify(parts):'[]';
- const reader=useMemo(()=>new Reader(),[signature]);
+ const reader=useMemo(()=>new Reader(autoplay),[signature,autoplay]);
  const state=useSyncExternalStore(reader.subscribe,reader.snapshot);
  const auto=useReadAloud(),s=useAudioSettings(),muted=s.muted||!s.voice||!s.master;
  useEffect(()=>reader.mount(JSON.parse(signature)),[reader,signature]);

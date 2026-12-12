@@ -82,7 +82,7 @@ export function dressCharacter(scene:THREE.Object3D,actor:Pick<Actor,'appearance
 /** Height still comes from the actor. Authored race models already have their own proportions. */
 export function raceBreadth(raceId?:Actor['raceId'],url=''){
  if(/\/(?:dwarf-[a-z]+|oren-watch|elf-(?:wizard|cleric)|mira-pathfinder)\.glb$/.test(url))return 1;
- if(raceId==='elf'&&/^\/__echoes_character_review\/(?:rogue|fighter)\.glb$/.test(url))return 1;
+ if(raceId==='elf'&&(/\/assets\/cast-v1\/(?:rogue|fighter)\.glb$/.test(url)||!import.meta.env?.PROD&&/^\/__echoes_character_review\/(?:rogue|fighter)\.glb$/.test(url)))return 1;
  return raceId==='dwarf'?1.25:raceId==='elf'?.88:1;
 }
 

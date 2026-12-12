@@ -34,7 +34,9 @@ The production build emits `dist/client`, `dist/server/index.js`, and Sites meta
 
 [PRD](docs/PRD.md), [RFC](docs/RFC.md), [goal prompt](docs/GOAL_PROMPT.md), [asset audit](docs/ASSETS.md).
 
-The bundled 3D models use the existing Quaternius and environment kits. Most shipped models are CC0. The adapted Bestiary Imp uses the Quaternius Asset License. Source and licence manifests live alongside the assets. The [illustration manifest](public/assets/illustrations/manifest.json) lists the chapter paintings, locations and floor art used in this edition.
+The web game uses the [Echoes Below cast](public/assets/cast-v1/manifest.json) by default. The 59 animated characters include all 16 hero combinations, Mira, Oren, townspeople and enemies. Another 35 models supply the scenery. The team created the collection with Tripo 3D and finished the game models in Blender and Three.js. **Meet the cast** lets you turn a model, inspect poses and hear its story. In Chapter I, follow either detour and ask Nell about her satchel at camp to meet Pip, a folded paper wren made in Three.js.
+
+The original model kits provide fallbacks if a download fails. Most use CC0. The adapted Bestiary Imp uses the Quaternius Asset License. See the [asset ledger](docs/ASSETS.md) and [illustration manifest](public/assets/illustrations/manifest.json) for provenance, budgets and licence scope.
 
 ### Local studio preview
 
@@ -46,11 +48,11 @@ The preview route serves only on loopback during development. The production bui
 
 ### Audio
 
-In the local edition, use **Settings → Sound → Read the story aloud** for recorded narration. **Pause**, **Resume** and **Replay** work on the current passage. **Go on** and new choices can interrupt a line. Story voices and optional live dialogue share the voice volume. Recordings play from disk without a key or a live voice request.
+Use **Settings → Sound → Read the story aloud** for recorded narration. **Pause**, **Resume** and **Replay** work on the current passage. **Go on** and new choices can interrupt a line. Story voices and optional live dialogue share the voice volume. The [ElevenLabs game collection](public/assets/voices-v1/manifest.json) plays on demand from the game’s own files. Listening uses no player key or generation credits. Unrecorded lines, including variable roll results, remain readable.
 
-`npm run play` looks for `output/audio/seventh-chime-v1/play/pack.json` and its MP3 files. Keep that folder together. The launcher checks file sizes and SHA-256 hashes. A missing take leaves the text readable, and the bundled effects remain available without the pack. The owner’s original ElevenLabs recordings, the production index in `recordings.json` and the listening copies stay local. The public build keeps the audio below.
+`npm run play` looks for `output/audio/seventh-chime-v1/play/pack.json` and its MP3 files. Keep that folder together. The launcher checks file sizes and SHA-256 hashes. A missing take leaves the text readable, and the bundled effects remain available without the pack. Original masters and the production index in `recordings.json` stay local. Only the approved game copies ship.
 
-Every shipped audio file is listed with its source, author, licence, retrieval date, changes and sha256 in [`public/assets/audio/manifest.json`](public/assets/audio/manifest.json). The build fails if a file is unlisted, its bytes change, or its licence is not CC0-1.0 or CC-BY-4.0. All files were transcoded to AAC (M4A).
+Every track in the original music and effects kit is listed with its source, author, licence, retrieval date, changes and sha256 in [`public/assets/audio/manifest.json`](public/assets/audio/manifest.json). The build fails if a file is unlisted, its bytes change, or its licence is not CC0-1.0 or CC-BY-4.0. All files were transcoded to AAC (M4A).
 
 - Sound effects: [Kenney](https://kenney.nl) — Casino Audio, Impact Sounds, RPG Audio and Interface Sounds (CC0).
 - Dungeon ambience: “Loopable Dungeon Ambience” by JaggedStone, [OpenGameArt](https://opengameart.org/content/loopable-dungeon-ambience) (CC0).

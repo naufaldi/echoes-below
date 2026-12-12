@@ -71,6 +71,8 @@ test('race-specific models keep their sculpted proportions while the shared fall
  assert.equal(raceBreadth('dwarf',root+'dwarf-cleric.glb'),1);
  assert.equal(raceBreadth('dwarf',root+'human-rogue.glb'),1.25);
  assert.equal(raceBreadth('elf',root+'rogue.glb'),1);
+ assert.equal(raceBreadth('elf','/assets/cast-v1/rogue.glb'),1);
+ assert.equal(raceBreadth('elf','/assets/cast-v1/fighter.glb'),1);
  assert.equal(raceBreadth('elf','/assets/rogue.glb'),.88);
 });
 
