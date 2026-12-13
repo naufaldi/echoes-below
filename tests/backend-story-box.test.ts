@@ -1,3 +1,4 @@
+import {confirmationCopy} from '../client/confirmation.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,applyAction,publicSave,legalActions,type Save} from '../server/game.js';
@@ -69,6 +70,30 @@ test('a failed check keeps its prose and marks a natural 1; authored companion l
  assert.match(tagText(page!.tags[0]!),/^Aria · Agility · \d+ vs DC 13 · Natural 1$/);assert.equal(page!.tags[0]!.find(p=>p.mark)?.mark,'low');
  const talk=storyPages(view(applyAction(make(),'checkin:mira',()=>1)));
  assert.deepEqual([talk[0]!.voice,talk[0]!.speakerId,talk[0]!.name],['character','mira','Mira']);
+});
+test('the quiet way into the cell is shown only on a missed pick with the recovered key',()=>{
+ for(const key of [false,true]){
+  let s=make();
+  for(const action of ['enter','ledge',key?'offer':'distract','prison'])s=applyAction(s,action,n=>n);
+  const choice=legalActions(s).find(a=>a.id==='pick')!;
+  assert.equal(confirmationCopy(choice,view(s).actions).text.includes('guard key'),key);
+  const miss=applyAction(s,'pick',()=>1),current=view(miss);
+  const log=current.presentation![0]!.log;
+  const line=tagText(checkTag(log.check!,log.rolls,current,{detail:true}));
+  assert.equal(line.includes('Guard key still works'),key);
+  const page=storyPages(view(JSON.parse(JSON.stringify(miss))))[0]!;
+  assert.equal(page.text,'The lock jams. You can still break the gate.');
+  assert.equal(tagText(page.tags[0]!).includes('Guard key still works'),key);
+  assert.equal(current.actions.some(a=>a.id==='unlock'),key);
+  assert.ok(!current.actions.some(a=>a.id==='pick'));
+  assert.equal(miss.ticks,s.ticks+1);
+  if(key){
+   const free=applyAction(miss,'unlock',()=>{throw Error('The key needs no roll');});
+   assert.ok(free.flags.rescued&&!free.flags.alarm);
+  }
+  const success=view(applyAction(s,'pick',n=>n));
+  assert.ok(!storyPages(success).flatMap(p=>p.tags).some(t=>tagText(t).includes('Guard key')));
+ }
 });
 test('entering a room opens with its description, marked for the read-aloud page only when asked',()=>{
  const entered=view(applyAction(make(),'enter',()=>10));

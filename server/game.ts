@@ -519,7 +519,11 @@ function check(s:Save,dice:Dice,a:Actor,attribute:keyof Actor["attributes"],dc:n
  if(a.hp<=0)throw new GameError(422,"ACTOR_DOWNED","A downed character cannot attempt a check.",);
  const r=rollD20(dice,checkTerms(a,attribute,training).modifier,purpose);
  const success=r.total>=dc;
- log(s,`${a.name}: ${purpose} ${success?"succeeded":"failed"} (${r.total} vs DC ${dc}).`,a.id,[r],"rules",undefined,undefined,{prose:success?prose.pass:prose.fail,check:outcomeCheck("check",a.id,attribute,r,dc,success)},);
+ const outcome=outcomeCheck("check",a.id,attribute,r,dc,success);
+ // Record the alternative at the time of the roll. Later inventory changes
+ // must not rewrite the hint in the journal or reveal an unearned key.
+ if(!success&&s.sceneId==="prison"&&training==="pick"&&s.inventory.guardKey)outcome.recovery='guard-key';
+ log(s,`${a.name}: ${purpose} ${success?"succeeded":"failed"} (${r.total} vs DC ${dc}).`,a.id,[r],"rules",undefined,undefined,{prose:success?prose.pass:prose.fail,check:outcome},);
  return success;
 }
 function enterScene(s:Save,id:SceneId){

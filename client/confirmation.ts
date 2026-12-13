@@ -4,6 +4,11 @@ export function splitCloses(description:string):{text:string;closes?:string}{
  const at=description.search(/(?:^|(?<=[.!?])\s+)[^.!?]*\bcloses:/i);
  return at<0?{text:description}:{text:description.slice(0,at).trim(),closes:description.slice(at).trim()};
 }
+/** Show the quiet fallback only when that action is actually offered. */
+export function confirmationCopy(a:ActionOption,options:readonly ActionOption[]=[]){
+ if(a.id==='pick'&&options.some(o=>o.id==='unlock'))return {text:'A miss costs time. You can still use the guard key to slip in quietly.'};
+ return splitCloses(a.description);
+}
 /** Routine checks get a light confirmation; risky or branch-closing actions keep the strong centered modal. */
 export const strongConfirmation=(a:ActionOption)=>!!a.dangerous||splitCloses(a.description).closes!==undefined;
 /**

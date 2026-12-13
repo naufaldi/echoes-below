@@ -1,3 +1,4 @@
+import {impression} from './postmark';
 import {Sparkles} from '@react-three/drei';
 import StudioProp from '../StudioProp';
 import {channel,landing,shoal} from '../crossing-memories';
@@ -915,6 +916,18 @@ const drawer=Set3D.arrange(l=>{
  l.stem('#66bda9',-.831,1.405,-2.112,.069,.154);
  l.stem('#bc8763',-.831,1.5,-2.112,.066,.053);
 });
+const copies=(['wing','hand','key'] as const).map(sign=>Set3D.arrange(l=>{
+ l.box('#755139',0,-.02,-.051,1.13,.709,.079);
+ l.box('#f2deb0',0,0,0,1.09,.683,.046);
+ for(const i of [-1,1]){
+  l.box('#a47944',.276*i,.17,.028,.613,.02,.009,0,0,.531*i);
+  l.box('#c29353',.276*i,-.17,.028,.613,.014,.009,0,0,-.531*i);
+  l.box('#992d2b',i*.086,-.232,.038,.118,.389,.024,0,0,i*.22);
+ }
+ l.stem('#781b22',0,0,.067,.303,.091,Math.PI/2);
+ l.ring('#ea9654',0,0,.113,.255);
+ impression(l,sign,0,0,.135);
+}));
 const roost=Set3D.arrange(l=>{
  const {timber,oak}=Set3D;
  for(let i=-4;i<=3;i++){
@@ -930,7 +943,7 @@ const roost=Set3D.arrange(l=>{
  }
  Set3D.archway(l,-.79,0,-3.854,1.935,3.34,'#788783');
  l.box(oak,-.832,1.273,-3.548,2.525,.136,1.21);
- Set3D.letter(l,-.632,1.355,-3.107,.2,1.25);
+
  Set3D.lamp(l,-1.808,1.341,-3.171,1.31);
 });
 const raisedHatch=Set3D.arrange(l=>{
@@ -1013,6 +1026,7 @@ export function Farewell({reduced,sail,resumed,wreck,children}:{reduced:boolean;
 }
 function ArchiveCrossing({journey,reduced}:{journey:Journey;reduced:boolean}){
  const {location,stop,guest,stage,history}=journey;
+ const stamp=journey.delivery&&'mark' in journey.delivery?journey.delivery.mark:undefined;
  const loft=stop==='roost',press=location==='press',sel=guest?.name==='Archivist Sel',dock=!loft&&!press&&!sel;
  const taken=stage==='result',last=taken?history.at(-1)?.result:undefined;
  const sunk=last==='proof'||last==='lost',aboard=location==='barge'&&!taken;
@@ -1028,7 +1042,9 @@ function ArchiveCrossing({journey,reduced}:{journey:Journey;reduced:boolean}){
    <pointLight position={taken&&!sunk?[channel.x-2.16,1.33,channel.z+.31]:[-3.196,1.272,-4.316]} color={sunk?'#70e9d6':'#ffb561'} intensity={5.47} distance={5.1}/>
   </>:loft?<><Arcade chapter={2}/><Set3D.SetPieces layout={roost}/>
    <WritingDesk at={[-2.89,0,-1.6]} yaw={1.35}/>
-   {stage!=='sent'&&<Set3D.PostBird at={[-.985,1.35,-3.241]} reduced={reduced}/>}
+   {stamp?<group position={[-.528,1.696,-3.16]} rotation={[-.275,.254,0]}>
+    <Set3D.SetPieces layout={copies[stamp==='wing'?0:stamp==='hand'?1:2]}/>
+   </group>:<Set3D.PostBird at={[-.985,1.35,-3.241]} reduced={reduced}/>}
    <Set3D.Halo at={[-1.78,1.65,-3.14]} size={1.9}/>
   </>:<>
    <Arcade chapter={2}/><Set3D.SetPieces layout={stacks}/>

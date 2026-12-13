@@ -152,6 +152,8 @@ test('the night post remembers the address through six chapters and only counts 
    const id='chime:mail:'+[writer,mark,'ballot'][n];
    const answer=go(open,id);
    assert.equal(publicSave(answer).journey?.stage,'sent');
+   assert.equal(j.journey?.delivery,undefined);
+   assert.deepEqual(publicSave(answer).journey?.delivery,[{mark},{mark,reply:'found'},{dispatch:'ballot'}][n]);
    assert.throws(()=>go(answer,id));
    if(n===0)assert.ok(publicSave(answer).journey!.letters![0].text.includes(mark+' door'));
    if(n===1){
@@ -181,6 +183,10 @@ test('misdirected mail costs one ration unless earlier actions earned a redirect
    if(s.sceneId==='roots-4'){
     const wrong=go(go(s,'chime:mail:open'),'chime:mail:hand');
     assert.equal(publicSave(wrong).journey?.stage,'mislaid');
+    assert.equal(publicSave(wrong).journey?.delivery,undefined);
+    for(const [action,reply] of [['correct','redirected'],['release','stranded']]){
+     assert.deepEqual(publicSave(go(wrong,'chime:mail:'+action)).journey?.delivery,{mark:writer==='home'?'key':'wing',reply});
+    }
     assert.throws(()=>go(wrong,'chime:mail:key'));
     const food=(v:Save)=>v.party.reduce((sum,a)=>sum+a.rations,0);
     assert.equal(food(wrong)-food(go(wrong,'chime:mail:correct')),expected);
@@ -192,6 +198,8 @@ test('misdirected mail costs one ration unless earlier actions earned a redirect
    if(s.sceneId==='depth-4'){
     const open=go(s,'chime:mail:open');
     assert.throws(()=>go(open,'chime:mail:ballot'));
+    assert.equal(publicSave(open).journey?.twoSheets,true);
+    for(const dispatch of ['invitation','record'])assert.deepEqual(publicSave(go(open,'chime:mail:'+dispatch)).journey?.delivery,{dispatch});
     assert.equal(publicSave(go(open,'chime:mail:record')).journey!.proof,7);
     take('chime:mail:open');take('chime:mail:invitation');take('chime:mail:return');
    }

@@ -1,6 +1,6 @@
 import {useEffect,useLayoutEffect,useRef,type RefObject} from 'react';
 import {Dialog} from './Modal';
-import {confirmationFor,decisionNote,splitCloses} from './confirmation';
+import {confirmationFor,decisionNote,confirmationCopy} from './confirmation';
 import GameButton from './GameButton';
 import {oddsFor,checkBreakdown} from '../shared/odds';
 import {OddsBand} from './ActionPanel';
@@ -21,7 +21,7 @@ export default function ConfirmCard({pending,save,busy,instantConfirm,lock,confi
   const cancel=()=>{press=null;};
   place();addEventListener('resize',place);document.addEventListener('scroll',place,true);document.addEventListener('pointerdown',down);document.addEventListener('pointermove',move);document.addEventListener('pointerup',up);document.addEventListener('pointercancel',cancel);return()=>{removeEventListener('resize',place);document.removeEventListener('scroll',place,true);document.removeEventListener('pointerdown',down);document.removeEventListener('pointermove',move);document.removeEventListener('pointerup',up);document.removeEventListener('pointercancel',cancel);};},[pending]);
  if(!pending)return null;
- const strong=confirmationFor(pending)==='strong',copy=splitCloses(pending.description),check=pending.check,odds=oddsFor(check),breakdown=check?checkBreakdown(check):[],attack=check?.attribute==='attack',note=check&&!attack?(save?.party.some(m=>pending.id.endsWith(':'+m.id))?'One try each. The roll stands.':'One try. The roll stands.'):'';
+ const strong=confirmationFor(pending)==='strong',copy=confirmationCopy(pending,save?.actions),check=pending.check,odds=oddsFor(check),breakdown=check?checkBreakdown(check):[],attack=check?.attribute==='attack',note=check&&!attack?(save?.party.some(m=>pending.id.endsWith(':'+m.id))?'One try each. The roll stands.':'One try. The roll stands.'):'';
  const decision=decisionNote(pending);
  const body=<><h2 id="confirm-title">{pending.label}</h2>{copy.text&&<p>{copy.text}</p>}
   {decision&&<div className="decision-note" id="decision-note">
