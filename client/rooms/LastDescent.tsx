@@ -660,13 +660,59 @@ const starlight=Set3D.arrange(l=>{
   l.box('#ad7d37',.762*Math.cos(a),.762*Math.sin(a),0,1.216,.037,.028,0,0,a);
  }
 });
+const postTable=Set3D.arrange(l=>Set3D.woodTable(l,-.76,-2.097,2.386,1.137,.819));
 const ballots=Set3D.arrange(l=>{
- Set3D.woodTable(l,-.76,-2.097,2.386,1.137,.819);
  for(let i=0;i<11;i++)Set3D.letter(l,-.694+rand(i)*.584,.834+i*.034,-2.36+rand(i)*.297,rand(i)-.5);
  Set3D.letter(l,-1.246,.834,-1.865,-.141,1.02);
 });
-function PostalSky({reduced}:{reduced:boolean}){
- return <><Set3D.SetPieces layout={nightSky}/><Set3D.SetPieces layout={ballots}/>
+const sheets=Set3D.arrange(l=>{
+ for(const side of [-1,1])l.box('#ffedc9',-.573+.345*side,.84,-2.055,.596,.031,.765,.072*side);
+});
+const dispatches={
+ ballot:Set3D.arrange(l=>{
+  l.box('#fce9bf',0,0,0,1.03,.684,.033);
+  for(const d of [-1,1]){
+   l.box('#ac7552',d*.268,.146,.019,.574,.02,.012,0,0,.589*d);
+   l.box('#ce9a69',d*.268,-.16,.019,.56,.018,.012,0,0,-.522*d);
+  }
+  l.stem('#86311e',0,-.05,.038,.231,.035,Math.PI/2);
+  for(const d of [-1,1]){
+   l.stem('#ffe299',.049*d,-.115,.06,.082,.015,Math.PI/2);
+   l.stem('#ffe299',.134*d,-.006,.06,.042,.015,Math.PI/2);
+   l.stem('#ffe299',.053*d,.065,.06,.051,.015,Math.PI/2);
+  }
+  l.stem('#ffe299',0,-.068,.06,.083,.016,Math.PI/2);
+ }),
+ invitation:Set3D.arrange(l=>{
+  Set3D.lamp(l,0,0,0,1.723,'#fff0a2');
+  for(let i=0;i<5;i++)Set3D.letter(l,Math.sin(i)*.731,.026+.057*i,.246+Math.cos(i)*.117,i*.37,.811);
+ }),
+ record:Set3D.arrange(l=>{
+  l.box('#ffe8b5',0,0,0,1.015,.858,.041);
+  for(const y of [-.428,.428])l.stem('#a36a32',0,y,0,.05,1.095,0,Math.PI/2);
+  for(let i=0;i<6;i++)for(let k=0;k<7;k++){
+   const x=-.347+.353*(i%3)+.034*k,y=.184-Math.floor(i/3)*.275;
+   l.box('#443445',x,y+.031*Math.sin(k+i),.031,.027,k?.121:.202,.017,0,0,.334+.627*Math.cos(i+k*1.517));
+  }
+  l.stem('#ab3630',.324,-.297,.045,.091,.042,Math.PI/2);
+ }),
+};
+function PostalSky({reduced,delivery,twoSheets}:{reduced:boolean;delivery:Journey['delivery'];twoSheets?:boolean}){
+ const kind=delivery&&'dispatch' in delivery?delivery.dispatch:undefined;
+ const message=useRef<THREE.Group>(null),elapsed=useRef(kind?2:0);
+ useFrame((_,dt)=>{
+  if(!kind||!message.current){elapsed.current=0;return;}
+  const t=elapsed.current=reduced?2:Math.min(2,elapsed.current+Math.min(.067,dt));
+  const p=THREE.MathUtils.smoothstep(t,0,.84),letter=kind==='ballot';
+  message.current.scale.setScalar(.41+p*.59);
+  message.current.position.y=.833+p*(letter?.951:kind==='record'?.46:0);
+  message.current.rotation.x=kind==='invitation'?0:-1.515+p*1.242;
+ });
+ return <><Set3D.SetPieces layout={nightSky}/><Set3D.SetPieces layout={postTable}/>
+  {kind?<group ref={message} position={[-.634,.832,-1.93]} rotation-y={.366}>
+   <Set3D.SetPieces layout={dispatches[kind]}/>
+   {kind==='invitation'&&<Set3D.Halo at={[0,.427,.149]} size={2.48}/>}
+  </group>:<Set3D.SetPieces layout={twoSheets?sheets:ballots}/>}
   <group position={[-1.125,2.066,-3.144]} rotation-y={.52}>
    <Float speed={reduced?0:1.23} floatIntensity={.307} rotationIntensity={.391}>
     <Set3D.SetPieces layout={starlight}/>
@@ -724,13 +770,13 @@ const returnPost=Set3D.arrange(l=>{
  l.put('stone','#c18540',[-1.801,1.016,-2.117,.159,.143,.162]);
  l.stem('#694231',-1.801,1.243,-2.117,.045,.232);
 });
-function DepthCrossing({journey:{location,stage,stop,guest,history,lanterns},reduced}:{journey:Journey;reduced:boolean}){
+function DepthCrossing({journey:{location,stage,stop,guest,history,lanterns,delivery,twoSheets},reduced}:{journey:Journey;reduced:boolean}){
  if(stage==='vow')return <Daybreak reduced={reduced} lanterns={lanterns}/>;
  const result=stage==='result'?history.at(-1)?.result:undefined,home=location==='hearth';
  const out=result==='both'||result==='people';
  return <>
   <CrossingFloor chapter={6} boards={home}/>
-  {stop==='observatory'?<PostalSky reduced={reduced}/>:home?<><Set3D.SetPieces layout={hearthStone}/>
+  {stop==='observatory'?<PostalSky reduced={reduced} delivery={delivery} twoSheets={twoSheets}/>:home?<><Set3D.SetPieces layout={hearthStone}/>
    <Set3D.SetPieces layout={out?doorway:result==='proof'?barePlaster:result==='lost'?shutDoor:covenant}/>
    {out&&<><Set3D.Halo at={[-.85,1.364,-3.847]} size={4.58}/><Light position={[-.85,1.382,-3.683]} color="#ffe7b8" intensity={5.611}/></>}
    <group position={[-.732,0,-1.776]} rotation-y={.217}><Set3D.SetPieces layout={out?served:fullTable}/></group>

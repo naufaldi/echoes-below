@@ -1,16 +1,14 @@
 import {EXPEDITION} from '../shared/campaign.js';
 import type {ActionOption,Scene} from '../shared/types.js';
-import type {Journey,LetterStage,PostStop,Receipt} from '../shared/journey.js';
+import type {Dispatch,Journey,LetterStage,PostalMark,PostalReply,PostStop,Receipt} from '../shared/journey.js';
 import {closes,log,sceneTitle,type Save} from './game.js';
 
 type Recipient='mira'|'oren'|'home';
-type Mark='wing'|'hand'|'key';
-type Dispatch='ballot'|'invitation'|'record';
 export interface PostState {
  stage?:LetterStage;
  closed?:boolean;
  recipient?:Recipient;
- reply?:'found'|'redirected'|'stranded';
+ reply?:PostalReply;
  dispatch?:Dispatch;
 }
 const stops={
@@ -19,7 +17,7 @@ const stops={
  observatory:{at:'depth-4',chapter:6,title:'The night post',entry:'Climb to the postal observatory'}
 } as const;
 const stopAt=(s:Save):PostStop|undefined=>s.sceneId==='archive-5'?'roost':s.sceneId==='roots-4'?'junction':s.sceneId==='depth-4'?'observatory':undefined;
-const mark:Record<Recipient,Mark>={mira:'wing',oren:'hand',home:'key'};
+const mark:Record<Recipient,PostalMark>={mira:'wing',oren:'hand',home:'key'};
 const origin={
  delver:['Sketch the landing you remember','Your chalk arrow ends at an old iron keyhole.'],
  survivor:['Press your old key into the wax','The little iron key fits the wax seal on the first try.'],
@@ -112,7 +110,11 @@ export function letterActions(s:Save):ActionOption[]{
 export function projectLetter(s:Save,scene:Scene,j:Journey){
  const p=s.chime!.post!,stop=stopAt(s)!;
  j.stop=stop;scene.title=stops[stop].title;
+ // Only show a seal after the address or door has been resolved.
+ if(stop==='observatory'&&p.reply==='stranded')j.twoSheets=true;
  if(p.stage==='sent'){
+  if(stop==='observatory')j.delivery={dispatch:p.dispatch!};
+  else j.delivery={mark:mark[p.recipient!],...(stop==='junction'?{reply:p.reply}:{})};
   scene.description=receipt(s,p,stop)!.text;
   scene.objective='Nell has put a copy in your journal.';
   return;

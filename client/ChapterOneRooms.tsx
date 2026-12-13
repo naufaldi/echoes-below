@@ -7,6 +7,8 @@ import StudioProp,{StudioGrove} from './StudioProp';
 import {courierSeat} from './echo-formation';
 import {fitCellDoor,hingeX,sill,uprights} from './prison-grille';
 import {Overlook,Roofline} from './rooms/Briarwatch';
+import {RainBelfry} from './rooms/briarwatch/RainBelfry';
+import {SortingDesk} from './rooms/briarwatch/SortingDesk';
 import {arrange,SetPieces,Halo,Water,Flywheel,brass,timber,iron,oak,lamp,letter,woodTable,archway} from './rooms/SetPieces';
 import {CrossingFloor,Candlelight,Arcade,Balustrade} from './rooms/CrossingFloor';
 import {GroundPaint,StoneSlabs} from './rooms/StoneSurface';
@@ -704,26 +706,6 @@ export default function ChapterOneRoom({scene,gateOpen=false,mealShared=false,re
 
 // Local to the tilted mouth of the studio bell. Leave one split between the
 // numbered plates, with the loose end still caught on its last rivet.
-const bellRim=arrange(l=>{
- const numbers=['I','II','III','IV','V','VI','VII'];
- for(let i=-3;i<=3;i++){
-  const a=.286*i-.13,drop=i===0?-.027:0;
-  function stamp(tone:string,t:number,y:number,r:number,w:number,h:number,d:number,roll=0){
-   const x=.031+Math.sin(a)*r+Math.cos(a)*t,z=Math.cos(a)*r-Math.sin(a)*t;
-   l.put('box',tone,[x,.27+y+drop,z,w,h,d,a,0,roll],'distant');
-  }
-  stamp('#855331',0,0,.813,.232,.131,.095,i===0?-.13:0);
-  stamp('#c98a40',0,.06,.842,.23,.018,.046,i===0?-.13:0);
-  stamp('#dfa550',0,-.061,.842,.229,.016,.044,i===0?-.13:0);
-  stamp('#553323',-.095,0,.86,.019,.019,.017,.785);
-  const n=numbers[i+3];
-  for(let j=0;j<n.length;j++){
-   const x=(j-(n.length-1)/2)*.046;
-   if(n[j]==='V')for(const side of [-1,1])stamp('#f5c476',x+.014*side,0,.862,.014,.079,.012,-.38*side);
-   else stamp('#f5c476',x,0,.862,.016,.073,.012);
-  }
- }
-});
 const bellChain=chain(0,0,.128,1.056);
 const belfryLoft=arrange(l=>{
  const stone='#665f60';
@@ -750,12 +732,6 @@ const belfryLoft=arrange(l=>{
  l.box(iron,-.77,3.65,-2.977,.283,.398,.426,0,0,-.06);
  for(let j=0;j<6;j++)l.box(j%2?oak:'#865237',.608,3.442+j*.039,-2.847+rand(j)*.143,.131+rand(7+j)*.17,.033,.054,0,0,-.271+rand(11+j)*.43);
  l.rod('#b69368',[-.71,3.56,-2.78],[.72,3.13,-2.84],.036);
- // Broken end of the beam. Its underside meets Kes's two animated palms.
- l.rod('#b69368',[.72,3.13,-2.84],[.761,2.797,-2.37],.031);
- l.box(oak,.747,2.797,-2.403,1.207,.087,.097,.47);
- l.box(brass,.722,2.801,-2.39,.086,.108,.113,.47);
- l.rod(oak,[1.27,2.799,-2.68],[1.53,3.573,-2.97],.082);
- l.rod('#b69368',[.226,2.796,-2.138],[.127,2.892,-2.373],.018);
  // Each line of the catch net ends on a rope stretcher. Four short cleats
  // hold the corners above the wet floor, with the middle hanging lower.
  for(const x of [-.06,1.38])for(const z of [-3.86,-1.78]){
@@ -769,11 +745,6 @@ const belfryLoft=arrange(l=>{
    l.rod(edge?'#765133':'#ac845c',[x,y,-2.82],[x,.344,-2.82+s*1.04],w);
    l.rod(edge?'#765133':'#946841',[.66,y,z],[.66+s*.72,.344,z],w);
   }
- }
- for(let i=0;i<7;i++){
-  const x=-1.35+.26*i,z=-1.72+rand(290+i)*.38,a=rand(150+i)*5;
-  l.box('#995628',x,.021,z,.15,.041,.086,a);
-  l.box('#f3c66b',x,.044,z,.062,.011,.016,a+.35);
  }
 });
 const sorting=arrange(l=>{
@@ -801,46 +772,15 @@ const sorting=arrange(l=>{
   letter(l,x,0,z,rand(i+8)*3);
   if(i%4===0)letter(l,x+.034,.041,z-.039,rand(i+42)*3);
  }
- // The council order lies on the lip of the desk underneath the spill.
- l.box('#ead6a6',-2.19,.642,-2.348,.703,.019,.389,.073);
- for(let i=0;i<4;i++)l.box('#714333',-2.134,.653,-2.393+i*.049,.218+rand(89+i)*.22,.006,.009,.073);
- l.stem('#a02024',-1.966,.656,-2.261,.051,.014);
- l.stem(brass,-2.31,.721,-2.57,.311,.175);l.stem('#b62322',-2.31,.821,-2.57,.271,.046);
- l.rod('#bb2425',[-2.31,.823,-2.344],[-2.289,.808,-2.244],.039);
- l.rod('#ad2024',[-2.289,.808,-2.244],[-2.281,.672,-2.237],.023);
- l.put('stone','#9f191f',[-2.28,.664,-2.245,.096,.019,.052]);
- l.rod(iron,[.62,.65,-2.74],[1.1,1.23,-2.42],.038);
- l.put('stone','#cf3432',[1.1,1.23,-2.42,.107,.107,.107]);
  lamp(l,1.97,0,-1.49,1.14,'#ffcb60',1.66);
 });
-const pinBoard=arrange(l=>{
- for(let i=0;i<12;i++){
-  const a=i*Math.PI/6,x=Math.cos(a)*.77,y=Math.sin(a)*.77;
-  l.box('#e8d5a6',x,y,.12,.36,.24,.045,0,0,a);
-  l.stem('#ac3021',x,y,.163,.051,.055,Math.PI/2);
- }
-});
 /** A bell hung between the two beams, or a sorting table with a geared drive. */
-// The night clerk's left cuff is held by a fraying fold at the wheel.
-const caught=arrange(l=>{
- for(let i=-1;i<=1;i++){
-  l.rod(i?'#cb9c66':'#efd09d',[-2.095,1.236+i*.026,-2.04],[-1.859+i*.018,1.494,-2.421],.026);
-  l.rod('#b9875c',[-1.859+i*.018,1.494,-2.421],[-1.721+i*.015,1.558+i*.03,-2.566],.022);
- }
-});
-export function WatchCrossing({journey:{location,stage},reduced}:{journey:Journey;reduced:boolean}){
- const stopped=stage==='result'||reduced;
+export function WatchCrossing({journey,reduced}:{journey:Journey;reduced:boolean}){
+ const {location}=journey;
  if(!location)return <><Overlook reduced={reduced}/><Rain reduced={reduced}/></>;
  if(location==='post')return <>
   <CrossingFloor chapter={1} boards/><Arcade chapter={1}/><SetPieces layout={sorting}/>
-  <StudioProp slot="letter-wheel" position={[-.84,.632,-2.83]} height={2.34} rotation={.34}>
-   <group position={[-.95,1.79,-2.88]} rotation-y={.34}>
-    <Flywheel position={[0,0,0]} radius={.985} reduced={stopped}/>
-    <SetPieces layout={pinBoard}/>
-   </group>
-  </StudioProp>
-  {stage!=='result'&&<SetPieces layout={caught}/>}
-  <Flywheel position={[.389,1.09,-2.65]} radius={.395} color="#996136" rate={-.32} reduced={stopped}/>
+  <SortingDesk journey={journey} reduced={reduced}/>
   <Candlelight at={[-2.85,0,-.61]} reduced={reduced}/>
   <pointLight position={[-1.96,2.33,-1.55]} color="#ff9958" intensity={5.12} distance={4.4}/>
   <Halo at={[1.97,1.93,-1.49]} size={1.84}/>
@@ -848,6 +788,7 @@ export function WatchCrossing({journey:{location,stage},reduced}:{journey:Journe
  return <>
   <Roofline reduced={reduced}/><Rain reduced={reduced}/><CrossingFloor/><Balustrade/>
   <SetPieces layout={belfryLoft}/>
+  <RainBelfry journey={journey} reduced={reduced}/>
   <group position={[-1.151,2.867,-2.656]} rotation={[-.143,0,-.453]}>
    <Instances parts={bellChain} geometry={geo.link} color="#705033" metalness={.38} roughness={.43}/>
   </group>
@@ -859,7 +800,6 @@ export function WatchCrossing({journey:{location,stage},reduced}:{journey:Journe
      <mesh position={[0,1.636,0]} geometry={geo.link} material={mat('#956536')}/>
     </group>
    </StudioProp>
-   <group rotation-z={.29}><SetPieces layout={bellRim}/></group>
   </group>
   <Candlelight at={[-1.92,.01,-1.13]} reduced={reduced}/>
   <pointLight position={[-.59,1.61,-1.46]} color="#ffb951" intensity={5.54} distance={5}/>

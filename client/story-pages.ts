@@ -61,6 +61,7 @@ export function checkTag(check:OutcomeCheck,rolls:Roll[],cast:Cast,{named=true,s
   const damage=rolls.filter(r=>/(?:^|\s)damage$|^(?:Sneak Attack|Fire Bolt scaling)$/i.test(r.purpose));
   if(damage.length)parts.push({text:`${damage.reduce((n,r)=>n+r.total,0)} ${short?'dmg':'damage'}`});
  }
+ if(check.recovery==='guard-key')parts.push({text:'Guard key still works'});
  if(check.xp)parts.push({text:`+${check.xp} XP`});
  return parts;
 }

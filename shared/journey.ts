@@ -3,11 +3,16 @@ import type {Entity} from './types.js';
 export type ChimeSite='belfry'|'post'|'barge'|'press'|'kiln'|'mint'|'orchard'|'switch'|'balcony'|'crypt'|'hearth'|'foundry';
 export type ChimeResult='people'|'proof'|'both'|'lost';
 export type PostStop='roost'|'junction'|'observatory';
+export type PostalMark='wing'|'hand'|'key';
+export type PostalReply='found'|'redirected'|'stranded';
+export type Dispatch='ballot'|'invitation'|'record';
 export type LetterStage='mail'|'mislaid'|'sent';
 export interface Receipt {chapter:number;title:string;choice:string;text:string}
 export interface Journey {
  stage:'fork'|'site'|'setback'|'result'|'road'|'vow'|'question'|'reply'|LetterStage;
  stop?:PostStop;
+ delivery?:{mark:PostalMark;reply?:PostalReply}|{dispatch:Dispatch};
+ twoSheets?:boolean;
  letters?:Receipt[];
  guest?:Pick<Entity,'name'|'modelClassId'|'appearanceId'>;
  meetings?:Receipt[];

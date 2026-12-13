@@ -1,3 +1,6 @@
+import {useRef} from 'react';
+import {useFrame} from '@react-three/fiber';
+import {impression} from './postmark';
 import {Company,Player,roomState} from './Company';
 import {surveySeat} from '../echo-formation';
 import StudioProp from '../StudioProp';
@@ -11,7 +14,7 @@ import {Solid,SolidKit,type RoomCtx,TintedKit,Light,Instances,KitInstances,Prop,
 // Rootbound Prison (roots-1 … roots-8): a prison overgrown by giant roots. Contract, helpers and budget: ./README.md.
 // Every room shares one encounter footprint (±5.4 m) and the same markers, so all solid dressing stands outside it:
 // tall walls at −z and −x, low edges at +x/+z for the camera. Inside the footprint only floors, decals and sunken root humps.
-// Nothing here animates except kit Flames, which hold still under reduced motion.
+// Kit flames and the postal doors respect reduced motion.
 
 // ── Kit files: full literals so the asset gate can follow them ──
 const WALL='/assets/env/kaykit-dungeon/wall.glb',WALL_BROKEN='/assets/env/kaykit-dungeon/wall_broken.glb',WALL_GATED='/assets/env/kaykit-dungeon/wall_gated.glb',WALL_ARCHED='/assets/env/kaykit-dungeon/wall_arched.glb',WALL_DOOR='/assets/env/kaykit-dungeon/wall_doorway.glb';
@@ -519,30 +522,25 @@ export default function RootboundPrison({scene,save,reduced}:RoomProps){if(save?
  return <>{chamber}{save&&<Company key={'cast-'+scene} save={save} reduced={reduced}><PrisonCompany scene={scene} save={save} reduced={reduced}/></Company>}</>;
 }
 
-function frontDoor(l:Set3D.Layout,x:number,z:number,tone:string,sign?:'wing'|'hand'|'key'){
- const {brass,timber}=Set3D;
+function jamb(l:Set3D.Layout,x:number,z:number){
+ Set3D.archway(l,x,0,z,1.076,1.74,'#6a6855',.255);
+ l.box(Set3D.timber,x,.051,z+.126,1.428,.102,.427);
+}
+function frontDoor(l:Set3D.Layout,x:number,z:number,tone:string){
+ jamb(l,x,z);doorPanel(l,x,z,tone);
+}
+function doorPanel(l:Set3D.Layout,x:number,z:number,tone:string,sign?:'wing'|'hand'|'key'){
+ const {brass}=Set3D;
  for(let i=-3;i<=3;i++){
   const h=1.19+Math.sqrt(1-(i/4)**2)*.51;
   l.box(tone,x+i*.154,h*.5,z,.15,h,.102);
  }
- Set3D.archway(l,x,0,z,1.076,1.74,'#6a6855',.255);
  for(const h of [.286,1.393])l.box('#39392f',x-.338,h,z+.073,.397,.065,.054);
  l.stem(brass,x+.314,.594,z+.106,.069,.123,Math.PI/2);
- l.box(timber,x,.051,z+.126,1.428,.102,.427);
  if(!sign)return;
  l.stem('#293c39',x,1.044,z+.061,.341,.064,Math.PI/2);
  l.ring(brass,x,1.044,z+.102,.311);
- if(sign==='hand'){
-  l.box('#ffc560',x,.982,z+.138,.225,.17,.053);
-  for(let i=-1;i<=2;i++)l.box('#ffc560',x-.036+i*.061,1.136,z+.137,.044,.24-.05*Math.abs(i-.334),.051);
-  l.box('#ffc560',x-.145,1.04,z+.14,.058,.166,.058,0,0,.5);
- }else if(sign==='wing'){
-  for(let i=0;i<4;i++)l.box('#ffe1ad',x+i*.031,.929+i*.079,z+.145,.217+i*.041,.053,.055,0,0,.286);
- }else{
-  l.ring('#ffca70',x,1.156,z+.14,.089);
-  l.stem('#ffca70',x,.966,z+.14,.023,.243);
-  for(let i=0;i<2;i++)l.box('#ffca70',x+.042,.858+i*.065,z+.14,.104,.034,.05);
- }
+ impression(l,sign,x,1.044,z+.14);
 }
 const branches=Set3D.arrange(l=>{
  const bark=['#523923','#78492d','#3e3423'];
@@ -568,9 +566,62 @@ const doorRow=Set3D.arrange(l=>{
  l.rod('#c6d2c2',[-.836,.139,-2.604],[-.77,.058,-2.097],.023);
  l.put('stone','#bfb9a2',[-.849,.137,-2.61,.074,.038,.101]);
 });
+const lockMarks=['wing','hand','key'] as const;
+const lockPanels=lockMarks.map((sign,i)=>Set3D.arrange(l=>{
+ doorPanel(l,.537,0,['#325f5c','#8b553e','#66587a'][i],sign);
+}));
 const threeLocks=Set3D.arrange(l=>{
- for(let i=0;i<3;i++)frontDoor(l,-2.76+1.587*i,-2.64,['#325f5c','#8b553e','#66587a'][i],(['wing','hand','key'] as const)[i]);
+ for(let i=0;i<3;i++){
+  const x=-2.76+1.587*i;
+  jamb(l,x,-2.64);
+  for(let n=-3;n<=3;n++){
+   const h=1.23+Math.sqrt(1-(n/4)**2)*.51;
+   l.box('#241a27',x+n*.154,h*.5,-2.789,.16,h,.056);
+  }
+ }
 });
+const voters=Set3D.arrange(l=>{
+ for(let i=0;i<12;i++){
+  const row=Math.floor(i/3),x=(i%3-1)*.307+.058*Math.sin(7*i),y=.279+row*.327+.056*Math.cos(i*3);
+  const z=.089+.055*(i%3)+.086*Math.cos(i),tone=['#feefd1','#ffd382','#edba75','#ffeba4'][i%4];
+  l.rod('#b38a59',[x-.076,y-.176,-.09],[x,y,z],.053);
+  l.box(tone,x,y,z,.179,.144,.022,0,0,.18*Math.sin(i));
+  for(let k=0;k<4;k++)l.box(tone,x+(k-1.5)*.048,y+.106,z,.036,.121+.022*Math.sin(k+i),.022,0,0,-.072*(k-1.5));
+  l.box(tone,x-.102,y+.024,z,.045,.126,.023,0,0,.58);
+ }
+});
+const redirected=Set3D.arrange(l=>{
+ for(let i=0;i<12;i++)l.box(i%2?'#f8e8c8':'#d9be85',.132*Math.sin(i),.148+i*.038,.247+.26*Math.cos(i),.53,.033,.33,i*.83);
+ for(const d of [-1,1])l.box('#fff0cd',.17*d,.725,.28,.46,.029,.242,.24,0,d*.59);
+ l.box('#d8b781',0,.651,.311,.066,.115,.36,0,.19);
+});
+const pair=Set3D.arrange(l=>{
+ for(const i of [-1,1])l.box('#fff2cc',i*.26,.018,.67,.415,.03,.61,-.081*i);
+});
+function AnsweringDoor({delivery,stage,reduced}:{delivery:Journey['delivery'];stage:Journey['stage'];reduced:boolean}){
+ const reply=delivery&&'mark' in delivery?delivery:undefined;
+ const index=reply&&reply.reply!=='stranded'?lockMarks.indexOf(reply.mark):-1;
+ const panel=useRef<THREE.Group>(null),contents=useRef<THREE.Group>(null),time=useRef(reply?2:0);
+ useFrame((_,dt)=>{
+  if(!reply){time.current=0;return;}
+  const t=time.current=reduced?2:Math.min(2,time.current+Math.min(.07,dt));
+  if(panel.current)panel.current.rotation.y=-1.728*THREE.MathUtils.smoothstep(t,0,.77);
+  if(contents.current){
+   const s=THREE.MathUtils.smoothstep(t,.29,1.04);
+   contents.current.scale.setScalar(s);
+   contents.current.rotation.z=reduced||reply.reply!=='found'?0:.061*Math.sin(8*t)*Math.sin(Math.PI*t*.5);
+  }
+ });
+ return <>
+  <Set3D.SetPieces layout={threeLocks}/>
+  {lockPanels.map((layout,i)=><group key={i} position={[-3.297+i*1.587,0,-2.64]} ref={i===index?panel:undefined}><Set3D.SetPieces layout={layout}/></group>)}
+  {stage!=='sent'&&<Set3D.PostBird reduced={reduced} at={stage==='mislaid'?[-.363,2.407,-2.058]:[-1.203,1.93,-2.517]}/>}
+  {reply&&<group position={[-2.76+(index===-1?2:index)*1.587,0,-2.633]}>
+   <group ref={contents}><Set3D.SetPieces layout={reply.reply==='found'?voters:reply.reply==='redirected'?redirected:pair}/></group>
+   {index!==-1&&<Set3D.Halo at={[0,.867,.159]} size={1.92} color="#efac52"/>}
+  </group>}
+ </>;
+}
 const keyTree=Set3D.arrange(l=>{
  for(let i=0;i<12;i++){
   const a=i*.524,x=Math.cos(a),z=Math.sin(a);
@@ -663,17 +714,13 @@ const bonds=Set3D.arrange(l=>{
   for(let i=0;i<6;i++)l.put('stone',i%2?'#68822d':'#8b9e41',[s*.493,.221+i*.092,.364+i*.018,.093,.051,.092,0,.58,.51]);
  }
 });
-function PrisonCrossing({journey:{location,stop,guest,stage,history},reduced}:{journey:Journey;reduced:boolean}){
+function PrisonCrossing({journey:{location,stop,guest,stage,history,delivery},reduced}:{journey:Journey;reduced:boolean}){
  const leaf=location==='orchard',turned=stage==='result',outcome=history.at(-1)?.result;
  const down=turned&&(outcome==='people'||outcome==='both');
  return <>
   <CrossingFloor chapter={4}/><Arcade chapter={4} windows={false}/>
   <Set3D.SetPieces layout={branches}/><Balustrade/>
-  {stop==='junction'?<>
-   <Set3D.SetPieces layout={threeLocks}/>
-   {stage!=='sent'&&<Set3D.PostBird reduced={reduced} at={[-1.203,1.93,-2.517]}/>}
-   <Set3D.Halo at={[-1.134,1.221,-2.32]} size={1.6} color="#ecb761"/>
-  </>:guest?<><group position={[-1.061,0,-2.115]} rotation-y={.17}>
+  {stop==='junction'?<AnsweringDoor delivery={delivery} stage={stage} reduced={reduced}/>:guest?<><group position={[-1.061,0,-2.115]} rotation-y={.17}>
    <WritingDesk at={[0,0,0]} mugs={guest.name==='Tavin'}/>
    <Set3D.SetPieces layout={tableThings}/>
    {guest.name!=='Tavin'&&<mesh position={[.28,.876,.114]} scale={[.66,.106,.44]} rotation-y={.36} material={mat('#a92620')} geometry={geo.box}/>}
