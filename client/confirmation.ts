@@ -82,6 +82,9 @@ function loss(item:string){
   const actor=item.slice('your chance to speak with '.length).replace(/ if the check succeeds$/,'');
   return (item.endsWith(' if the check succeeds')?'On a success, you':'You')+' won’t get to speak with '+actor+' here.';
  }
- if(item.startsWith('this option if the check fails'))return item.includes('unless')?'If the check fails, you can only try this again by defeating the defenders.':'You can’t try this option again if the check fails.';
+ if(item.startsWith('this option if the check fails')){
+  const fight=item.includes('defeat the defenders'),prepare=item.includes('prepare a safer way');
+  return fight||prepare?'If the check fails, you can only try this again '+(fight&&prepare?'by defeating the defenders or preparing a safer way.':fight?'by defeating the defenders.':'after preparing a safer way.'):'You can’t try this option again if the check fails.';
+ }
  return 'You’ll give up '+item+'.';
 }

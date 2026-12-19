@@ -286,13 +286,13 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
   if(!f[`${prefix}:supplies`])a.push(opt('exp_supplies','Search the supplies',expeditionSupplyReward(s).description,'inspect','supplies'));
   if(!f[`${prefix}:resolved`]){
    const named=prefix==='archive-3'&&!!f['index:solved'],prepared=infirmaryPrepared(s),garden=inkPrepared(s),certain=defeated||named||prepared||garden;
-   const fightable=!defeated&&(!s.tactical||!!CURATED_ENCOUNTERS[s.sceneId]),unused=availableConsequences(prefix,f).map(c=>`help from ${c.name.replace(/^The /,'the ')} offered here`);
+   const fightable=!defeated&&(!s.tactical||!!CURATED_ENCOUNTERS[s.sceneId]),prepared0=!!preparation(s,prefix),unused=availableConsequences(prefix,f).map(c=>`help from ${c.name.replace(/^The /,'the ')} offered here`);
    const guest=meetings.some(a=>a.id==='chime:meet:open')?roomGuest(s):undefined;
    const conversation=guest?'your chance to speak with '+guest.name.replace(/^The /,'the '):'';
    const forgone=(choice:0|1)=>[...CAMPAIGN_CONSEQUENCES.filter(c=>c.source===prefix&&c.choice!==choice).map(c=>`help from ${c.name.replace(/^The /,'the ')} at ${baseScenes[c.target].title}`),...unused,...(conversation?[conversation+(!choice&&!certain?' if the check succeeds':'')]:[])];
    const roller=roomRoller(s,expedition.challenge);
    if(defeated||(roller&&(named||prepared||garden||!f[`${prefix}:tried`])))a.push(opt('exp_choice:0',prepared?PREPARED_RESCUE_LABEL:garden?INK_RESCUE_LABEL:expedition.choice[0],closes(garden?'The lantern burns steadily and the pages are protected. Leave together without a check or destroying records.':prepared?'The cot is secured and the pocket drained. Rescue the medic without a check; his medicine remains with him.':named?'The catalogue preserves Ilyra’s name. Choose to restore it without another check.':defeated?'The defenders are defeated. Choose this outcome without another check.':`${checkPhrase(expedition.challenge)}, DC ${dc}. Evidence grants advantage. Failure costs health; the alternative remains available.`,
-   [...(certain?[]:[`this option if the check fails${fightable?', unless you defeat the defenders':''}`]),...forgone(0)]),'interact',s.tactical&&prefix==='archive-2'?'ink-apprentice':s.tactical&&prefix==='archive-4'?'field-medic':s.tactical&&prefix==='archive-3'?'index-librarian':'encounter',certain?undefined:roller!.id,certain?undefined:dc,certain?undefined:expedition.challenge,!certain||forgone(0).length>0));
+   [...(certain?[]:[`this option if the check fails${fightable||prepared0?`, unless you ${[fightable?'defeat the defenders':'',prepared0?'prepare a safer way':''].filter(Boolean).join(' or ')}`:''}`]),...forgone(0)]),'interact',s.tactical&&prefix==='archive-2'?'ink-apprentice':s.tactical&&prefix==='archive-4'?'field-medic':s.tactical&&prefix==='archive-3'?'index-librarian':'encounter',certain?undefined:roller!.id,certain?undefined:dc,certain?undefined:expedition.challenge,!certain||forgone(0).length>0));
    const attempt=a.find(o=>o.id==='exp_choice:0');
    if(attempt?.check){
     const terms=expeditionTerms(s,roller!,expedition.challenge);
@@ -599,6 +599,17 @@ function startCombat(s:Save,dice:Dice,advantage=false){
  log(s,"Combat begins. Movement and one action are available each turn.");
  autoTurns(s,dice);
 }
+// NAU-497: a missed room check names only the ways forward this room still offers.
+const PREPARATION:Record<string,{done:(s:Save)=>boolean;hint:string}>={
+ 'archive-2':{done:inkPrepared,hint:'A closer look at the lantern may still let the apprentice leave without a check.'},
+ 'archive-3':{done:s=>!!s.flags['index:solved'],hint:'The catalogue may still name the witness without a check.'},
+ 'archive-4':{done:infirmaryPrepared,hint:'Studying the release may still free the medic without a check.'},
+};
+function preparation(s:Save,prefix:string){const p=s.tactical?PREPARATION[prefix]:undefined;return p&&!p.done(s)?p.hint:undefined;}
+function roomRecovery(s:Save,prefix:string){
+ const fight=!s.flags[`${prefix}:defendersDefeated`]&&(!s.tactical||!!CURATED_ENCOUNTERS[prefix]),prep=preparation(s,prefix);
+ return prep?`${prep} You can also ${fight?'confront the defenders or ':''}choose the alternative.`:`You can choose the alternative${fight?' or confront the defenders':''}.`;
+}
 function allActors(s:Save){ return[...s.party,...s.enemies]; }
 export function finishCheck(s:Save){
  if(s.party.every((a)=>a.hp===0)){ s.mode="defeat"; s.turn=null; log(s,"The party falls. The story can resume from an earlier moment."); return true; }
@@ -841,7 +852,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const r=rollD20(dice,terms.modifier,room.choice[0],terms.advantage);
     const dc=option.check!.dc;
     success=r.total>=dc;
-    log(s,`${roller.name}: ${room.choice[0]} ${success?'succeeded':'failed'} (${r.total} vs DC ${dc}).`,roller.id,[r],'rules',undefined,undefined,{prose:success?room.outcomes[choice]:roller.id==='hero'?'The attempt fails and leaves you hurt. You can choose the alternative or confront the defenders.':`The attempt fails and leaves ${roller.name} hurt. You can choose the alternative or confront the defenders.`,
+    log(s,`${roller.name}: ${room.choice[0]} ${success?'succeeded':'failed'} (${r.total} vs DC ${dc}).`,roller.id,[r],'rules',undefined,undefined,{prose:success?room.outcomes[choice]:'The attempt fails.',
      check:outcomeCheck('check',roller.id,room.challenge,r,dc,success,{advantage:terms.advantage})});
    }
    if(success){
@@ -854,7 +865,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
    }else{
     const r=damageRoll(dice,6,0,'Setback');
     roller.hp=Math.max(1,roller.hp-r.total);
-    log(s,`The attempt costs ${roller.id==='hero'?'':`${roller.name} `}${r.total} health. You can choose the alternative or confront the defenders.`,roller.id,[r]);
+    log(s,`The attempt costs ${roller.id==='hero'?'':`${roller.name} `}${r.total} health. ${roomRecovery(s,prefix)}`,roller.id,[r]);
    }
   }else if(kind==='exp_next'){
    if(s.chime&&offeredLetter(s))(s.chime.post??={}).closed=true;
