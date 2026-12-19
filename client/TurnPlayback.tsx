@@ -56,7 +56,7 @@ export function TurnPlayback({before,after,reduced,autoAdvance,barks,onFrame,onR
   }} className={'narration-panel story-box turn-playback'+(portrait?' speaking':'')} role="dialog" aria-modal="false" aria-label="What happens">
   {portrait&&<SpeakerPortrait speakerId={actor.id} name={name} cast={cast}/>}{actor&&!order.length&&<NamePlate speakerId={actor.id} name={name} cast={cast}/>}
   <div className="story-body" onClick={advance} aria-live="polite">
-   {order.length?revealed?<ol className="initiative-order" aria-label="Initiative order">{order.map((o,i)=><li key={i} title={`${o.roll.kept} ${o.roll.modifier<0?'−':'+'} ${Math.abs(o.roll.modifier)}`}><span>{o.name}</span><b>{o.roll.total}</b></li>)}</ol>:<p className="story-text voice-narrator">Everyone reaches for their weapons…</p>
+   {order.length?revealed?<ol className="initiative-order" aria-label="Initiative order">{order.map((o,i)=><li key={i} title={`${o.roll.values.length>1?`Better of ${o.roll.values.join(' and ')}: `:''}${o.roll.kept} ${o.roll.modifier<0?'−':'+'} ${Math.abs(o.roll.modifier)}`}><span>{o.name}</span>{o.roll.values.length>1&&<small className="initiative-edge">Advantage</small>}<b>{o.roll.total}</b></li>)}</ol>:<p className="story-text voice-narrator">Everyone reaches for their weapons…</p>
     :revealed?<NarrativePassage key={frame.log.id} text={text} count={typed.count} className="voice-narrator"/>:<p className="story-text voice-narrator">{roll?'The dice are in motion…':`${actor?.name??'The party'} acts…`}</p>}
   </div>
   <div className="story-foot">
