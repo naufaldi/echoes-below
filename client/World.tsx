@@ -87,7 +87,7 @@ function TapRipple({action}:{action:THREE.AnimationAction}){
   <ringGeometry args={[.927,1,40]}/><meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} color="#93fffe"/>
  </mesh>;
 }
-function CharacterModel({url,customPreview=false,actor,enterFrom,selected,onSelect,reduced,labelMode='actor',cue,showHp=false,talking=false,pose,activity,face,onModel}:{onModel?:(url:string)=>void,pose?:Pose|StoryPose,activity?:Activity,talking?:boolean,url:string,customPreview?:boolean,face?:Point,enterFrom?:Point,actor:Actor,selected:boolean,onSelect:()=>void,reduced:boolean,labelMode?:'actor'|'entity'|'none',cue?:TimedCue,showHp?:boolean}){
+function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,selected,onSelect,reduced,labelMode='actor',cue,showHp=false,talking=false,pose,activity,face,onModel}:{onMotion?:(walking:boolean)=>void;onModel?:(url:string)=>void,pose?:Pose|StoryPose,activity?:Activity,talking?:boolean,url:string,customPreview?:boolean,face?:Point,enterFrom?:Point,actor:Actor,selected:boolean,onSelect:()=>void,reduced:boolean,labelMode?:'actor'|'entity'|'none',cue?:TimedCue,showHp?:boolean}){
   const gltf=useGLTF(url);const [hovered,setHovered]=useState(false);
   useEffect(()=>onModel?.(url),[url,onModel]);
   const detail=stockDetail(actor);
@@ -159,7 +159,7 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,selected,onSele
     const distance=body.position.distanceTo(target),walking=!reduced&&hp>0&&(path.length>0||distance>(moving?.02:.15));
     // Cover long approaches during the roll, with a matching increase in cadence.
     if(!moving)pace.current=Math.max(showHp?2.88:2.32,showHp&&!path.length?distance/.99:0);
-    const step=Math.min(delta,.1)*pace.current;
+    const step=(onMotion&&moving?delta:Math.min(delta,.1))*pace.current;
     if((state==='walk'||state==='stroll')&&name&&actions[name]&&!pose)actions[name]!.timeScale=THREE.MathUtils.clamp(pace.current/(modelHeight*1.17),1,1.85);
     if(reduced||!walking){body.position.copy(target);waypoints.current=[];}
     else if(path.length){
@@ -167,6 +167,7 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,selected,onSele
       body.position.set(next.position[0],0,-next.position[1]);waypoints.current=next.remaining;
     }else body.position.lerp(target,Math.min(1,step/distance));
     if(walking!==moving)setMoving(walking);
+    if(onMotion&&(!walking||!moving||distance<=step))onMotion(walking&&distance>step);
     const goal=walking?yawToward(here,[body.position.x,-body.position.z]):face?yawToward(here,face):actor.side==='enemy'||KAYKIT.has(actor.classId)?0:Math.PI;
     const r=body.rotation;
     if(reduced||!facing.current)r.y=goal;
@@ -246,7 +247,7 @@ function TitleParty({party,reduced}:{party:Actor[];reduced:boolean}){
   {party.map((a,i)=><Character key={a.id} actor={{...a,position:[[.42,-.61],[-1.27,.23],[1.85,.89]][i] as Point}} selected={false} onSelect={()=>{}} face={[1.1,-5]} reduced={reduced} labelMode="none"/>)}
  </>;
 }
-function Scene({conversation,epilogue,onAction,save:state,selected,onSelect,reduced,heroClass,heroRace,heroAppearance,companions,focus,roll,cue,display,closer,chapterView}:{conversation?:Conversation;epilogue?:boolean;closer?:boolean;chapterView?:boolean;display?:Display;onAction?:(a:ActionOption)=>void;save:PublicSave|null,selected:string,onSelect:(id:string)=>void,reduced:boolean,heroClass:Actor['classId'],heroRace:Actor['raceId'],heroAppearance:string,companions:{mira:CompanionSetup;oren:CompanionSetup},focus:Speaker|null,roll?:WorldRoll|null,cue?:WorldCue|null}){
+function Scene({onGuideMotion,conversation,epilogue,onAction,save:state,selected,onSelect,reduced,heroClass,heroRace,heroAppearance,companions,focus,roll,cue,display,closer,chapterView}:{onGuideMotion?:(walking:boolean)=>void;conversation?:Conversation;epilogue?:boolean;closer?:boolean;chapterView?:boolean;display?:Display;onAction?:(a:ActionOption)=>void;save:PublicSave|null,selected:string,onSelect:(id:string)=>void,reduced:boolean,heroClass:Actor['classId'],heroRace:Actor['raceId'],heroAppearance:string,companions:{mira:CompanionSetup;oren:CompanionSetup},focus:Speaker|null,roll?:WorldRoll|null,cue?:WorldCue|null}){
  const frameSamples=useRef<number[]>([]);useFrame((_,delta)=>{if(document.hidden||delta>.5)return;frameSamples.current.push(delta*1000);if(frameSamples.current.length>=180){const sorted=frameSamples.current.slice().sort((a,b)=>a-b);setFrameTime(sorted[Math.floor(sorted.length*.95)]);frameSamples.current=[];}});
  const save=useMemo(()=>tableView(state,cue?.changes),[state,cue]);
  const voice=useReadingRole();
@@ -295,7 +296,8 @@ function Scene({conversation,epilogue,onAction,save:state,selected,onSelect,redu
  if(epilogue&&save.recap)return <EndingStage key={save.recap.endingId} id={save.recap.endingId} party={party} reduced={reduced} paperWing={save.journey?.paperWing} Character={Character}/>;
  if(crossing){
   const witness=witnessAt(crossing);
-  const {hero,guide,host,enterFrom,advising,heroFace,guideFace,hostFace}=crossingCompany(party,crossing,witness?.at??null,!!roll);
+  const {hero,guide,waiting,host,enterFrom,advising,heroFace,guideFace,hostFace}=crossingCompany(party,crossing,witness?.at??null,!!roll,save);
+  const belfry=crossing.location==='belfry'&&crossing.stage==='site';
   const nell={...demoActor('chime-nell','scout',host),name:'Nell Vale',appearanceId:'saffron'};
   const guest=crossing.guest;
   const tea=guest?.name==='The glassblower';
@@ -308,7 +310,10 @@ function Scene({conversation,epilogue,onAction,save:state,selected,onSelect,redu
    <group visible={!(closer&&witness&&!roll&&!chapterView)}>
    <group visible={!(tea&&closer&&!roll&&!chapterView)}>
     <Character key="hero" actor={hero} selected={false} onSelect={()=>{}} face={heroFace} reduced={reduced} labelMode="none" activity={crossing.stage==='setback'?'worried':!roll&&(advising||post==='letter')?'listen':undefined}/>
-    <CrossingGuide key={save.id+':'+(crossing.location??guest?.name??'')} member={guide} enterFrom={enterFrom} face={guideFace} reduced={reduced} concerned={crossing.stage==='setback'} talking={advising&&(!hasNarrator||voice===guide?.name)}/>
+    {belfry?(guide?[...waiting,guide]:waiting).map(member=>
+     <Character key={member.id} actor={member} selected={false} labelMode="none" onSelect={()=>{}} face={guideFace} reduced={reduced}
+      enterFrom={member===guide&&onGuideMotion?enterFrom:undefined} onMotion={member===guide?onGuideMotion:undefined} talking={member===guide&&advising&&!onGuideMotion&&(!hasNarrator||voice===member.name)}/>
+    ):<CrossingGuide key={save.id+':'+(crossing.location??guest?.name??'')} member={guide} enterFrom={enterFrom} face={guideFace} reduced={reduced} concerned={crossing.stage==='setback'} talking={advising&&(!hasNarrator||voice===guide?.name)}/>}
    </group>
    <Character key={speaker.id} actor={speaker} pose={post} face={tea?[.137,-2.739]:hostFace} selected={false} onSelect={()=>{}} reduced={reduced} labelMode="none" talking={hasNarrator?voice===speaker.name:!guide}/>
    </group>
@@ -341,4 +346,4 @@ function Scene({conversation,epilogue,onAction,save:state,selected,onSelect,redu
  <OrbitControls ref={orbit} onStart={()=>{cameraMotion.current=false;userMoved.current=true;}} makeDefault target={[0,.4,-.5]} enablePan={false} minDistance={shot?3.32:12} maxDistance={25} minPolarAngle={.45} maxPolarAngle={shot?1.48:1.15} enableDamping={!reduced} maxAzimuthAngle={Math.PI*(shot?.9:.6)} minAzimuthAngle={-Math.PI*(shot?.9:.6)}/>
  </>;
 }
-export default memo(function World(props:{conversation?:Conversation;epilogue?:boolean;closer?:boolean;chapterView?:boolean;display?:Display;playingTurn?:boolean;onAction?:(a:ActionOption)=>void;save:PublicSave|null,selected:string,onSelect:(id:string)=>void,reduced:boolean,heroClass:Actor['classId'],heroRace:Actor['raceId'],heroAppearance:string,companions:{mira:CompanionSetup;oren:CompanionSetup},focus:Speaker|null,roll?:WorldRoll|null,cue?:WorldCue|null}){return <Canvas shadows dpr={[1,1.5]} camera={{position:[6.8,10,14],fov:43}} gl={{antialias:true,alpha:true}}>{(!props.save||props.save.scene.id==='approach'&&props.save.journey&&props.save.journey.stage!=='road')&&<PrepareArrival/>}<WorldLabelProvider muteActors={!!(props.roll||props.cue)}><Scene {...props}/><PrepareScene stage={props.save?[props.save.scene.id,props.save.mode,props.save.journey?.stage].join(':'):props.display?'gallery':'title'}/><PortraitStudio paused={!!(props.roll||props.cue||props.playingTurn)}/></WorldLabelProvider></Canvas>;});
+export default memo(function World(props:{onGuideMotion?:(walking:boolean)=>void;conversation?:Conversation;epilogue?:boolean;closer?:boolean;chapterView?:boolean;display?:Display;playingTurn?:boolean;onAction?:(a:ActionOption)=>void;save:PublicSave|null,selected:string,onSelect:(id:string)=>void,reduced:boolean,heroClass:Actor['classId'],heroRace:Actor['raceId'],heroAppearance:string,companions:{mira:CompanionSetup;oren:CompanionSetup},focus:Speaker|null,roll?:WorldRoll|null,cue?:WorldCue|null}){return <Canvas shadows dpr={[1,1.5]} camera={{position:[6.8,10,14],fov:43}} gl={{antialias:true,alpha:true}}>{(!props.save||props.save.scene.id==='approach'&&props.save.journey&&props.save.journey.stage!=='road')&&<PrepareArrival/>}<WorldLabelProvider muteActors={!!(props.roll||props.cue)}><Scene {...props}/><PrepareScene stage={props.save?[props.save.scene.id,props.save.mode,props.save.journey?.stage].join(':'):props.display?'gallery':'title'}/><PortraitStudio paused={!!(props.roll||props.cue||props.playingTurn)}/></WorldLabelProvider></Canvas>;});
