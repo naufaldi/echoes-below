@@ -108,6 +108,30 @@ test('command retry returns the same roll, stale intent and invalid story state 
 import {travel} from './support/chime-route.js';
 import {playstyleLedger} from '../server/playstyle.js';
 import {recapRows} from '../client/ending-recap.js';
+import {storyPages} from '../client/story-pages.js';
+
+test('NAU-469: after any visit, leaving the Return Post shows the plea being sent before the stairs, once',()=>{
+ const plea=/You write the plea.*One chime\..*smell rain.*twin of the key/,stairs='The oldest stairs are carved';
+ const atPost=travel(input,{side:0,plan:'people',until:'depth-1'});
+ assert.equal(publicSave(atPost).journey?.stage,'fork');
+ const leave:Record<string,(s:Save)=>Save>={
+  hearth:s=>go(go(s,'chime:go:hearth'),'chime:people'),foundry:s=>go(go(s,'chime:go:foundry'),'chime:proof'),
+  lost:s=>go(go(go(s,'chime:go:hearth'),'chime:roll',low),'chime:lost'),pass:s=>s,
+ };
+ for(const [how,visit] of Object.entries(leave)){
+  const at=visit(atPost),road=go(at,how==='pass'?'chime:pass':'chime:return'),pages=storyPages(publicSave(road),{readAloud:true}).map(p=>p.text);
+  const sent=pages.findIndex(p=>plea.test(p)),arrived=pages.findIndex(p=>p.includes(stairs));
+  assert.ok(sent>=0&&arrived>sent,`${how}: ${pages.join(' | ')}`);
+  assert.equal(pages.filter(p=>p.includes('write the plea')).length,1,how);
+  assert.deepEqual(storyPages(publicSave(roundTrip(road)),{readAloud:true}).map(p=>p.text),pages,how+' reload');
+  const next=legalActions(road).find(a=>!a.id.startsWith('chime:'))!,later=go(road,next.id);
+  assert.ok(!storyPages(publicSave(later)).some(p=>p.text.includes('write the plea')),how+' after '+next.id);
+  assert.equal(publicSave(later).logs.filter(l=>l.text.includes('write the plea')).length,1,how+' backlog');
+ }
+ const passed=travel(input,{side:0,plan:'pass',until:'depth-1'}),road=go(passed,'chime:pass');
+ assert.ok(!publicSave(road).logs.some(l=>l.text.includes('write the plea')));
+ assert.ok(!storyPages(publicSave(road)).some(p=>p.text.includes('write the plea')));
+});
 
 test('Mira rolls twice, Oren saves a rescue, and a hero with no supplies can still leave',()=>{
  const s=go(createSave(input),'chime:go:post');
