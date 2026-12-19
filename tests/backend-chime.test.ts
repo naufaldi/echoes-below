@@ -40,6 +40,40 @@ test('the two roads are exclusive, store no unearned prose in the public save an
  assert.equal(publicSave(classic).journey,undefined);
 });
 
+test('every way out of the first crossing arrives at the cart with Nell leading toward the bell',()=>{
+ const arrive=(site:'belfry'|'post'|null,how:'people'|'proof'|'both'|'lost'|null)=>{
+  let s=createSave(input);
+  if(!site)return go(s,'chime:pass');
+  s=go(s,'chime:go:'+site);
+  if(how==='both')s=go(s,'chime:roll',high);else if(how==='lost')s=go(go(s,'chime:roll',low),'chime:lost');else s=go(s,'chime:'+how);
+  return go(s,'chime:return');
+ };
+ const pages=new Map<string,string>();
+ for(const [site,how,own,other] of [
+  ['belfry','people','lunch','Corin'],['belfry','proof','numbers','Corin'],['belfry','both','necklace','Corin'],['belfry','lost','net','Corin'],
+  ['post','people','badge','Kes'],['post','proof','Return all mail unopened','Kes'],['post','both','teeth','Kes'],['post','lost','wax','Kes'],
+  [null,null,'letter','Kes'],
+ ] as const){
+  const s=arrive(site,how),v=publicSave(s),page=v.scene.description;
+  assert.equal(v.scene.title,'Broken Approach');
+  assert.ok(page.includes(own),`${site} ${how}: ${page}`);
+  assert.ok(!page.includes(other)&&!(site===null&&page.includes('Corin')),`${site} ${how} names a place the party never visited`);
+  assert.ok(page.includes('Nell')&&page.includes('bell')&&page.includes('Rain gathers in the ruts of a shattered supply cart.'),page);
+  assert.ok(!page.includes('captives'));
+  assert.equal(v.scene.objective,'Follow the bell into the abandoned relay.');
+  assert.equal(s.logs.at(-1)?.text,page);
+  pages.set(`${site}:${how}`,page);
+  const read=go(s,'tracks:hero',low);
+  assert.ok(!publicSave(read).scene.description.includes('captives'));
+ }
+ assert.equal(new Set(pages.values()).size,9);
+ assert.equal(legalActions(arrive('belfry','proof')).find(a=>a.id==='tracks:hero')?.check?.dc,8);
+ assert.equal(arrive('belfry','people').party.reduce((n,a)=>n+a.rations,0),4);
+ const classic=publicSave(createSave({...input,campaign:undefined}));
+ assert.equal(classic.scene.description,'Rain gathers in the ruts of a shattered supply cart. Far beneath the hillside, a bell sounds once, though no wind reaches it. Mira kneels beside a trail of bootprints. Oren tends a sheltered campfire.');
+ assert.equal(classic.scene.objective,'Find a way into the abandoned relay.');
+});
+
 test('command retry returns the same roll, stale intent and invalid story state are rejected',async t=>{
  let rolls=0;const app=await buildApp({database:':memory:',ai:false,dice:n=>{rolls++;return n;}});
  t.after(()=>app.close());

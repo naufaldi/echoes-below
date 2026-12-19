@@ -1,6 +1,6 @@
 import {answerGuest,lessonHelp,meetingActions,projectMeeting,remembers,type PromiseMade} from './chime-guests.js';
 import {letterActions,letterHelp,postalHistory,deliverLetter,projectLetter,type PostState} from './chime-post.js';
-import {CROSSINGS,ORIGINS,SITES} from './chime-story.js';
+import {CROSSINGS,FIRST_ROAD,ORIGINS,SITES} from './chime-story.js';
 import {closes,GameError,log,rationLoss,resolveOffered,sceneTitle,type Save} from './game.js';
 import {rollD20,type Dice} from './rules.js';
 import {outcomeCheck} from './outcome.js';
@@ -132,7 +132,11 @@ export function projectChime(s:Save,scene:Scene):Journey|undefined{
  if(c.promises?.length)view.meetings=c.promises.map(remembers);
  const pip=c.promises?.find(p=>p.at==='approach');
  if(pip)view.paperWing=pip.topic==='bond'?'map':'thread';
- if(stage==='road')return view;
+ if(stage==='road'){
+  const first=c.visits[0];
+  if(s.sceneId===CROSSINGS[0].at&&c.visits.length){scene.description=(first?FIRST_ROAD.leave[first.site as 'belfry'|'post'][first.result]:FIRST_ROAD.passed)+' '+FIRST_ROAD.lead;scene.objective=FIRST_ROAD.objective;}
+  return view;
+ }
  // Replacing the interactables keeps room puzzles and hidden witnesses out of the detour.
  scene.entities=[];scene.subtitle='The Seventh Chime';
  if(c.meeting){projectMeeting(s,scene,view);return view;}
