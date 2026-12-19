@@ -5,6 +5,7 @@
 - The pillar order is: the light novel leads, D&D decides, and the dungeon is the stage.
 - Read [docs/ROADMAP.md](docs/ROADMAP.md) first. It covers the pillars, decisions, issues and the v1.0 finish line.
 - Then read [docs/PRD.md](docs/PRD.md) (presentation contract) and [docs/CHARACTERS.md](docs/CHARACTERS.md) (character and portrait contract).
+- Before writing story text, rooms, chapter pages or endings, read [docs/STORY_BIBLE.md](docs/STORY_BIBLE.md) (lore, throughline, canon vs proposals, continuity checklist).
 
 ## How it is built
 - The client is React 19, React Three Fiber, three r180 and Vite 8. It uses one WebGL2 canvas.
