@@ -1,5 +1,5 @@
 import type {BackgroundId,ClassId,SceneId} from '../shared/types.js';
-import type {ChimeSite} from '../shared/journey.js';
+import type {ChimeResult,ChimeSite} from '../shared/journey.js';
 
 /** The party only learns what happened at a place it chose. Keep this book out of the client. */
 interface Crossing {at:SceneId;title:string;opening:string;roads:[ChimeSite,ChimeSite]}
@@ -11,6 +11,21 @@ export const CROSSINGS:Crossing[]=[
  {at:'choir-1',title:'A girl in the audience',opening:'A choir rehearses the last evening on Larkspur Row. Every cough and dropped plate is in the score. Above you, a little girl in a yellow coat swings her feet. Beside you, Nell stops breathing for a moment.',roads:['balcony','crypt']},
  {at:'depth-1',title:'The return post',opening:'At the bottom of the stairs you find a desk, a pot of wet ink and the letter Nell gave you, still blank. The brass key fits the desk. Inside, a little bell can send a single envelope back through the rain.',roads:['hearth','foundry']},
 ];
+
+/** Leaving the first crossing: what the party carries away, then why the bell draws it to the cart and under the hill. Nell only travels with a party that took her detour. */
+export const FIRST_ROAD={
+ leave:{
+  belfry:{people:'From the gutter, Kes waves you off. You eat her flattened lunch on the walk downhill.',proof:'The strip of bronze house numbers clinks inside your coat all the way downhill.',both:'Kes walks you to the last roof, the bronze numbers clinking round her neck like a very fine necklace.',lost:'Kes climbs out of the catch net and waves you on. Nobody mentions the bronze.'},
+  post:{people:'Corin’s brass postal badge rattles on your collar as you leave the watch post.',proof:'The council order is dry in your pocket. Return all mail unopened.',both:'Corin hands you the order with his teeth marks through the mayor’s seal, then holds the door.',lost:'You leave the watch post with hot wax on your boots. The watch has Corin now.'},
+ } as Record<'belfry'|'post',Record<ChimeResult,string>>,
+ passed:'You keep to the main road. The letter stays dry inside your coat, and the brass key knocks against it with every step.',
+ bell:'Far beneath the hillside, a bell sounds once, though no wind reaches it.',
+ lead:'“Before the last bell,” Nell says. “That was one. I’d rather not wait for the rest.” She takes the hill road at a postman’s pace until it breaks.',
+ alone:'Before the last bell, the letter said. That was one. You take the hill road towards the sound until it breaks.',
+ cart:'Rain gathers in the ruts of a shattered supply cart. Mira kneels beside a trail of bootprints. Oren tends a sheltered campfire.',
+ camp:'Nell tucks Pip back into her satchel and nods at the stone steps. Below the hill, the bell has not rung again.',
+ objective:'Follow the bell into the abandoned relay.',
+};
 
 export const ORIGINS:Record<BackgroundId,string>={
  delver:'You once chalked a way out for a crew under Briarwatch. A door you marked still opens in your dreams.',
