@@ -13,7 +13,7 @@ const story=(s:Save)=>publicSave(s).logs.map(l=>l.text).join('\n');
 function quietEchoRoute(){let s=echoAt('cookfire');s=applyAction(s,'distract',win);s=applyAction(s,'prison',win);return s;}
 test('the prison tells every party that Vark locked the courier away to silence the accusation',()=>{
  const s=quietEchoRoute();assert.equal(s.flags.fed,undefined);assert.equal(s.flags.rescued,undefined);
- assert.match(publicSave(s).scene.description,/locked me in/);assert.match(publicSave(s).scene.description,/Briarwatch/);
+ assert.match(publicSave(s).scene.description,/thought Vark was stocking up for a raid/);assert.match(publicSave(s).scene.description,/locked me in/);assert.match(publicSave(s).scene.description,/Briarwatch/);
 });
 test('the ledger says where the missing supplies went before it points to the Archive, without proving what the seal holds',()=>{
  let s=quietEchoRoute();s=applyAction(s,'ledger',win);

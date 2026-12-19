@@ -97,7 +97,7 @@ const baseScenes:Record<SceneId,Scene>={
   index:4,
   title:"Prison Alcove",
   subtitle:"A VOICE BEHIND IRON",
-  description:"A courier sits behind a locked gate, one arm bound in torn cloth. A ledger lies on a nearby desk. “Please,” the courier says. “I took Vark’s stores for a raid, and he locked me in before word reached Briarwatch. He is holding that thing shut. He is as trapped as we are.”",
+  description:"A courier sits behind a locked gate, one arm bound in torn cloth. A ledger lies on a nearby desk. “Please,” the courier says. “I thought Vark was stocking up for a raid, and he locked me in before I could warn Briarwatch. He is holding that thing shut. He is as trapped as we are.”",
   objective:"Free the courier and learn what the bell guards.",
   entities:[
   {id:"gate",name:"Courier’s locked gate",kind:"door",position:[0,2],description:"An iron lock secures the captive courier.",},
