@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
-import {applyAction,createSave,type Save} from '../server/game.js';
+import {applyAction,createSave,publicSave,type Save} from '../server/game.js';
 import {buildApp} from '../server/app.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 
@@ -18,6 +18,21 @@ const initiative=(s:Save)=>{const rows=s.logs.filter(l=>l.rolls[0]?.purpose==='I
 const hp=(s:Save)=>s.party.map(a=>a.hp);
 
 for(const rules of ['curated','echo'] as const){
+ test(`${rules}: only the diagram reveals a way from the threshold to the sentry’s flank before initiative`,()=>{
+  let unknown=make(rules);
+  for(const id of ['enter','ledge','offer','prison','unlock','bell'])unknown=applyAction(unknown,id,high);
+  const ordinary=publicSave(unknown);
+  assert.ok(!ordinary.actions.some(a=>a.id==='maintenance'));
+  assert.doesNotMatch(ordinary.scene.description,/diagram|maintenance entrance|flank/i);
+  const bell=atBell(rules),route=publicSave(bell).actions.find(a=>a.id==='maintenance')!;
+  assert.match(route.description,/threshold.*west/i);
+  const [approach,initiative]=publicSave(applyAction(bell,route.id,alternating())).presentation!;
+  assert.match(approach.log.text,/west.*flank/i);
+  assert.equal(approach.mode,'explore');
+  assert.ok(approach.party.every(a=>a.position[0]<0),'the whole party moves to the west wall');
+  assert.equal(initiative.log.rolls[0].purpose,'Initiative');
+  assert.equal(publicSave(applyAction(bell,'fight',alternating())).presentation![0].log.rolls[0].purpose,'Initiative');
+ });
  test(`${rules}: the maintenance entrance gives every party member the better of two initiative dice; enemies roll one`,()=>{
   const bell=atBell(rules),s=applyAction(bell,'maintenance',alternating());
   assert.equal(s.mode,'combat');const {party,enemies}=initiative(s);
