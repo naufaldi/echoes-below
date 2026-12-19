@@ -34,6 +34,11 @@ test('a party that left the courier behind hears that Vark has no reason to barg
  assert.match(publicSave(s).scene.description,/Turn back/);assert.equal(act(s,'negotiate'),undefined);
  assert.match(act(s,'fight')!.description,/courier’s word/);
 });
+test('once the party has drawn on Vark, the fight choice no longer hints that missing proof could reopen the talks',()=>{
+ let s=quietEchoRoute();s=applyAction(s,'bell',win);assert.match(act(s,'fight')!.description,/will not hear terms/);
+ s=applyAction(s,'fight',lose);s=applyAction(s,'retreat',win);s=applyAction(s,'bell',win);
+ assert.equal(s.mode,'explore');assert.equal(act(s,'negotiate'),undefined);assert.doesNotMatch(act(s,'fight')!.description,/will not hear terms/);
+});
 test('feeding Scrit and freeing the courier still offers both negotiation outcomes at DC16',()=>{
  let s=echoAt('cookfire');s=applyAction(s,'offer',win);s=applyAction(s,'prison',win);s=applyAction(s,'unlock',win);
  assert.equal(act(s,'bell')!.description,'Take the courier’s testimony to Vark.');s=applyAction(s,'bell',win);
