@@ -62,7 +62,7 @@ test('every way out of the first crossing arrives at the cart, following the bel
   assert.equal(page.includes('Nell'),site!==null,`Nell leads only a party that took her detour: ${page}`);
   assert.ok(!page.includes('captives'));
   assert.equal(v.scene.objective,'Follow the bell into the abandoned relay.');
-  assert.equal(s.logs.at(-1)?.text,page);
+  assert.equal(s.logs.filter(l=>l.revision===s.revision&&l.speaker==='dm').at(-1)?.text,page);
   pages.set(`${site}:${how}`,page);
   const read=go(s,'tracks:hero',low);
   assert.ok(!publicSave(read).scene.description.includes('captives'));

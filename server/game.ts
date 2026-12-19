@@ -131,12 +131,16 @@ export function log(s:Save,text:string,speaker="dm",rolls:Roll[]=[],source:GameL
   s.presentation.push({...(s.tactical?{tactical:structuredClone(s.tactical)}:{}),mode:s.mode,turn:structuredClone(s.turn),actorId:speaker,sceneId:s.sceneId,party:structuredClone(s.party),enemies:structuredClone(s.enemies),log:structuredClone(s.logs.at(-1)!)});
  }
 }
+/** Mira's search and Oren's promise, said once where the party first gathers at the cart: Classic at creation, the Chime on arriving from crossing I. */
+export function partyPromises(s:Save){
+ log(s,"“My brother travelled with these caravans,” Mira says. “I would like to find more than his footprints.”","mira",[],"authored",);
+ log(s,"“We bring back everyone we can,” Oren answers. “That is the promise I can keep.”","oren",[],"authored",);
+}
 export function createSave(input:CreateSaveRequest):Save{
  const now=new Date().toISOString();
  const s:Save={id:randomUUID(),name:input.name,revision:0,xp:0,level:1,schemaVersion:1,rulesVersion:"echo-v1",contentVersion:"briarwatch-1",mode:"explore",sceneId:"approach",party:[actor("hero",input.name,input.classId,input.backgroundId,input.appearanceId,),actor("mira","Mira",input.companions?.mira.classId??"scout","survivor",input.companions?.mira.appearanceId??"moss"),actor("oren","Oren",
   input.companions?.oren.classId??"guardian","envoy",input.companions?.oren.appearanceId??"ember"),],enemies:[],logs:[],facts:[],relationships:{mira:0,oren:0},ticks:0,turn:null,turnIndex:0,inventory:{guardKey:false,ledger:false,seal:false},ending:null,flags:{},attempts:[],checkpointIds:[],createdAt:now,updatedAt:now,};
- log(s,"“My brother travelled with these caravans,” Mira says. “I would like to find more than his footprints.”","mira",[],"authored",);
- log(s,"“We bring back everyone we can,” Oren answers. “That is the promise I can keep.”","oren",[],"authored",);
+ if(input.campaign!=='seventh-chime')partyPromises(s);
  s.party[0]!.raceId=input.raceId??"human";
  s.party[1]!.raceId=input.companions?.mira.raceId??"elf";
  s.party[2]!.raceId=input.companions?.oren.raceId??"dwarf";
