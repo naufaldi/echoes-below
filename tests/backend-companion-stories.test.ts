@@ -31,3 +31,16 @@ test('Mira’s first private conversation speaks only to events the player lived
   assert.deepEqual(view.actions.map(a=>a.label),['Time to make a better decision.','Someone to take your fear seriously.'],path);
  }
 });
+
+test('Mira’s first private conversation stages only her and the hero, so it stays true when Oren is down',()=>{
+ let x=1;const dice=(n:number)=>1+Math.floor((x=Math.imul(x,1664525)+1013904223>>>0)/4294967296*n);
+ let s=createSave({name:'Aria',classId:'guardian',backgroundId:'envoy',appearanceId:'moon',companions:{mira:{classId:'guardian',raceId:'elf',appearanceId:'moss'},oren:{classId:'scout',raceId:'dwarf',appearanceId:'ember'}}});
+ const take=(id:string)=>{assert.ok(legalActions(s).some(a=>a.id===id),`${s.sceneId} cannot take ${id}`);s=JSON.parse(JSON.stringify(applyAction(s,id,dice)));};
+ for(const id of ['enter','ledge','offer','prison','unlock','ledger','bell','fight'])take(id);
+ for(let i=0;i<7;i++){take('guard');take('end_turn');}
+ assert.equal(s.party.find(a=>a.id==='oren')!.hp,0);
+ take('bond_begin:mira-distance');
+ const opening=publicSave(s).logs.filter(l=>l.speaker==='mira').at(-1)!.text;
+ assert.match(opening,/close enough for only you to hear/);
+ assert.doesNotMatch(opening.split('“')[0]!,/Oren|the others|packs|buckle/);
+});
