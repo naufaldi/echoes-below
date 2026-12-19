@@ -996,9 +996,9 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
    if(check(s,dice,chapterRoller(s,"agility","pick")!,"agility",13,"pick","Pick the gate",{pass:COURIER,fail:JAMMED}))rescue(s,"pick");else{ s.ticks++; log(s,JAMMED); }
   }else if(kind==="force"){
    s.ticks++;
+   log(s,f.alarm?"The gate breaks with a ringing crash.":"The gate breaks with a ringing crash. The bell chamber is alerted.",);
    f.alarm=true;
    rescue(s,"force");
-   log(s,"The gate breaks with a ringing crash. The bell chamber is alerted.",);
   }else if(kind==="ledger"){
    s.inventory.ledger=true;
    fact(s,"ledger","The ledger accounts for the missing caravan stores: flour, lamp oil and watch rations, signed over to Vark’s watch at the bell on credit nobody gave. Its last entry points to the Drowned Archive beyond the relay: the next destination.",);

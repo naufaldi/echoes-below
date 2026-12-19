@@ -96,6 +96,16 @@ test('the quiet way into the cell is shown only on a missed pick with the recove
   assert.ok(!storyPages(success).flatMap(p=>p.tags).some(t=>tagText(t).includes('Guard key')));
  }
 });
+test('breaking the gate shows the crash, then the alarm, then the courier and Oren; the key and the pick stay quiet (STORY_BIBLE §6)',()=>{
+ const crash='The gate breaks with a ringing crash.',alarm='The bell chamber is alerted.',courier='The rescued courier testifies that Vark is containing a dangerous force, not ringing the bell to summon an army.',oren='Oren trusts you more.';
+ const reach=(route:string[])=>route.reduce((s,a)=>applyAction(s,a,a==='disarm:hero'?()=>1:n=>n),make());
+ const told=(s:Save)=>storyPages(view(s)).map(p=>p.text).join(' ');
+ const quiet=reach(['enter','ledge','offer','prison']);assert.ok(!quiet.flags.alarm);
+ assert.equal(told(applyAction(quiet,'force',n=>n)),[crash,alarm,courier,oren].join(' '));
+ for(const id of ['unlock','pick']){const text=told(applyAction(quiet,id,n=>n));assert.ok(text.startsWith(courier),text);assert.doesNotMatch(text,/crash|alerted/);}
+ const loud=reach(['enter','inspect:hero','disarm:hero','quick','offer','prison']);assert.ok(loud.flags.alarm);
+ assert.equal(told(applyAction(loud,'force',n=>n)),[crash,courier,oren].join(' '));
+});
 test('entering a room opens with its description, marked for the read-aloud page only when asked',()=>{
  const entered=view(applyAction(make(),'enter',()=>10));
  assert.equal(storyPages(entered,{readAloud:true})[0]!.text.length>0&&storyPages(entered,{readAloud:true})[0]!.readAloud,true);
