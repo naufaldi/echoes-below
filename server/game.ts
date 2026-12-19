@@ -123,7 +123,7 @@ const baseScenes:Record<SceneId,Scene>={
   objective:"Choose who will guard the seal and finish this adventure.",
   entities:[
   {id:"seal",name:"Resonance seal",kind:"seal",position:[0,1],description:"Quiet now, but still holding something below.",},
-  {id:"deeper-door",name:"Deeper door",kind:"door",position:[0,4],description:"The ledger points onward to the Drowned Archive.",},],},};
+  {id:"deeper-door",name:"Deeper door",kind:"door",position:[0,4],description:"Wet stone steps lead down past the open door. Cold air and the sound of moving water rise from below.",},],},};
 export function log(s:Save,text:string,speaker="dm",rolls:Roll[]=[],source:GameLog["source"]="rules",animation?:GameLog["animation"],actionKind?:GameLog["actionKind"],outcome?:Outcome,extra:Pick<GameLog,"levelUp"|"xp"|"questAward">={},){
  s.logs.push({id:randomUUID(),revision:s.revision+1,speaker,...(animation?{animation}:{}),...(actionKind?{actionKind}:{}),speakerName:speakerLabel({speaker,source},s.party,s.enemies),text,source,rolls,...(outcome?.prose?{prose:outcome.prose}:{}),...(outcome?.check?{check:outcome.check}:{}),...extra,});
  if(s.logs.length>250)s.logs.shift();
@@ -373,6 +373,7 @@ export function publicSave(s:Save):PublicSave{
   else if(flags[sceneId+':choice:1'])scene.resolution=1;
  }
  if(sceneId==='aftermath'&&flags.aftermathUnhurt)scene.description=UNHURT_AFTERMATH;
+ if(sceneId==='aftermath'&&s.inventory.ledger)scene.entities.find(e=>e.id==='deeper-door')!.description='The ledger’s last entry points down these steps to the Drowned Archive.';
  if(s.tactical&&sceneId==='archive-3'){
   scene.bellIndex=bellIndexState(flags);
   scene.entities.push({id:'index-console',name:scene.bellIndex.solved?'Catalogue · name recovered':'Catalogue plates',kind:'clue',position:[-3,-2],description:'Three bronze plates preserve the librarian’s identity.'});
@@ -1034,7 +1035,8 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
   s.mode="complete";
   s.inventory.seal=kind==="secure";
   s.ending=kind==="secure"?"The Keepers of the Bell":"A Promise Shared";
-  log(s,kind==="secure"?"You secure the resonance seal. Mira studies the ledger while Oren checks on the survivors. Beneath your feet, the road to the Drowned Archive waits. The first adventure is complete.":"Scrit accepts the watch with both hands. “We will keep it quiet,” he promises. Your party turns toward the Drowned Archive, leaving a former enemy as the relay’s guardian. The first adventure is complete.",
+  const read=s.inventory.ledger;
+  log(s,kind==="secure"?(read?"You secure the resonance seal. Mira studies the ledger while Oren checks on the survivors. Beneath your feet, the road to the Drowned Archive waits.":"You secure the resonance seal. Mira listens at the deeper door for water far below while Oren checks on the survivors. Beneath your feet, the stairs lead down.")+" The first adventure is complete.":"Scrit accepts the watch with both hands. “We will keep it quiet,” he promises. "+(read?"Your party follows the ledger down to the Drowned Archive, leaving Scrit as guardian.":"Your party takes the stairs below, leaving a former enemy as the relay’s guardian.")+" The first adventure is complete.",
   "dm",[],"authored",);
   break;
  }
