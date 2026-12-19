@@ -49,6 +49,7 @@ export default function CreationScreen({openBook,chime,setChime,name,setName,cla
     <CompanionPicker value={companions} onChange={setCompanions}/>
     <RulesPicker value={rulesVersion} onChange={setRulesVersion}/>
     <AIModePicker value={aiMode} onChange={changeAIMode} sponsored={aiConfigured} connected={ownConnected}/>
+    <p className="rules-disclosure ai-mode-hint">The story, rules and dice are the same in every option. Live AI only adds extras; Settings shows what.</p>
    </div>}
   </div>
   <div className="creation-footer" aria-live="polite" aria-busy={!!busy}>
@@ -57,7 +58,7 @@ export default function CreationScreen({openBook,chime,setChime,name,setName,cla
     <button className="resume" disabled={!!busy} onClick={()=>resume(recent.id)}>Continue <span><span className="resume-name">{recent.name}</span> · {recent.sceneTitle}</span></button>
     {saves.length>1&&<details className="saved-adventures" onKeyDown={e=>{if(e.key==='Escape'){e.currentTarget.open=false;e.currentTarget.querySelector('summary')?.focus();}}}><summary>All adventures</summary><div>{saves.map(s=><button key={s.id} disabled={!!busy} onClick={()=>resume(s.id)}>{s.name}<small>{s.sceneTitle}{s.mode==='complete'?' · Complete':''}</small></button>)}</div></details>}
    </div>}
-   <p className="rules-note">{rulesVersion==='echo-v1'?'Echo rules':'Curated tactics'}<span>◆</span>{aiMode==='off'?'Free story mode':aiMode==='personal'&&ownConnected?'Your OpenAI key':aiMode==='sponsored'&&aiConfigured?'Host dialogue':'Free story mode'}</p>
+   <p className="rules-note">{rulesVersion==='echo-v1'?'Echo rules':'Curated tactics'}<span>◆</span>{aiMode==='personal'&&ownConnected?'Live AI · your key':aiMode==='sponsored'&&aiConfigured?'Live AI · host’s allowance':'Live AI off'}</p>
   </div>
  </section>;
 }

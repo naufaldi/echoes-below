@@ -5,7 +5,7 @@ import {setReadAloud,useReadAloud} from './ReadingVoice';
 import type {AudioSettings as Levels} from './audio-cues';
 import {Dialog} from './Modal';
 import Credits from './Credits';
-import AIModePicker from './AIModePicker';
+import AIModePicker,{LiveAIExplainer,liveAIStatus} from './AIModePicker';
 import type {AIMode} from './ai-mode';
 import NarrativePassage,{useReveal} from './NarrativePassage';
 import {setReading,useReading} from './use-reading';
@@ -13,7 +13,7 @@ import type {ReadingPause,TextSize,TextSpeed} from './reading-settings';
 import type {Speaker} from '../shared/types';
 import './settings.css';
 
-// #68 Settings: reading first, then sound, then motion, then how to play, then the credits. Each choice applies at once and stays in this browser.
+// #68 Settings: reading first, then sound, then motion, then optional live AI, then the credits. Each choice applies at once and stays in this browser.
 /** One choice from a few, as a row of pills: a native radio group, so arrow keys move within it and Tab visits it once. */
 function Choice<T extends string>({label,hint,value,options,disabled,onChange}:{label:string;hint?:string;value:T;options:readonly (readonly [T,string])[];disabled?:boolean;onChange:(v:T)=>void}){
  const id=useId();
@@ -40,7 +40,7 @@ function SoundSettings({voiceMode,voice,onVoice}:{voiceMode:boolean;voice:boolea
   {slider('sfx','Sound effects','Dice, hits, footsteps, doors and buttons')}
   {voices&&slider('voice','Voice volume')}
   {hasNarrator&&<label className="toggle"><span>Read the story aloud<small>Hear the narrator and cast as you turn the page. Pause at any time.</small></span><input aria-label="Read the story aloud" type="checkbox" checked={read} onChange={e=>setReadAloud(e.target.checked)}/></label>}
-  {voiceMode&&<label className="toggle"><span>Speak AI dialogue automatically<small>AI-generated voices by OpenAI</small></span><input type="checkbox" checked={voice} onChange={e=>onVoice(e.target.checked)}/></label>}
+  {voiceMode&&<label className="toggle"><span>Speak live AI replies aloud<small>Generated voices by OpenAI</small></span><input type="checkbox" checked={voice} onChange={e=>onVoice(e.target.checked)}/></label>}
   <label className="toggle"><span>Mute all sound</span><input aria-label="Mute all sound" type="checkbox" checked={s.muted} onChange={e=>setAudioSettings({muted:e.target.checked})}/></label>
  </>;
 }
@@ -57,7 +57,7 @@ export interface SettingsProps{onClose:()=>void;
  debug?:ReactNode}
 export default function SettingsPanel({onClose,aiMode,onAIMode,sponsored,connected,aiReady,hosted,keyPanel,voice,onVoice,speaker,onSpeaker,reduced,onReduced,onGuide,debug}:SettingsProps){
  const r=useReading(),voiceMode=aiMode!=='off';
- const note=aiMode==='off'?'Free story mode: the whole adventure and every party conversation, with no key needed. More conversations open up as you explore.':aiMode==='personal'?connected?'Your own key pays for AI dialogue and voice this visit. OpenAI bills those charges; they are not measured here.':'Enter your key above to turn on AI dialogue and voice.':aiReady?'The host’s limited allowance pays for AI dialogue and voice.':'The host’s allowance is not available right now.';
+ const note=liveAIStatus(aiMode,{connected,ready:aiReady});
  return <Dialog labelledBy="settings-title" className="settings-panel" onClose={onClose} initial="#settings-title"><button className="close" aria-label="Close settings" onClick={onClose}>×</button><div className="eyebrow">MAKE YOURSELF AT HOME</div><h2 id="settings-title" tabIndex={-1}>Adventure settings</h2>
   <section className="settings-section" aria-labelledby="settings-reading"><h3 id="settings-reading">Reading</h3>
    <ReadingSample still={reduced}/>
@@ -69,10 +69,11 @@ export default function SettingsPanel({onClose,aiMode,onAIMode,sponsored,connect
   </section>
   <section className="settings-section" aria-labelledby="settings-sound"><h3 id="settings-sound">Sound</h3><SoundSettings voiceMode={voiceMode} voice={voice} onVoice={onVoice}/></section>
   <section className="settings-section" aria-labelledby="settings-motion"><h3 id="settings-motion">Motion</h3><label className="toggle"><span>Reduced motion<small>Gentler camera and movement</small></span><input type="checkbox" checked={reduced} onChange={e=>onReduced(e.target.checked)}/></label></section>
-  <section className="settings-section" aria-labelledby="settings-play"><h3 id="settings-play">Play mode</h3>
+  <section className="settings-section" aria-labelledby="settings-play"><h3 id="settings-play">Optional live AI</h3>
+   <LiveAIExplainer/>
    <AIModePicker value={aiMode} onChange={onAIMode} sponsored={sponsored} connected={connected} inSettings/>{keyPanel}
    {voiceMode&&<label className="toggle"><span>Talk to</span><select value={speaker} onChange={e=>onSpeaker(e.target.value as Speaker)}><option value="dm">Dungeon Master</option><option value="mira">Mira</option><option value="oren">Oren</option></select></label>}
-   <div className="settings-note">{note}{voiceMode&&<><br/>Voice input sends your spoken clip to OpenAI. Dialogue text also uses OpenAI.</>}<br/>{hosted?'Your adventure and conversations are kept online under a private device session. Keep this browser’s cookies to keep access. Your own API key is never included.':'Your adventure is kept on this computer.'}</div>
+   <div className="settings-note"><strong className="live-ai-now">{note}</strong>{voiceMode&&<><br/>Voice input sends your spoken clip to OpenAI. Dialogue text also uses OpenAI.</>}<br/>{hosted?'Your adventure and conversations are kept online under a private device session. Keep this browser’s cookies to keep access. Your own API key is never included.':'Your adventure is kept on this computer.'}</div>
   </section>
   <details className="settings-about"><summary>About & credits</summary><div className="credits"><Credits/> Asset authors, music and rules attribution.<br/>Echoes Below · Six-chapter expedition v0.2</div></details>
   {debug}
