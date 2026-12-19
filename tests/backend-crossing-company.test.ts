@@ -6,6 +6,28 @@ import type {Journey} from '../shared/journey.js';
 
 const start=()=>createSave({campaign:'seventh-chime',name:'Mira',classId:'scout',raceId:'elf',backgroundId:'delver',appearanceId:'moss'});
 const wheel=[-2.521,0,-1.814] as const;
+test('At the Belfry only companions who can help watch Kes, and each steps from their own place',()=>{
+ const site=applyAction(start(),'chime:go:belfry',()=>4),kes=[.712,.98,-2.474] as const;
+ const stage=(s:typeof site)=>{
+  const v=publicSave(s);
+  return crossingCompany(v.party,v.journey!,kes,false,v);
+ };
+ const before=stage(site);
+ assert.deepEqual(before.waiting.map(a=>a.id),['mira','oren']);
+ assert.notDeepEqual(before.waiting[0].position,before.waiting[1].position);
+ for(const ally of before.waiting){
+  const after=stage(applyAction(site,'chime:ask:'+ally.id,()=>4));
+  assert.equal(after.guide?.id,ally.id);
+  assert.deepEqual(after.enterFrom,ally.position);
+  assert.deepEqual(after.waiting.map(a=>a.position),before.waiting.filter(a=>a.id!==ally.id).map(a=>a.position));
+  assert.notDeepEqual(after.guide?.position,ally.position);
+  assert.deepEqual(after.hero.position,before.hero.position);
+  assert.deepEqual(after.host,before.host);
+  assert.deepEqual(after.guideFace,before.heroFace);
+ }
+ site.party[1].hp=0;
+ assert.deepEqual(stage(site).waiting.map(a=>a.id),['oren']);
+});
 for(const id of ['mira','oren'] as const)test(`The hero keeps their place when ${id} steps in at the sorting wheel`,()=>{
  const post=applyAction(start(),'chime:go:post',()=>4);
  const view=publicSave(post),before=crossingCompany(view.party,view.journey!,wheel,false);

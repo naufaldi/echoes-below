@@ -33,7 +33,7 @@ export function ChimeJournal({journey:j}:{journey:Journey}){
 }
 
 /** One page per decision. Only actions in the current server response get shortcuts or odds. */
-export default function ChimeEncounter({save,journey:j,enabled,busy,speaking,onChoose,onJournal}:{save:PublicSave;journey:Journey;enabled:boolean;busy:boolean;speaking:boolean;onChoose:Choose;onJournal:()=>void}){
+export default function ChimeEncounter({save,journey:j,waitingForGuide,enabled,busy,speaking,onChoose,onJournal}:{save:PublicSave;journey:Journey;waitingForGuide?:Journey['voice'];enabled:boolean;busy:boolean;speaking:boolean;onChoose:Choose;onJournal:()=>void}){
  const page=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null);
  const {scene,party,actions}=save,stage=j.stage,last=save.logs.at(-1),check=(stage==='result'||stage==='setback')?last?.check:undefined;
  const outcome=stage==='result'?j.history.at(-1)?.result:undefined;
@@ -41,7 +41,8 @@ export default function ChimeEncounter({save,journey:j,enabled,busy,speaking,onC
  const player=useReadingVoice([
   ...(!j.guide||!j.voice?[{text:scene.description}]:[]),
   ...(j.voice?[{text:j.voice.text,role:j.voice.who}]:[]),
- ],enabled&&!busy&&!speaking);
+ ],enabled&&!busy&&!speaking&&!waitingForGuide);
+ const line=waitingForGuide??j.voice;
  const rations=party.reduce((n,a)=>n+(!save.tactical?.actors[a.id]?.dead?a.rations:0),0);
  useEffect(()=>{page.current?.scrollTo(0,0);page.current?.closest('.app')?.scrollTo(0,0);heading.current?.focus({preventScroll:true});},[save.id,save.revision]);
  useEffect(()=>{
@@ -56,11 +57,11 @@ export default function ChimeEncounter({save,journey:j,enabled,busy,speaking,onC
  },[actions,enabled,onChoose]);
  return <section ref={page} className="chime-page" aria-labelledby="chime-title" data-stage={stage} aria-busy={busy}>
   <article>
-   <div className="chime-kicker"><BellMark/>{j.guest?.name??label[stage]}{stage==='fork'?' '+numeral[j.chapter-1]:''}<Flourish/><ReadControl player={player}/></div>
+   <div className="chime-kicker"><BellMark/>{j.guest?.name??label[stage]}{stage==='fork'?' '+numeral[j.chapter-1]:''}<Flourish/>{!waitingForGuide&&<ReadControl player={player}/>}</div>
    <h1 id="chime-title" tabIndex={-1}>{scene.title}</h1>
    {check&&<p className="chime-roll" data-passed={check.success}>{check.success?'Success':'Miss'} · {check.natural} {signed(check.modifier)} = {check.total} vs DC {check.dc}</p>}
    <p className="chime-scene">{scene.description}</p>
-   {j.voice&&<blockquote>{j.voice.text}<cite>{j.voice.who}</cite></blockquote>}
+   {line&&<blockquote aria-live={j.location==='belfry'?'polite':undefined}>{line.text}<cite>{line.who}</cite></blockquote>}
    {outcome&&<p className="chime-earned">{resultText[outcome]}{j.guide?' · '+(j.guide==='mira'?'Mira':'Oren')+' trusts you more':''}</p>}
    {stage!=='result'&&<p className="chime-call">{scene.objective}</p>}
    <div className="chime-choices" role="group" aria-label="Choose your path">

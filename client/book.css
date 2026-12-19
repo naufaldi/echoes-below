@@ -1,6 +1,15 @@
 /* The story is the foreground. Leave a clear stage for the cast beside each choice. */
 .app[data-crossing] {--page-width:clamp(494px,43vw,728px);background:var(--ui-background);min-height:0}
 .app[data-crossing] .world {right:var(--page-width);cursor:grab}
+.app[data-crossing] .modal-backdrop.rescue-confirm {
+ padding-left:calc(100% - var(--page-width) + 24px);
+ background:linear-gradient(90deg,#0309120a, #03091218 calc(100% - var(--page-width)),#030912d9 calc(100% - var(--page-width)));
+}
+@media(max-width:820px){
+ .app[data-crossing]:has(.rescue-confirm) .world{position:fixed;z-index:4}
+ .app[data-crossing] .modal-backdrop.rescue-confirm{place-items:end center;padding:8px 12px 16px;background:linear-gradient(#03091208 var(--stage-height),#030912e8 var(--stage-height))}
+ .app[data-crossing] .rescue-confirm .modal.confirm{width:460px;max-height:max(40dvh,calc(100dvh - var(--stage-height) - 28px))}
+}
 .app[data-crossing] .vignette {right:var(--page-width);background:linear-gradient(0deg,#040815a8,transparent 20%,transparent 78%,#040815a8),linear-gradient(270deg,#091422a8,transparent 15%)}
 .chime-page {
  position:absolute;inset:66px 0 0 auto;width:var(--page-width);display:flex;flex-direction:column;

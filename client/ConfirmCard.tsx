@@ -23,7 +23,9 @@ export default function ConfirmCard({pending,save,busy,instantConfirm,lock,confi
  if(!pending)return null;
  const strong=confirmationFor(pending)==='strong',copy=confirmationCopy(pending,save?.actions),check=pending.check,odds=oddsFor(check),breakdown=check?checkBreakdown(check):[],attack=check?.attribute==='attack',note=check&&!attack?(save?.party.some(m=>pending.id.endsWith(':'+m.id))?'One try each. The roll stands.':'One try. The roll stands.'):'';
  const decision=decisionNote(pending);
- const body=<><h2 id="confirm-title">{pending.label}</h2>{copy.text&&<p>{copy.text}</p>}
+ const rescue=save?.journey?.location==='belfry'&&pending.id.startsWith('chime:ask:');
+ const part=rescue?(pending.id.endsWith(':mira')?'Mira will look for a safe foothold near Kes. ':'Oren will anchor the rope for Kes. '):'';
+ const body=<><h2 id="confirm-title">{pending.label}</h2>{copy.text&&<p>{part}{copy.text}</p>}
   {decision&&<div className="decision-note" id="decision-note">
    <svg aria-hidden="true" viewBox="0 0 28 30" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
     <path d="M14 22v-4C14 11 5 14 5 6V4M1 8l4-4 4 4M14 18c0-7 9-4 9-12V4m-4 4 4-4 4 4"/><path d="m14 22 3 3-3 3-3-3z"/>
@@ -36,6 +38,6 @@ export default function ConfirmCard({pending,save,busy,instantConfirm,lock,confi
    <GameButton onClick={reconsider} disabled={!!busy}>{decision?.back??(pending.kind==='quest'?'Keep quest':'Go back')}</GameButton>
    <GameButton className="primary" aria-describedby={decision?'decision-note':undefined} disabled={!!busy} onClick={()=>void confirm()} autoFocus>{busy?'Resolving…':check?'Roll':decision?.accept??(pending.kind==='quest'?'Leave aside':'Go on')}</GameButton>
   </div></>;
-  return strong?<Dialog key={pending.id} className={instantConfirm?'confirm instant':'confirm'} labelledBy="confirm-title" initial=".primary" onClose={()=>{if(!lock.current)reconsider();}}>{body}</Dialog>:<section key={pending.id} ref={confirmPop} className="confirm-pop" data-instant={instantConfirm||undefined} role="dialog" aria-labelledby="confirm-title">{body}</section>;
+  return strong?<Dialog backdrop={rescue?'modal-backdrop rescue-confirm':undefined} key={pending.id} className={instantConfirm?'confirm instant':'confirm'} labelledBy="confirm-title" initial=".primary" onClose={()=>{if(!lock.current)reconsider();}}>{body}</Dialog>:<section key={pending.id} ref={confirmPop} className="confirm-pop" data-instant={instantConfirm||undefined} role="dialog" aria-labelledby="confirm-title">{body}</section>;
 
 }
