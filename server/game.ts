@@ -344,9 +344,9 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
   a.push(opt("bell","Enter the bell chamber",f.rescued?"Take the courier’s testimony to Vark.":closes("Leave the courier behind and confront Vark.",["the courier’s testimony and any negotiated seal transfer with Vark",...openingQuestLoss(s)]),"move","bell",undefined,undefined,undefined,!f.rescued,),);
   break;
   case"bell":{
-   const parley=h.hp>0&&f.rescued&&f.sealKnowledge?["the negotiated seal transfer"]:[];
+   const parley=h.hp>0&&f.rescued&&f.sealKnowledge&&!varkTalksClosed(f)?["the negotiated seal transfer"]:[];
    a.push(opt("fight","Fight Vark",closes("Begin combat. Alarm may have brought reinforcements.",parley),"attack","vark",undefined,undefined,undefined,true,),);
-   if(h.hp>0&&f.rescued&&f.sealKnowledge)a.push(opt("negotiate","Negotiate a seal transfer",`Present the courier’s testimony and the evidence about the seal. Presence DC${parleyDC(s)}; failure begins combat.`,"persuade","vark","hero",parleyDC(s),"presence",true,),);
+   if(parley.length)a.push(opt("negotiate","Negotiate a seal transfer",`Present the courier’s testimony and the evidence about the seal. Presence DC${parleyDC(s)}; failure begins combat and ends the talks.`,"persuade","vark","hero",parleyDC(s),"presence",true,),);
    if(f.maintenance)a.push(opt("maintenance","Use the maintenance entrance",closes("Begin combat with advantage on party initiative. No surprise damage.",parley),"move","maintenance",undefined,undefined,undefined,true,),);
    break;
   }case"aftermath":
@@ -356,6 +356,8 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
  }
  return a;
 }
+/** NAU-482: once the party has failed a negotiation, fought Vark or used the maintenance entrance, the same testimony cannot reopen the talks. */
+const varkTalksClosed=(f:Save['flags'])=>!f.negotiated&&!!(f['vark:negotiate']||f['vark:fight']||f['vark:maintenance']);
 function movementAnchors(s:Save):[string,[number,number],string][]{
  const entries:[string,[number,number],string][]=[["exit",[0,-3],"Move to the exit"],["center",[0,0],"Move to the center"],["left",[-2,0],"Move left"],["right",[2,0],"Move right"],];
  for(const e of s.enemies.filter((x)=>x.hp>0))entries.push([e.id,[e.position[0],e.position[1]-1.2],`Approach ${e.name}`,]);
@@ -1008,7 +1010,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
   // #66: which approach to Vark the party took, for the chapter recap. Older saves lack it.
   f[`vark:${kind}`]=true;
   if(kind==="negotiate"){
-   if(check(s,dice,h,"presence",parleyDC(s),"persuade","Negotiate the seal transfer",{pass:SEAL_TRANSFER,fail:"Vark refuses the bargain. Weapons come up."},)){
+   if(check(s,dice,h,"presence",parleyDC(s),"persuade","Negotiate the seal transfer",{pass:SEAL_TRANSFER,fail:"Vark refuses the bargain and will not hear it again. Weapons come up."},)){
     f.negotiated=true;
     trust(s,"oren","vark");
     log(s,SEAL_TRANSFER,"dm",[],"authored",);
