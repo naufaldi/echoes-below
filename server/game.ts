@@ -130,8 +130,11 @@ export function log(s:Save,text:string,speaker="dm",rolls:Roll[]=[],source:GameL
  if(animation||rolls.length||(/moves|guards|aims|runs|restores/.test(text)&&chimeStage(s)==='road'))present(s,speaker);
 }
 /** Plays the newest log line as a playback step. */
-function present(s:Save,speaker:string){
- s.presentation?.push({...(s.tactical?{tactical:structuredClone(s.tactical)}:{}),mode:s.mode,turn:structuredClone(s.turn),actorId:speaker,sceneId:s.sceneId,party:structuredClone(s.party),enemies:structuredClone(s.enemies),log:structuredClone(s.logs.at(-1)!)});
+function present(s:Save,speaker:string,anchor?:[number,number]){
+ if(!s.presentation)return;
+ const party=structuredClone(s.party);
+ if(anchor)placeExplorationParty({party},party.find(a=>a.hp>0)??party[0],anchor);
+ s.presentation.push({...(s.tactical?{tactical:structuredClone(s.tactical)}:{}),mode:s.mode,turn:structuredClone(s.turn),actorId:speaker,sceneId:s.sceneId,party,enemies:structuredClone(s.enemies),log:structuredClone(s.logs.at(-1)!)});
 }
 /** Mira's search and Oren's promise, said once where the party first gathers at the cart: Classic at creation, the Chime on arriving from crossing I. */
 const PARTY_PROMISES=[["mira","“My brother travelled with these caravans,” Mira says. “I would like to find more than his footprints.”"],["oren","“We bring back everyone we can,” Oren answers. “That is the promise I can keep.”"]] as const;
@@ -177,7 +180,7 @@ export const checkPhrase=(skill:string)=>`${/^[aeiou]/i.test(skill)?'An':'A'} ${
 export function rationLoss(s:Save,cost:number){ return['approach','hall','cookfire'].includes(s.sceneId)&&s.party.reduce((n,a)=>n+a.rations,0)-cost<1?scritLoss(s):[]; }
 // Keep a broad triangle within the authored approach area. Tactical cells are
 // deliberately untouched: combat establishes its own formation on entry.
-function placeExplorationParty(s:Save,leader:Actor,anchor:[number,number]){
+function placeExplorationParty(s:Pick<Save,'party'>,leader:Actor,anchor:[number,number]){
  leader.position=[...anchor];
  let follower=0;
  for(const member of s.party){ if(member.id===leader.id)continue; const side=follower++===0?-1:1; member.position=[Math.max(-3,Math.min(3,anchor[0]+side*1.4)),anchor[1]-1.4]; }
@@ -347,7 +350,7 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
    const parley=h.hp>0&&f.rescued&&f.sealKnowledge&&!varkTalksClosed(f)?["the negotiated seal transfer"]:[],missing=[...(f.rescued?[]:["the courier’s word"]),...(f.sealKnowledge?[]:["proof of what the seal holds"])];
    a.push(opt("fight","Fight Vark",closes((h.hp>0&&missing.length&&!varkTalksClosed(f)?`Vark will not hear terms without ${missing.join(" and ")}. `:"")+"Begin combat. Alarm may have brought reinforcements.",parley),"attack","vark",undefined,undefined,undefined,true,),);
    if(parley.length)a.push(opt("negotiate","Negotiate a seal transfer",`Present the courier’s testimony and the evidence about the seal. Presence DC${parleyDC(s)}; failure begins combat and ends the talks.`,"persuade","vark","hero",parleyDC(s),"presence",true,),);
-   if(f.maintenance)a.push(opt("maintenance","Use the maintenance entrance",closes("Begin combat with advantage on party initiative. No surprise damage.",parley),"move","maintenance",undefined,undefined,undefined,true,),);
+   if(f.maintenance)a.push(opt("maintenance","Use the maintenance entrance",closes("The diagram shows a passage from the threshold along the west wall. Begin combat with advantage on party initiative. No surprise damage.",parley),"move","maintenance",undefined,undefined,undefined,true,),);
    break;
   }case"aftermath":
   a.push(opt("secure","Secure the seal",closes("Keep the seal under your party’s protection. Finish the opening adventure.",f.fed?["leaving Scrit as the seal’s guardian"]:[]),"interact","seal",undefined,undefined,undefined,!!f.fed,),);
@@ -1029,7 +1032,13 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     log(s,SEAL_TRANSFER,"dm",[],"authored",);
     enterScene(s,"aftermath");
    }else startCombat(s,dice);
-  }else startCombat(s,dice,kind==="maintenance");
+  }else{
+   if(kind==="maintenance"){
+    log(s,"You step back over the threshold and slip behind the gears in the west wall. As you file out on the sentry’s flank, he wheels to face you.","dm",[],"authored");
+    present(s,"dm",[-1.8,.5]);
+   }
+   startCombat(s,dice,kind==="maintenance");
+  }
   break;
   case"aftermath":
   s.mode="complete";
