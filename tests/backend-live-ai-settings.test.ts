@@ -17,11 +17,11 @@ test('with live AI off, Settings says the whole story is free and what live AI w
  assert.match(page,/Every chapter, ending and party conversation, and the narrator reading the story aloud, is free with no key/);
  assert.match(page,/never unlocks story or a different path/);
  assert.match(page,/“Can I distract the guard\?”/);
- assert.match(page,/closest choice already on the page is offered for you to confirm/);
+ assert.match(page,/if a matching choice is already on the page, it is offered for you to confirm/);
  assert.match(page,/questions to Mira, Oren or the Dungeon Master/);
  assert.match(page,/generated voice/);
- assert.match(page,/companions choosing among their allowed moves in fights/);
- assert.match(page,/Never changes Dice, rules and outcomes\. Live AI can’t roll, grant items, change facts or open new paths\./);
+ assert.match(page,/companions choosing among their allowed moves in fights, which sends requests on its own/);
+ assert.match(page,/Never changes The game rolls every die and applies the rules to settle every outcome\. Live AI can’t roll, grant items, change facts or open new paths\./);
  assert.match(page,/Who pays for live AI/);
  assert.match(page,/Now: live AI is off\. Nothing is charged\./);
  assert.doesNotMatch(page,/new story branches|unlock(s)? (more|extra) story|different play ?style/i);
@@ -31,14 +31,14 @@ test('the host option says why it is unavailable, and says who pays once it is o
  const off=await settings('off');
  assert.match(off,/Not offered here: the host hasn’t turned it on\./);
  const on=await settings('sponsored',{sponsored:true,aiReady:true});
- assert.match(on,/The host pays from a small shared allowance\. No key needed\./);
- assert.match(on,/Now: live AI is on and the host’s allowance pays, until its shared limit is reached\./);
+ assert.match(on,/The host pays from a small shared allowance, fight requests included\. No key needed\./);
+ assert.match(on,/Now: live AI is on and the host’s allowance pays, fight requests included, until its shared limit is reached\./);
 });
 
 test('with my own key, Settings says nothing runs until it connects, then that my key pays, including requests fights send on their own',async()=>{
  const waiting=await settings('personal');
  assert.match(waiting,/Now: live AI stays off until your key connects\./);
- assert.match(waiting,/OpenAI bills your account for each live AI request\. Enter your key below\./);
+ assert.match(waiting,/OpenAI bills your account for each live AI request, including ones fights send on their own\. Enter your key below\./);
  const connected=await settings('personal',{connected:true,aiReady:true});
  assert.match(connected,/Now: live AI is on and your key pays\. Fights also send requests on their own, so companions can pick their moves\. OpenAI bills these charges; they are not measured here\./);
  assert.match(connected,/Connected for this visit\./);
