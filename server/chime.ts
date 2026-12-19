@@ -1,7 +1,7 @@
 import {answerGuest,lessonHelp,meetingActions,projectMeeting,remembers,type PromiseMade} from './chime-guests.js';
 import {letterActions,letterHelp,postalHistory,deliverLetter,projectLetter,type PostState} from './chime-post.js';
 import {CROSSINGS,FIRST_ROAD,ORIGINS,PLEA,SITES} from './chime-story.js';
-import {closes,GameError,log,rationLoss,resolveOffered,sceneTitle,type Save} from './game.js';
+import {closes,GameError,log,partyPromises,rationLoss,resolveOffered,sceneTitle,type Save} from './game.js';
 import {rollD20,type Dice} from './rules.js';
 import {outcomeCheck} from './outcome.js';
 import {modifier,type Ability} from '../shared/curated-rules.js';
@@ -188,6 +188,7 @@ export function resolveChime(original:Save,id:string,dice:Dice,readRoom:(s:Save)
    delete c.current;
    const sent=c.visits.length===6&&c.visits.some(Boolean);if(sent)c.sent=s.revision+1;
    log(s,(sent?PLEA+' ':'')+readRoom(s),'dm',[],'authored');
+   if(c.visits.length===1)partyPromises(s);
   }else if(verb==='vow'){
    c.vow=arg as Vow;log(s,action.label+'.','hero',[],'authored');finish(s);
   }else if(cur&&verb==='ask'){

@@ -2,8 +2,9 @@ import {confirmationCopy} from '../client/confirmation.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,applyAction,publicSave,legalActions,type Save} from '../server/game.js';
+import {restoreCheckpoint} from '../server/restore-checkpoint.js';
 import {EXPEDITION} from '../shared/campaign.js';
-import type {GameLog,OutcomeCheck} from '../shared/types.js';
+import type {GameLog,OutcomeCheck,PublicSave} from '../shared/types.js';
 import {PAGE_CHARS,checkTag,combatLines,paginate,splitText,storyLines,storyPages,tagText,type StoryLine} from '../client/story-pages.js';
 
 const make=()=>createSave({name:'Aria',classId:'scout',backgroundId:'envoy',appearanceId:'moon',raceId:'elf'});
@@ -101,8 +102,47 @@ test('entering a room opens with its description, marked for the read-aloud page
  assert.ok(storyPages(entered,{readAloud:true})[0]!.text.startsWith(entered.scene.description.slice(0,40)));
  assert.ok(!storyPages(entered).some(p=>p.readAloud));
  // A new adventure has no entries yet: its first room is still a first entry.
- const fresh=view(make()),opening=storyPages(fresh,{readAloud:true});assert.equal(opening.map(p=>p.text).join(' '),fresh.scene.description);assert.ok(opening.every(p=>p.readAloud));
+ const fresh=view(make()),opening=storyPages(fresh,{readAloud:true}),room=opening.filter(p=>p.readAloud);assert.equal(room.map(p=>p.text).join(' '),fresh.scene.description);assert.deepEqual(opening.slice(room.length).map(p=>[p.name,!!p.readAloud]),[['Mira',false],['Oren',false]]);
  const talk=view(applyAction(make(),'checkin:mira',()=>1));assert.ok(!storyPages(talk,{readAloud:true}).some(p=>p.readAloud));
+});
+test('NAU-466: the party hears Mira\'s search and Oren\'s promise once at the cart, before any callback, in both campaigns',()=>{
+ const brother='My brother travelled with these caravans',promise='We bring back everyone we can';
+ const read=(v:PublicSave)=>storyPages(v,{readAloud:true});
+ const said=(v:PublicSave,text:string)=>read(v).filter(p=>p.text.includes(text)).map(p=>p.name);
+ const opening=(name:string,v:PublicSave)=>{
+  const text=read(v).map(p=>p.text).join(' ');
+  assert.ok(text.includes('Mira kneels beside a trail of bootprints. Oren tends a sheltered campfire.'),`${name}: ${text}`);
+  assert.ok(text.indexOf('Oren tends')<text.indexOf(brother)&&text.indexOf(brother)<text.indexOf(promise),`${name}: ${text}`);
+  assert.deepEqual(said(v,brother),['Mira'],name);assert.deepEqual(said(v,promise),['Oren'],name);
+  assert.deepEqual(read(JSON.parse(JSON.stringify(v))),read(v),`${name} reload`);
+ };
+ const classic=make();opening('classic',view(classic));
+ assert.ok(!read(view(classic)).some(p=>p.text.includes('Nell')));
+ assert.ok(!legalActions(classic).some(a=>a.id==='bond_begin:oren-promise'));
+ const next=view(applyAction(classic,'rest',()=>10));assert.equal(said(next,brother).length+said(next,promise).length,0,'classic next revision');
+ const chime={name:'Wren',classId:'scout' as const,raceId:'elf' as const,backgroundId:'delver' as const,appearanceId:'moon' as const,campaign:'seventh-chime' as const};
+ const go=(s:Save,id:string,n=20)=>applyAction(s,id,()=>n);
+ const arrivals:[string,Save][]=[
+  ['pass',go(createSave(chime),'chime:pass')],
+  ['oren guide',go(go(go(go(createSave(chime),'chime:go:belfry'),'chime:ask:oren'),'chime:roll'),'chime:return')],
+  ['post proof',go(go(go(createSave(chime),'chime:go:post'),'chime:proof'),'chime:return')],
+ ];
+ for(const [name,s] of arrivals){
+  assert.ok(!s.logs.some(l=>l.revision<s.revision&&(l.text.includes(brother)||l.text.includes(promise))),`${name}: said before the cart`);
+  opening(name,view(s));
+ }
+ const oren=arrivals[1]![1];
+ assert.ok(!legalActions(oren).some(a=>a.id.startsWith('bond_begin:')),'no callback can replace the promise before it is read');
+ const later=go(oren,'loot_cache');assert.ok(legalActions(later).some(a=>a.id==='bond_begin:oren-promise'),'early trust unlocks the callback once the promise has been heard');
+ assert.equal(said(view(later),promise).length,0);
+ const meet=legalActions(oren).find(a=>a.id.startsWith('chime:meet:'));assert.ok(meet,'a guest waits at the first camp');
+ const back=view(go(oren,meet!.id));assert.equal(said(back,brother).length+said(back,promise).length,0,'guest return');
+ assert.equal(oren.logs.filter(l=>l.text.includes(promise)).length,1);
+ const old=createSave(chime);old.logs.unshift(...classic.logs.map(l=>({...l,id:l.id+'-old'})));
+ const arrived=go(old,'chime:pass');opening('pre-change chime save',view(arrived));
+ assert.deepEqual(arrived.logs.filter(l=>l.text.includes(brother)||l.text.includes(promise)).map(l=>[l.speaker,l.revision]),[['mira',1],['oren',1]],'the journal holds one pair');
+ const played=applyAction(applyAction(make(),'checkin:mira',()=>10),'enter',()=>10),restored=view(restoreCheckpoint(JSON.stringify(played),{id:played.id}));
+ assert.equal(said(restored,brother).length+said(restored,promise).length,0,'a restored checkpoint does not replay the opening');
 });
 test('attack tags name the AC, the damage and a critical; combat lines carry the prose',()=>{
  const cast=view(make()),check:OutcomeCheck={kind:'attack',actorId:'mira',targetId:'x',skill:'attack',sides:20,natural:20,modifier:5,total:25,dc:13,success:true,critical:true};

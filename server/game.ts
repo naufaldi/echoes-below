@@ -133,12 +133,19 @@ export function log(s:Save,text:string,speaker="dm",rolls:Roll[]=[],source:GameL
 function present(s:Save,speaker:string){
  s.presentation?.push({...(s.tactical?{tactical:structuredClone(s.tactical)}:{}),mode:s.mode,turn:structuredClone(s.turn),actorId:speaker,sceneId:s.sceneId,party:structuredClone(s.party),enemies:structuredClone(s.enemies),log:structuredClone(s.logs.at(-1)!)});
 }
+/** Mira's search and Oren's promise, said once where the party first gathers at the cart: Classic at creation, the Chime on arriving from crossing I. */
+const PARTY_PROMISES=[["mira","“My brother travelled with these caravans,” Mira says. “I would like to find more than his footprints.”"],["oren","“We bring back everyone we can,” Oren answers. “That is the promise I can keep.”"]] as const;
+/** A Chime save made before the promises moved to the cart still holds them unread from creation; they are said again here, once. */
+export function partyPromises(s:Save){
+ s.logs=s.logs.filter(l=>!PARTY_PROMISES.some(([,text])=>l.text===text));
+ for(const [who,text] of PARTY_PROMISES)log(s,text,who,[],"authored");
+}
+const promisedNow=(s:Save)=>s.revision>0&&s.logs.some(l=>l.revision===s.revision&&l.text===PARTY_PROMISES[1][1]);
 export function createSave(input:CreateSaveRequest):Save{
  const now=new Date().toISOString();
  const s:Save={id:randomUUID(),name:input.name,revision:0,xp:0,level:1,schemaVersion:1,rulesVersion:"echo-v1",contentVersion:"briarwatch-1",mode:"explore",sceneId:"approach",party:[actor("hero",input.name,input.classId,input.backgroundId,input.appearanceId,),actor("mira","Mira",input.companions?.mira.classId??"scout","survivor",input.companions?.mira.appearanceId??"moss"),actor("oren","Oren",
   input.companions?.oren.classId??"guardian","envoy",input.companions?.oren.appearanceId??"ember"),],enemies:[],logs:[],facts:[],relationships:{mira:0,oren:0},ticks:0,turn:null,turnIndex:0,inventory:{guardKey:false,ledger:false,seal:false},ending:null,flags:{},attempts:[],checkpointIds:[],createdAt:now,updatedAt:now,};
- log(s,"“My brother travelled with these caravans,” Mira says. “I would like to find more than his footprints.”","mira",[],"authored",);
- log(s,"“We bring back everyone we can,” Oren answers. “That is the promise I can keep.”","oren",[],"authored",);
+ if(input.campaign!=='seventh-chime')partyPromises(s);
  s.party[0]!.raceId=input.raceId??"human";
  s.party[1]!.raceId=input.companions?.mira.raceId??"elf";
  s.party[2]!.raceId=input.companions?.oren.raceId??"dwarf";
@@ -249,7 +256,7 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
  }
  const safeForConversation=s.sceneId==='approach'||s.sceneId==='aftermath'||s.sceneId==='prison'&&f.rescued||!!f[`${s.sceneId}:resolved`];
  for(const story of COMPANION_STORIES){
-  if(safeForConversation&&s.relationships[story.speaker]>=story.threshold&&(!story.fact||s.facts.some(fact=>fact.id===story.fact))&&!f[`bond:${story.id}`]&&s.party.find(member=>member.id===story.speaker)!.hp>0)a.push(opt(`bond_begin:${story.id}`,story.title,`A private conversation with ${story.speaker==='mira'?'Mira':'Oren'}. Unlocked by trust and shared experiences.`,'interact',story.speaker));
+  if(safeForConversation&&!promisedNow(s)&&s.relationships[story.speaker]>=story.threshold&&(!story.fact||s.facts.some(fact=>fact.id===story.fact))&&!f[`bond:${story.id}`]&&s.party.find(member=>member.id===story.speaker)!.hp>0)a.push(opt(`bond_begin:${story.id}`,story.title,`A private conversation with ${story.speaker==='mira'?'Mira':'Oren'}. Unlocked by trust and shared experiences.`,'interact',story.speaker));
  }
  if(!expeditionRoom(s.sceneId)&&!f[`cache:${s.sceneId}`])a.push(opt('loot_cache','Search the forgotten chest','Recover one healing potion. Each room’s chest can be searched once.','inspect','cache'));
  for(const healer of s.party.filter((x)=>x.hp>0&&x.classId!=="scout"&&x.focus>0,))for(const target of s.party.filter((x)=>x.hp<x.maxHp))a.push(opt(`campheal:${healer.id}:${target.id}`,`${healer.name}: heal ${target.name}`,"Restore 1d6+2 health; uses one focus.","heal",target.id,healer.id,),);
