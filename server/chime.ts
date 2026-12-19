@@ -1,6 +1,6 @@
 import {answerGuest,lessonHelp,meetingActions,projectMeeting,remembers,type PromiseMade} from './chime-guests.js';
 import {letterActions,letterHelp,postalHistory,deliverLetter,projectLetter,type PostState} from './chime-post.js';
-import {CROSSINGS,FIRST_ROAD,ORIGINS,SITES} from './chime-story.js';
+import {CROSSINGS,FIRST_ROAD,ORIGINS,PLEA,SITES} from './chime-story.js';
 import {closes,GameError,log,rationLoss,resolveOffered,sceneTitle,type Save} from './game.js';
 import {rollD20,type Dice} from './rules.js';
 import {outcomeCheck} from './outcome.js';
@@ -14,8 +14,9 @@ type Current={site:ChimeSite;guide?:Guide}&({stage:'site'|'setback'}|{stage:'res
 type Vow='post'|'lamps'|'court'|'house'|'door'|'relay';
 /** A completed leg (or a deliberate pass) consumes one crossing. The main scene stays
  * parked at its entrance until the party returns, so no camp, XP or quest can fire twice.
- * `camp` marks that the party has spoken with Nell at the first camp, so the departure from crossing I is told once. */
-export interface ChimeState {visits:(Visit|null)[];current?:Current;post?:PostState;vow?:Vow;meeting?:'question'|'reply';promises?:PromiseMade[];camp?:true}
+ * `camp` marks that the party has spoken with Nell at the first camp, so the departure from crossing I is told once.
+ * `sent` is the revision that left the Return Post with the plea, so the stairs open with it on that page only. */
+export interface ChimeState {visits:(Visit|null)[];current?:Current;post?:PostState;vow?:Vow;meeting?:'question'|'reply';promises?:PromiseMade[];camp?:true;sent?:number}
 const rescues=(r:ChimeResult)=>r==='people'||r==='both';
 const records=(r:ChimeResult)=>r==='proof'||r==='both';
 function history(c:ChimeState):Journey['history']{
@@ -135,6 +136,7 @@ export function projectChime(s:Save,scene:Scene):Journey|undefined{
  if(pip)view.paperWing=pip.topic==='bond'?'map':'thread';
  if(stage==='road'){
   const first=c.visits[0];
+  if(s.sceneId===CROSSINGS[5].at&&c.sent===s.revision)scene.description=PLEA+' '+scene.description;
   if(s.sceneId===CROSSINGS[0].at&&c.visits.length){scene.description=c.camp?FIRST_ROAD.camp:[first?FIRST_ROAD.leave[first.site as 'belfry'|'post'][first.result]:FIRST_ROAD.passed,FIRST_ROAD.bell,first?FIRST_ROAD.lead:FIRST_ROAD.alone,FIRST_ROAD.cart].join(' ');scene.objective=FIRST_ROAD.objective;}
   return view;
  }
@@ -184,8 +186,8 @@ export function resolveChime(original:Save,id:string,dice:Dice,readRoom:(s:Save)
   }else if(verb==='return'||verb==='pass'){
    c.visits.push(cur?.stage==='result'?{site:cur.site,guide:cur.guide,result:cur.result}:null);
    delete c.current;
-   if(c.visits.length===6&&c.visits.some(Boolean))log(s,'You write the plea and lay the key on the letter. One chime. For an instant, you smell rain. The envelope is gone. A twin of the key sits in your palm.','dm',[],'authored');
-   log(s,readRoom(s),'dm',[],'authored');
+   const sent=c.visits.length===6&&c.visits.some(Boolean);if(sent)c.sent=s.revision+1;
+   log(s,(sent?PLEA+' ':'')+readRoom(s),'dm',[],'authored');
   }else if(verb==='vow'){
    c.vow=arg as Vow;log(s,action.label+'.','hero',[],'authored');finish(s);
   }else if(cur&&verb==='ask'){

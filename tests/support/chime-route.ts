@@ -3,7 +3,7 @@ import {EXPEDITION} from '../../shared/campaign.js';
 import {CURATED_RULES_VERSION} from '../../shared/curated-rules.js';
 import type {CreateSaveRequest} from '../../shared/types.js';
 
-type Path={side:0|1;plan:'people'|'proof'|'roll'|'pass';guide?:'mira'|'oren';campAnswer?:'bond'|'lesson';watch?:boolean;beforeRoom?:(save:Save,take:(id:string)=>void)=>void;afterRoom?:(save:Save,take:(id:string)=>void)=>void};
+type Path={side:0|1;plan:'people'|'proof'|'roll'|'pass';guide?:'mira'|'oren';campAnswer?:'bond'|'lesson';watch?:boolean;beforeRoom?:(save:Save,take:(id:string)=>void)=>void;afterRoom?:(save:Save,take:(id:string)=>void)=>void;until?:Save['sceneId']};
 /** No flags or rolls are injected into a save. Every step comes from the live command handler. */
 export function travel(input:CreateSaveRequest,path:Path,onVisit?:(save:Save)=>void){
  let s=createSave({...input,campaign:'seventh-chime'});
@@ -25,6 +25,7 @@ export function travel(input:CreateSaveRequest,path:Path,onVisit?:(save:Save)=>v
  const start=input.rulesVersion===CURATED_RULES_VERSION?['enter','counterweight:read','counterweight:pawl','counterweight:weight','counterweight:pin','quick']:['enter','ledge'];
  for(const id of [...start,'offer','prison','unlock','ledger','bell','negotiate','entrust','continue_campaign'])take(id);
  for(const room of EXPEDITION){
+  if(path.until===s.sceneId)return s;
   crossing();
   for(let n=0;n<12;n++){
    const advance=options().find(o=>o.id.startsWith('advance:'));if(!advance)break;

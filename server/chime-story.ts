@@ -27,6 +27,9 @@ export const FIRST_ROAD={
  objective:'Follow the bell into the abandoned relay.',
 };
 
+/** Leaving the Return Post after at least one detour: the hero sends the letter that opened Chapter I. */
+export const PLEA='You write the plea and lay the key on the letter. One chime. For an instant, you smell rain. The envelope is gone. A twin of the key sits in your palm.';
+
 export const ORIGINS:Record<BackgroundId,string>={
  delver:'You once chalked a way out for a crew under Briarwatch. A door you marked still opens in your dreams.',
  envoy:'You witnessed the last census. There was a blank line where a street should have been. You signed it anyway.',
