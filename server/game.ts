@@ -127,9 +127,11 @@ const baseScenes:Record<SceneId,Scene>={
 export function log(s:Save,text:string,speaker="dm",rolls:Roll[]=[],source:GameLog["source"]="rules",animation?:GameLog["animation"],actionKind?:GameLog["actionKind"],outcome?:Outcome,extra:Pick<GameLog,"levelUp"|"xp"|"questAward">={},){
  s.logs.push({id:randomUUID(),revision:s.revision+1,speaker,...(animation?{animation}:{}),...(actionKind?{actionKind}:{}),speakerName:speakerLabel({speaker,source},s.party,s.enemies),text,source,rolls,...(outcome?.prose?{prose:outcome.prose}:{}),...(outcome?.check?{check:outcome.check}:{}),...extra,});
  if(s.logs.length>250)s.logs.shift();
- if(s.presentation&&(animation||rolls.length||(/moves|guards|aims|runs|restores/.test(text)&&chimeStage(s)==='road'))){
-  s.presentation.push({...(s.tactical?{tactical:structuredClone(s.tactical)}:{}),mode:s.mode,turn:structuredClone(s.turn),actorId:speaker,sceneId:s.sceneId,party:structuredClone(s.party),enemies:structuredClone(s.enemies),log:structuredClone(s.logs.at(-1)!)});
- }
+ if(animation||rolls.length||(/moves|guards|aims|runs|restores/.test(text)&&chimeStage(s)==='road'))present(s,speaker);
+}
+/** Plays the newest log line as a playback step. */
+function present(s:Save,speaker:string){
+ s.presentation?.push({...(s.tactical?{tactical:structuredClone(s.tactical)}:{}),mode:s.mode,turn:structuredClone(s.turn),actorId:speaker,sceneId:s.sceneId,party:structuredClone(s.party),enemies:structuredClone(s.enemies),log:structuredClone(s.logs.at(-1)!)});
 }
 export function createSave(input:CreateSaveRequest):Save{
  const now=new Date().toISOString();
@@ -607,10 +609,16 @@ export function finishCheck(s:Save){
    s.flags.guardsDefeated=true;
    s.inventory.guardKey=true;
    log(s,"The guards fall. You recover a prison key. Scrit flees deeper into the relay.",);
-  }else{ log(s,"Vark falls to one knee. The seal is yours to protect."); enterScene(s,"aftermath"); }
+  }else{ sealHandoff(s); enterScene(s,"aftermath"); }
   return true;
  }
  return false;
+}
+/** STORY_BIBLE A-2: whoever still stands takes the brace's weight on the story page. It names no last enemy, Vark's fate or the seal's keeper. */
+function sealHandoff(s:Save){
+ const holder=s.party.find((a)=>a.id==="hero"&&a.hp>0)??s.party.find((a)=>a.hp>0)!;
+ log(s,`No one is holding the brace now, and the ring beneath the bell starts to lift. ${holder.id==="hero"?"You set both hands on the brace and take its weight.":`${holder.name} sets both hands on the brace and takes its weight.`} The hum under the floor sinks back into the stone.`,holder.id,[],"authored");
+ present(s,holder.id);
 }
 function nextTurn(s:Save){
  if(!s.turn)return;
