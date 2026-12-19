@@ -32,7 +32,7 @@ The production build emits `dist/client`, `dist/server/index.js`, and Sites meta
 
 ## Design and credits
 
-[PRD](docs/PRD.md), [RFC](docs/RFC.md), [goal prompt](docs/GOAL_PROMPT.md), [asset audit](docs/ASSETS.md).
+[PRD](docs/PRD.md), [story bible](docs/STORY_BIBLE.md), [RFC](docs/RFC.md), [goal prompt](docs/GOAL_PROMPT.md), [asset audit](docs/ASSETS.md).
 
 The web game uses the [Echoes Below cast](public/assets/cast-v1/manifest.json) by default. The 59 animated characters include all 16 hero combinations, Mira, Oren, townspeople and enemies. Another 35 models supply the scenery. The team created the collection with Tripo 3D and finished the game models in Blender and Three.js. **Meet the cast** lets you turn a model, inspect poses and hear its story. In Chapter I, follow either detour and ask Nell about her satchel at camp to meet Pip, a folded paper wren made in Three.js.
 

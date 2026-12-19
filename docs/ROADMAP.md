@@ -1,7 +1,7 @@
 # Echoes Below — v1.0 roadmap: light novel × D&D × dungeon
 
 Status: accepted on 27 October 2026. The owner asked for a grill session with recommended answers and accepted the recommendations by default. Each decision below can still be overridden; change it here and in the matching issue.
-Owner: Naufaldi. Parent: [PRD](PRD.md). Characters: [CHARACTERS.md](CHARACTERS.md). Tracking issue: #71.
+Owner: Naufaldi. Parent: [PRD](PRD.md). Characters: [CHARACTERS.md](CHARACTERS.md). Story and lore: [STORY_BIBLE.md](STORY_BIBLE.md). Tracking issue: #71.
 
 ## 1. What the game is
 
