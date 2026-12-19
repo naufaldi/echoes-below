@@ -4,6 +4,7 @@ import {promisedTrust} from './chime-guests.js';
 import {chimeEpilogues} from './chime-endings.js';
 import type {Save} from './game.js';
 import type {CampaignRecap,EndingId} from '../shared/endings.js';
+import {COMPANION_STORIES} from '../shared/companion-stories.js';
 
 /** Derived from flags every Release 1 save already records; nothing here is persisted. */
 export interface PlaystyleLedger {mercy:number;force:number;stance:'mercy'|'force';mira:number;oren:number;companion:Companion;scrit:'guardian'|'friend'|'scattered'|'stranger';}
@@ -89,6 +90,11 @@ export function playstyleLedger(s:Save,before?:string):PlaystyleLedger{
  const oren=promisedTrust(s,rooms,'oren')+guides.filter(v=>v?.guide==='oren').length+OREN_TRUST.filter(k=>f[`trust:${k}`]).length+earned(f,rooms,'oren');
  const scrit=f.guardsDefeated?'scattered':f.fed?(chapterOneDone(s)&&!s.inventory.seal?'guardian':'friend'):'stranger';
  return {mercy,force,stance:force>mercy?'force':'mercy',mira,oren,companion:oren>mira?'oren':'mira',scrit};
+}
+/** NAU-471: the trust a companion's private conversations open on. The whole run's ledger plus conversations already answered, never below what an older save recorded. */
+export function companionTrust(s:Save):Record<Companion,number>{
+ const l=playstyleLedger(s),answered=(who:Companion)=>COMPANION_STORIES.filter(story=>story.speaker===who&&s.flags[`bond:${story.id}`]).length;
+ return {mira:Math.max(s.relationships.mira,l.mira+answered('mira')),oren:Math.max(s.relationships.oren,l.oren+answered('oren'))};
 }
 const scritAlly=(l:PlaystyleLedger)=>l.scrit==='guardian'||l.scrit==='friend';
 const axisVariant=(axis:Axis,l:PlaystyleLedger):ForkVariant=>axis==='stance'?l.stance:axis==='companion'?l.companion:scritAlly(l)?'ally':'wary';

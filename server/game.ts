@@ -21,7 +21,7 @@ import {logisticsFor,logisticsActions,applyLogistics,grantLogisticsLoot} from'./
 import {makeCharacter,restoreClassResources,classResources} from'../shared/curated-rules.js';
 import {projectTactical,initializeTactical,startTacticalCombat,tacticalActions,applyTactical,tacticalProposal} from'./tactical.js';
 import {CAMPAIGN_CONSEQUENCES,availableConsequences,campaignEffects} from'./campaign-consequences.js';
-import {playedRoom,projectFork,endingText,campaignRecap} from'./playstyle.js';
+import {playedRoom,projectFork,endingText,campaignRecap,companionTrust,CHOICE_TRUST} from'./playstyle.js';
 import {evidenceX,projectObjective,roomHeading} from './room-objectives.js';
 import {meetingActions,placeGuest,roomGuest} from './chime-guests.js';
 import {offeredLetter} from './chime-post.js';
@@ -255,8 +255,9 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
   return a;
  }
  const safeForConversation=s.sceneId==='approach'||s.sceneId==='aftermath'||s.sceneId==='prison'&&f.rescued||!!f[`${s.sceneId}:resolved`];
+ const trust=safeForConversation?companionTrust(s):s.relationships;
  for(const story of COMPANION_STORIES){
-  if(safeForConversation&&!promisedNow(s)&&s.relationships[story.speaker]>=story.threshold&&(!story.fact||s.facts.some(fact=>fact.id===story.fact))&&!f[`bond:${story.id}`]&&s.party.find(member=>member.id===story.speaker)!.hp>0)a.push(opt(`bond_begin:${story.id}`,story.title,`A private conversation with ${story.speaker==='mira'?'Mira':'Oren'}. Unlocked by trust and shared experiences.`,'interact',story.speaker));
+  if(safeForConversation&&!promisedNow(s)&&trust[story.speaker]>=story.threshold&&(!story.fact||s.facts.some(fact=>fact.id===story.fact))&&!f[`bond:${story.id}`]&&s.party.find(member=>member.id===story.speaker)!.hp>0)a.push(opt(`bond_begin:${story.id}`,story.title,`A private conversation with ${story.speaker==='mira'?'Mira':'Oren'}. Unlocked by trust and shared experiences.`,'interact',story.speaker));
  }
  if(!expeditionRoom(s.sceneId)&&!f[`cache:${s.sceneId}`])a.push(opt('loot_cache','Search the forgotten chest','Recover one healing potion. Each room’s chest can be searched once.','inspect','cache'));
  for(const healer of s.party.filter((x)=>x.hp>0&&x.classId!=="scout"&&x.focus>0,))for(const target of s.party.filter((x)=>x.hp<x.maxHp))a.push(opt(`campheal:${healer.id}:${target.id}`,`${healer.name}: heal ${target.name}`,"Restore 1d6+2 health; uses one focus.","heal",target.id,healer.id,),);
@@ -437,7 +438,7 @@ export function publicSave(s:Save):PublicSave{
  if(sceneId==='archive-8'&&s.mode==='explore'&&!scene.entities.some(e=>e.id==='ally:ferry-return'||e.id==='side:ferry-return')){
   scene.entities.push({id:'archive-boatman',name:'The ferryman',kind:'npc',modelClassId:'scout',position:[-1.815,3.692],description:'He holds the boat steady by the last post, listening to the stone.'});
  }
- return{...structuredClone(visible),tacticalProposal:tacticalProposal(s),...(s.tactical?{logistics:structuredClone(logisticsFor(s)),quests:questProgress(s)}:{}),scene,...(journey?{journey}:{}),...(recap?{recap}:{}),...(chapters?.length?{chapterRecaps:chapters}:{}),actions:legalActions(s),checkpoints:checkpointIds,};
+ return{...structuredClone(visible),relationships:companionTrust(s),tacticalProposal:tacticalProposal(s),...(s.tactical?{logistics:structuredClone(logisticsFor(s)),quests:questProgress(s)}:{}),scene,...(journey?{journey}:{}),...(recap?{recap}:{}),...(chapters?.length?{chapterRecaps:chapters}:{}),actions:legalActions(s),checkpoints:checkpointIds,};
 }
 export function fact(s:Save,id:string,text:string){
  if(!s.facts.some((x)=>x.id===id)){
@@ -847,7 +848,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     fact(s,`decision:${prefix}`,choice===0&&inkPrepared(s)?INK_RESCUE:choice===0&&infirmaryPrepared(s)?PREPARED_RESCUE:room.outcomes[choice]);
     awardExperience(s,`room:${prefix}`);
     if(choice===0&&!f[`xp:encounter:${prefix}`]&&(!s.tactical||CURATED_ENCOUNTERS[prefix]))awardExperience(s,`resolution:${prefix}`);
-    s.relationships[choice===0?'mira':'oren']=Math.min(20,s.relationships[choice===0?'mira':'oren']+1);
+    const won=CHOICE_TRUST[prefix]?.[choice];if(won)s.relationships[won]=Math.min(20,s.relationships[won]+1);
    }else{
     const r=damageRoll(dice,6,0,'Setback');
     roller.hp=Math.max(1,roller.hp-r.total);
