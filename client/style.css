@@ -299,7 +299,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer}
 /* Playback: the die badge leads the tag row; initiative is one row of chips. */
 .story-box .roll-badge{flex:none;corner-shape:bevel;font-family:var(--font-ui);display:grid;place-items:center;width:28px;height:28px;border:1px solid var(--gold);border-radius:6px;background:var(--surface-2);font:500 var(--fs-xl) var(--font-ui);font-variant-numeric:lining-nums tabular-nums;color:var(--gold-strong);text-shadow:0 2px 8px var(--shadow-deep)}.story-box .roll-badge.revealed{animation:die-reveal 300ms var(--ease-out)}
 @keyframes die-reveal{from{transform:scale(1.25);opacity:.3}}
-.initiative-order{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.initiative-order li{display:flex;align-items:baseline;gap:7px;padding:2px 9px;border:1px solid var(--border-subtle);border-radius:4px;corner-shape:bevel;font-size:var(--fs-sm)}.initiative-order li b{font-size:var(--fs-lg);color:var(--gold-strong)}
+.initiative-order{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px}.initiative-order li{display:flex;align-items:baseline;gap:7px;padding:2px 9px;border:1px solid var(--border-subtle);border-radius:4px;corner-shape:bevel;font-size:var(--fs-sm)}.initiative-order li b{font-size:var(--fs-lg);color:var(--gold-strong)}.initiative-order .initiative-edge{font-size:var(--fs-xs);color:var(--text-secondary);letter-spacing:.04em;text-transform:uppercase}
 @media(max-width:760px){.story-box{width:280px}}
 
 /* Initiative strip: the combat turn order across the top of the stage. */
