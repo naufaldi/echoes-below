@@ -155,7 +155,7 @@ function addTag(tags:TagPart[][],tag:TagPart[]){
 export function storyPages(save:PublicSave,{readAloud=false,budget=PAGE_CHARS}:{readAloud?:boolean;budget?:number}={}):StoryPage[]{
  // With nothing to show (a new adventure, or a revision of absorbed lines only) the room's description stands in, so there is always a page.
  const lines=storyLines(narrationEntries(save),save);if(!lines.length)lines.push({key:`${save.scene.id}:description`,voice:'narrator',speakerId:null,name:null,text:save.scene.description,tag:null});
- if(save.revision===0)lines.push(...storyLines(save.logs.filter(l=>l.revision===0&&l.source==='authored'&&(l.speaker==='mira'||l.speaker==='oren')),save));
+ if(save.revision===0&&save.logs.length===2&&save.logs.every(l=>l.revision===0&&l.source==='authored'&&(l.speaker==='mira'||l.speaker==='oren')))lines.push(...storyLines(save.logs,save));
  return paginate(lines,{budget,readAloud:readAloud&&opensWithDescription(save)});
 }
 /** True when this revision brought the party into the room: its entries open with the room description, or (a new adventure) the description is all there is. */

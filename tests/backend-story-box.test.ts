@@ -2,6 +2,7 @@ import {confirmationCopy} from '../client/confirmation.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,applyAction,publicSave,legalActions,type Save} from '../server/game.js';
+import {restoreCheckpoint} from '../server/restore-checkpoint.js';
 import {EXPEDITION} from '../shared/campaign.js';
 import type {GameLog,OutcomeCheck,PublicSave} from '../shared/types.js';
 import {PAGE_CHARS,checkTag,combatLines,paginate,splitText,storyLines,storyPages,tagText,type StoryLine} from '../client/story-pages.js';
@@ -131,10 +132,17 @@ test('NAU-466: the party hears Mira\'s search and Oren\'s promise once at the ca
   opening(name,view(s));
  }
  const oren=arrivals[1]![1];
- assert.ok(legalActions(oren).some(a=>a.id==='bond_begin:oren-promise'),'early trust unlocks the callback after the promise is on the page');
+ assert.ok(!legalActions(oren).some(a=>a.id.startsWith('bond_begin:')),'no callback can replace the promise before it is read');
+ const later=go(oren,'loot_cache');assert.ok(legalActions(later).some(a=>a.id==='bond_begin:oren-promise'),'early trust unlocks the callback once the promise has been heard');
+ assert.equal(said(view(later),promise).length,0);
  const meet=legalActions(oren).find(a=>a.id.startsWith('chime:meet:'));assert.ok(meet,'a guest waits at the first camp');
  const back=view(go(oren,meet!.id));assert.equal(said(back,brother).length+said(back,promise).length,0,'guest return');
  assert.equal(oren.logs.filter(l=>l.text.includes(promise)).length,1);
+ const old=createSave(chime);old.logs.unshift(...classic.logs.map(l=>({...l,id:l.id+'-old'})));
+ const arrived=go(old,'chime:pass');opening('pre-change chime save',view(arrived));
+ assert.deepEqual(arrived.logs.filter(l=>l.text.includes(brother)||l.text.includes(promise)).map(l=>[l.speaker,l.revision]),[['mira',1],['oren',1]],'the journal holds one pair');
+ const played=applyAction(applyAction(make(),'checkin:mira',()=>10),'enter',()=>10),restored=view(restoreCheckpoint(JSON.stringify(played),{id:played.id}));
+ assert.equal(said(restored,brother).length+said(restored,promise).length,0,'a restored checkpoint does not replay the opening');
 });
 test('attack tags name the AC, the damage and a critical; combat lines carry the prose',()=>{
  const cast=view(make()),check:OutcomeCheck={kind:'attack',actorId:'mira',targetId:'x',skill:'attack',sides:20,natural:20,modifier:5,total:25,dc:13,success:true,critical:true};

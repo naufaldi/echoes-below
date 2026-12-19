@@ -12,7 +12,7 @@ const fresh=()=>createSave({name:'Rowan',classId:'guardian',appearanceId:'ember'
 const take=(save:ReturnType<typeof fresh>,action:string)=>applyAction(save,action,n=>Math.min(18,n));
 for(const who of ['mira','oren'] as const)test(who+' keeps the floor across an orbit, a reload and the reply without moving a tactical cell',()=>{
  let s=fresh();
- for(const id of ['chime:go:belfry','chime:ask:'+who,'chime:people','chime:return'])s=take(s,id);
+ for(const id of ['chime:go:belfry','chime:ask:'+who,'chime:people','chime:return','loot_cache'])s=take(s,id);
  const entry=publicSave(s).actions.find(a=>a.id.startsWith('bond_begin:'+who))!;
  s=take(s,entry.id);
  const save=publicSave(JSON.parse(JSON.stringify(s)));
