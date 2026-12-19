@@ -13,8 +13,9 @@ type Visit={site:ChimeSite;guide?:Guide;result:ChimeResult};
 type Current={site:ChimeSite;guide?:Guide}&({stage:'site'|'setback'}|{stage:'result';result:ChimeResult});
 type Vow='post'|'lamps'|'court'|'house'|'door'|'relay';
 /** A completed leg (or a deliberate pass) consumes one crossing. The main scene stays
- * parked at its entrance until the party returns, so no camp, XP or quest can fire twice. */
-export interface ChimeState {visits:(Visit|null)[];current?:Current;post?:PostState;vow?:Vow;meeting?:'question'|'reply';promises?:PromiseMade[]}
+ * parked at its entrance until the party returns, so no camp, XP or quest can fire twice.
+ * `camp` marks that the party has spoken with Nell at the first camp, so the departure from crossing I is told once. */
+export interface ChimeState {visits:(Visit|null)[];current?:Current;post?:PostState;vow?:Vow;meeting?:'question'|'reply';promises?:PromiseMade[];camp?:true}
 const rescues=(r:ChimeResult)=>r==='people'||r==='both';
 const records=(r:ChimeResult)=>r==='proof'||r==='both';
 function history(c:ChimeState):Journey['history']{
@@ -134,7 +135,7 @@ export function projectChime(s:Save,scene:Scene):Journey|undefined{
  if(pip)view.paperWing=pip.topic==='bond'?'map':'thread';
  if(stage==='road'){
   const first=c.visits[0];
-  if(s.sceneId===CROSSINGS[0].at&&c.visits.length){scene.description=(first?FIRST_ROAD.leave[first.site as 'belfry'|'post'][first.result]:FIRST_ROAD.passed)+' '+FIRST_ROAD.lead;scene.objective=FIRST_ROAD.objective;}
+  if(s.sceneId===CROSSINGS[0].at&&c.visits.length){scene.description=c.camp?FIRST_ROAD.camp:[first?FIRST_ROAD.leave[first.site as 'belfry'|'post'][first.result]:FIRST_ROAD.passed,FIRST_ROAD.bell,first?FIRST_ROAD.lead:FIRST_ROAD.alone,FIRST_ROAD.cart].join(' ');scene.objective=FIRST_ROAD.objective;}
   return view;
  }
  // Replacing the interactables keeps room puzzles and hidden witnesses out of the detour.
@@ -175,7 +176,7 @@ export function resolveChime(original:Save,id:string,dice:Dice,readRoom:(s:Save)
  if(!action)throw new GameError(422,'CHIME_UNAVAILABLE','That road is no longer open.');
  return resolveOffered(original,id,()=>offered,'CHIME_UNAVAILABLE','That road is no longer open.',s=>{
   const c=s.chime!,cur=c.current,[,verb,arg]=id.split(':');
-  if(verb==='meet')answerGuest(s,arg,readRoom);
+  if(verb==='meet'){if(s.sceneId===CROSSINGS[0].at)c.camp=true;answerGuest(s,arg,readRoom);}
   else if(verb==='mail')deliverLetter(s,action,readRoom);
   else if(verb==='go'){
    const site=arg as ChimeSite;c.current={site,stage:'site'};

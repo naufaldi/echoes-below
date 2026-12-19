@@ -40,7 +40,7 @@ test('the two roads are exclusive, store no unearned prose in the public save an
  assert.equal(publicSave(classic).journey,undefined);
 });
 
-test('every way out of the first crossing arrives at the cart with Nell leading toward the bell',()=>{
+test('every way out of the first crossing arrives at the cart, following the bell (with Nell after a detour)',()=>{
  const arrive=(site:'belfry'|'post'|null,how:'people'|'proof'|'both'|'lost'|null)=>{
   let s=createSave(input);
   if(!site)return go(s,'chime:pass');
@@ -57,8 +57,9 @@ test('every way out of the first crossing arrives at the cart with Nell leading 
   const s=arrive(site,how),v=publicSave(s),page=v.scene.description;
   assert.equal(v.scene.title,'Broken Approach');
   assert.ok(page.includes(own),`${site} ${how}: ${page}`);
-  assert.ok(!page.includes(other)&&!(site===null&&page.includes('Corin')),`${site} ${how} names a place the party never visited`);
-  assert.ok(page.includes('Nell')&&page.includes('bell')&&page.includes('Rain gathers in the ruts of a shattered supply cart.'),page);
+  for(const away of site==='belfry'?['Corin','Dead Letter Office']:site==='post'?['Kes','Rain Belfry']:['Kes','Corin','Rain Belfry','Dead Letter Office'])assert.ok(!page.includes(away),`${site} ${how} names ${away}, which the party never visited`);
+  assert.ok(page.includes('bell')&&page.includes('Rain gathers in the ruts of a shattered supply cart.'),page);
+  assert.equal(page.includes('Nell'),site!==null,`Nell leads only a party that took her detour: ${page}`);
   assert.ok(!page.includes('captives'));
   assert.equal(v.scene.objective,'Follow the bell into the abandoned relay.');
   assert.equal(s.logs.at(-1)?.text,page);
@@ -67,6 +68,14 @@ test('every way out of the first crossing arrives at the cart with Nell leading 
   assert.ok(!publicSave(read).scene.description.includes('captives'));
  }
  assert.equal(new Set(pages.values()).size,9);
+ for(const answer of ['leave','bond'] as const){
+  let s=go(go(arrive('post','both'),'chime:meet:open'),'chime:meet:'+answer);
+  if(answer==='bond')s=go(s,'chime:meet:return');
+  const page=publicSave(s).scene.description;
+  assert.ok(!page.includes('Corin')&&!page.includes('Before the last bell'),`after talking with Nell (${answer}) the departure repeats: ${page}`);
+  assert.ok(page.includes('Nell'));
+  if(answer==='bond')assert.equal(s.logs.at(-1)?.text,page);
+ }
  assert.equal(legalActions(arrive('belfry','proof')).find(a=>a.id==='tracks:hero')?.check?.dc,8);
  assert.equal(arrive('belfry','people').party.reduce((n,a)=>n+a.rations,0),4);
  const classic=publicSave(createSave({...input,campaign:undefined}));
