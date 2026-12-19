@@ -25,12 +25,12 @@ export function projectTactical(s:Save,positions=true){
  }
  if(s.turn){const c=s.tactical.actors[s.turn.actorId];s.turn.actionRemaining=c.economy.action;s.turn.movementM=c.economy.movementFeet*.3048;}
 }
-export function startTacticalCombat(s:Save,dice:Dice){
+export function startTacticalCombat(s:Save,dice:Dice,advantage=false){
  const t=s.tactical!;t.takeover=null;t.attackHelp=[];t.cells={};t.grid=encounterTerrain(s.sceneId);
  s.party.forEach((a,i)=>{t.cells[a.id]=[3+i,1];});
  s.enemies.forEach((a,i)=>{const c=makeCharacter('fighter',Math.min(8,s.level??1));c.hp=a.hp;c.maxHp=a.maxHp;c.armorClass=a.defense;c.abilities.strength=10+a.attributes.might*2;c.abilities.dexterity=12;c.dead=false;const role=enemyRole(a);if(role){c.speedFeet=role.speed;c.abilities.dexterity=role.dex;c.features={...classResources(c),secondWind:0,actionSurge:0};}t.actors[a.id]=c;t.cells[a.id]=[3+i,6];});
  for(const a of members(s)){const c=t.actors[a.id];c.economy.reaction=true;c.features={...classResources(c),disengaged:false,sneakUsed:false};}
- const initiative=members(s).map(a=>{const roll=rollD20(dice,modifier(t.actors[a.id].abilities.dexterity),'Initiative');log(s,`${actorDisplayName(a,s.enemies)} rolls initiative ${roll.total}.`,a.id,[roll]);return{id:a.id,total:roll.total};}).sort((a,b)=>b.total-a.total||a.id.localeCompare(b.id));
+ const initiative=members(s).map(a=>{const roll=rollD20(dice,modifier(t.actors[a.id].abilities.dexterity),'Initiative',advantage&&a.side==='party');log(s,`${actorDisplayName(a,s.enemies)} rolls initiative ${roll.total}.`,a.id,[roll]);return{id:a.id,total:roll.total};}).sort((a,b)=>b.total-a.total||a.id.localeCompare(b.id));
  s.turnIndex=0;s.turn={actorId:initiative[0].id,order:initiative.map(a=>a.id),round:1,movementM:0,actionRemaining:true};beginTurn(s);projectTactical(s);
  log(s,'Combat begins. Each creature acts separately. Review the active turn, then choose an action or let the creature act.');
 }
