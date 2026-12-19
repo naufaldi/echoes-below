@@ -161,7 +161,7 @@ The relay becomes a road again. [Endings depend on the whole run. A run that avo
 - the hearth's "council wrote its first bargain in the plaster";
 - the Seventh Door requiring the closed circuit (`server/chime.ts:76`).
 
-These are true but scattered, and most sit on one road of a two-road fork. A player can finish the Chime without learning *why* the Row vanished. That is alignment item A-1.
+These are true but scattered, and most sit on one road of a two-road fork. The last bell now gathers them (NAU-502, `server/chime-story.ts` `RECKONING`): the vow page lists what the party saw (the scraped tax map and sold contents every vow route crossed, one line per place visited, Neris only after an answer) and, apart from that, what it points to: a street made to disappear while a keeper had to stand in the gap below, which "looks like a trade": "one street for another year of safety". It names the council only when a visited place did. It is the party's reading, not proof: it adds no testimony, and only the Brass Verdict confirms the trade. A-5's "each new keeper for a street" sentence is not adopted.
 
 **The letter loop (Canon, Chime):** the hero's own handwriting (approach) → Pip dated tomorrow → the blank letter at the Return Post (VI) → "You write the plea and lay the key on the letter. One chime." (`server/chime.ts:182`) → back to Chapter I. **Proposed naming:** six crossings plus that one chime make **the seventh chime**. Nothing in the game says this yet.
 
@@ -344,7 +344,7 @@ Using the Three Clue Rule (§12): every conclusion the plot needs should have at
 | The machine was a temporary war-time refuge | VI Heart Below | VI Founders' Descent description (always) and clue (check, adds that permanent duty came later), VI Heart Below description | Yes, VI Founders' Descent description | OK (NAU-486) |
 | The force offers what you miss | IV Warden, VI Engine of Hunger | III Rootlift warning (clue), IV Warden description, VI Engine description | Yes, VI description | OK |
 | Tavin is alive and went in willingly | Mira's arc | II Ink Garden clue, II Witness Vault clue, III Rootlift clue, IV description | Yes, IV description | OK, but II–III hints are check-gated, so IV can come as a surprise. Acceptable. |
-| Why Larkspur Row vanished | Chime vows | Belfry/Post (I), Press (II), Kiln/Mint (III), Orchard (IV), Crypt (V), Hearth/Foundry (VI). The Brass Verdict text says it outright. | No. Each sits on one road of a fork, and passing is allowed. | **Gap A-1** |
+| Why Larkspur Row vanished | Chime vows | Belfry/Post (I), Press (II), Kiln/Mint (III), Orchard (IV), Crypt (V), Hearth/Foundry (VI). The Brass Verdict text says it outright. | Yes for every vow: the last bell shows what was seen and the inferred trade (NAU-502). Still skippable on six passes, which never reach a vow (O-4). | OK (NAU-502). The full account stays with Ione, the wall and the Brass Verdict. |
 | The hero wrote the letter | The Chime loop | Handwriting (always), Pip's date (camp guest), Return Post (if visits ≥ 1) | Mostly | **Open O-4** for pass-all runs |
 | Vark's goblins never got an order to go home | VI Abandoned Watch | VI description | Yes | OK |
 

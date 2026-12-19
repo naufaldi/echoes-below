@@ -30,6 +30,29 @@ export const FIRST_ROAD={
 /** Leaving the Return Post after at least one detour: the hero sends the letter that opened Chapter I. */
 export const PLEA='You write the plea and lay the key on the letter. One chime. For an instant, you smell rain. The envelope is gone. A twin of the key sits in your palm.';
 
+/** The last bell: what the party has seen with its own eyes, kept apart from what that adds up to.
+ * Every vow route crossed the drowned map and the market, so the first line assumes no detour. */
+export const RECKONING={
+ always:'A tax map with a whole street scraped away, and the contents of Larkspur Row sold by the pound.',
+ neris:'Keeper Neris, deep below, remembers a little street up there with front steps as steep as ladders.',
+ seen:{
+  belfry:'A bell splitting along a line of house numbers. Kes’s mother’s number is on it.',
+  post:'A council order that sent every letter back, even the ones from the clerks’ own houses.',
+  barge:'A burial crew sinking under a stone list that calls them volunteers. Nobody asked them what they wanted on their tomb.',
+  press:'A press stamping black Xs through a street plan, and a printer losing a word with every blow.',
+  kiln:'Nell’s kitchen window for sale, held in a kiln under a maker’s mark, with Harl still behind the glass.',
+  mint:'The council paying its minters in coins made from their own front-door keys, with false rents cast into the mould.',
+  orchard:'A garden planted over the front doors to put something green on the map, its roots shaped like a surveyor’s seal.',
+  switch:'Lieutenant Ren at the switch, who locked the doors and thought they meant to let everyone out again.',
+  balcony:'Little Nell kept singing the Row’s last evening, told to play until her father came home.',
+  crypt:'The founders’ confessions shut in jars, and Sael’s voice paying for their silence.',
+  hearth:'The council’s first bargain written into the plaster of Nell’s kitchen wall.',
+  foundry:'Ione holding the Row inside a single note since the council came to collect a keeper.',
+ } as Record<ChimeSite,string>,
+ council:['post','mint','hearth','foundry'] as ChimeSite[],
+ inferred:(who:string)=>'Side by side, it looks like a trade. While a keeper had to stand in the gap below to keep Briarwatch safe, '+who+' made a whole street disappear: one street for another year of safety.',
+};
+
 export const ORIGINS:Record<BackgroundId,string>={
  delver:'You once chalked a way out for a crew under Briarwatch. A door you marked still opens in your dreams.',
  envoy:'You witnessed the last census. There was a blank line where a street should have been. You signed it anyway.',

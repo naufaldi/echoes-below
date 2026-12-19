@@ -40,6 +40,7 @@ export default function ChimeEncounter({save,journey:j,waitingForGuide,enabled,b
  // Asking a companion changes just the line under the scene. Start on their answer.
  const player=useReadingVoice([
   ...(!j.guide||!j.voice?[{text:scene.description}]:[]),
+  ...(j.reckoning?[...j.reckoning.seen.map(i=>({text:i.text})),{text:j.reckoning.inferred}]:[]),
   ...(j.voice?[{text:j.voice.text,role:j.voice.who}]:[]),
  ],enabled&&!busy&&!speaking&&!waitingForGuide);
  const line=waitingForGuide??j.voice;
@@ -61,6 +62,12 @@ export default function ChimeEncounter({save,journey:j,waitingForGuide,enabled,b
    <h1 id="chime-title" tabIndex={-1}>{scene.title}</h1>
    {check&&<p className="chime-roll" data-passed={check.success}>{check.success?'Success':'Miss'} · {check.natural} {signed(check.modifier)} = {check.total} vs DC {check.dc}</p>}
    <p className="chime-scene">{scene.description}</p>
+   {j.reckoning&&<section className="chime-reckoning" aria-label="Larkspur Row">
+    <h2>What you saw</h2>
+    <ul>{j.reckoning.seen.map(i=><li key={i.text}>{i.text}{i.kept&&<small>Testimony kept</small>}</li>)}</ul>
+    <h2>What it points to</h2>
+    <p>{j.reckoning.inferred}</p>
+   </section>}
    {line&&<blockquote aria-live={j.location==='belfry'?'polite':undefined}>{line.text}<cite>{line.who}</cite></blockquote>}
    {outcome&&<p className="chime-earned">{resultText[outcome]}{j.guide?' · '+(j.guide==='mira'?'Mira':'Oren')+' trusts you more':''}</p>}
    {stage!=='result'&&<p className="chime-call">{scene.objective}</p>}

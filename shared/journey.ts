@@ -24,5 +24,7 @@ export interface Journey {
  chapter:number;
  lanterns:number;
  proof:number;
+ /** The last bell only: what the party witnessed, then what it adds up to. */
+ reckoning?:{seen:{text:string;kept:boolean}[];inferred:string};
  history:{chapter:number;site?:ChimeSite;title:string;summary:string;result:ChimeResult|'passed'}[];
 }
