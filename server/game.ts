@@ -97,7 +97,7 @@ const baseScenes:Record<SceneId,Scene>={
   index:4,
   title:"Prison Alcove",
   subtitle:"A VOICE BEHIND IRON",
-  description:"A courier sits behind a locked gate, one arm bound in torn cloth. A ledger lies on a nearby desk. “Please,” the courier says. “Vark is holding that thing shut. He is as trapped as we are.”",
+  description:"A courier sits behind a locked gate, one arm bound in torn cloth. A ledger lies on a nearby desk. “Please,” the courier says. “I took Vark’s stores for a raid, and he locked me in before word reached Briarwatch. He is holding that thing shut. He is as trapped as we are.”",
   objective:"Free the courier and learn what the bell guards.",
   entities:[
   {id:"gate",name:"Courier’s locked gate",kind:"door",position:[0,2],description:"An iron lock secures the captive courier.",},
@@ -108,7 +108,7 @@ const baseScenes:Record<SceneId,Scene>={
   index:5,
   title:"Bell Chamber",
   subtitle:"THE THING THAT HOLDS THE DARK",
-  description:"The bell hangs above a circle of pale light. Commander Vark stands beneath it, one gauntlet pressed against a trembling seal. A sentry draws a blade. “One more step,” Vark warns, “and all of us hear what is underneath.”",
+  description:"The bell hangs above a circle of pale light. Commander Vark stands beneath it, one gauntlet pressed against a trembling seal. A sentry draws a blade. “Turn back,” Vark says. “This brace passes only to hands that know its weight. One more step, and all of us hear what is underneath.”",
   objective:"Resolve the standoff and secure the resonance seal.",
   entities:[
   {id:"vark",name:"Commander Vark",kind:"npc",position:[0,2],description:"An armored commander stands between you and the resonance seal.",},
@@ -341,11 +341,11 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
    a.push(opt("force","Break open the gate",closes("Free the courier without a roll. This is quick, but the noise raises the alarm.",f.alarm?[]:["a quiet approach to Vark (an extra sentry joins him, and the alarm can no longer be called off)"]),"force","gate",undefined,undefined,undefined,true,),);
   }
   if(!s.inventory.ledger)a.push(opt("ledger","Read the ledger","Discover where the missing supplies were sent.","inspect","ledger",),);
-  a.push(opt("bell","Enter the bell chamber",f.rescued?"Take the courier’s testimony to Vark.":closes("Leave the courier behind and confront Vark.",["the courier’s testimony and any negotiated seal transfer with Vark",...openingQuestLoss(s)]),"move","bell",undefined,undefined,undefined,!f.rescued,),);
+  a.push(opt("bell","Enter the bell chamber",f.rescued?"Take the courier’s testimony to Vark."+(f.sealKnowledge?"":" It tells what he did, not what the seal holds."):closes("Leave the courier behind and confront Vark.",["the courier’s testimony and any negotiated seal transfer with Vark",...openingQuestLoss(s)]),"move","bell",undefined,undefined,undefined,!f.rescued,),);
   break;
   case"bell":{
-   const parley=h.hp>0&&f.rescued&&f.sealKnowledge?["the negotiated seal transfer"]:[];
-   a.push(opt("fight","Fight Vark",closes("Begin combat. Alarm may have brought reinforcements.",parley),"attack","vark",undefined,undefined,undefined,true,),);
+   const parley=h.hp>0&&f.rescued&&f.sealKnowledge?["the negotiated seal transfer"]:[],missing=[...(f.rescued?[]:["the courier’s word"]),...(f.sealKnowledge?[]:["proof of what the seal holds"])];
+   a.push(opt("fight","Fight Vark",closes((h.hp>0&&missing.length?`Vark will not hear terms without ${missing.join(" and ")}. `:"")+"Begin combat. Alarm may have brought reinforcements.",parley),"attack","vark",undefined,undefined,undefined,true,),);
    if(h.hp>0&&f.rescued&&f.sealKnowledge)a.push(opt("negotiate","Negotiate a seal transfer",`Present the courier’s testimony and the evidence about the seal. Presence DC${parleyDC(s)}; failure begins combat.`,"persuade","vark","hero",parleyDC(s),"presence",true,),);
    if(f.maintenance)a.push(opt("maintenance","Use the maintenance entrance",closes("Begin combat with advantage on party initiative. No surprise damage.",parley),"move","maintenance",undefined,undefined,undefined,true,),);
    break;
@@ -1001,7 +1001,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
    log(s,"The gate breaks with a ringing crash. The bell chamber is alerted.",);
   }else if(kind==="ledger"){
    s.inventory.ledger=true;
-   fact(s,"ledger","The ledger points to the Drowned Archive beyond the relay: the next destination.",);
+   fact(s,"ledger","The ledger accounts for the missing caravan stores: flour, lamp oil and watch rations, signed over to Vark’s watch at the bell on credit nobody gave. Its last entry points to the Drowned Archive beyond the relay: the next destination.",);
   }else enterScene(s,"bell");
   break;
   case"bell":
