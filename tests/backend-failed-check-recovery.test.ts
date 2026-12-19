@@ -38,13 +38,13 @@ test('a missed rescue in the Curated Ink Garden never promises a fight and point
  assert.ok(!t.offered('exp_choice:0'),'the missed roll is not offered again');
  assert.ok(t.offered('exp_choice:1')&&t.offered('ink:inspect'));
 });
-test('a missed rescue in the Curated infirmary points to the release mechanism, not a fight',async()=>{
+test('a missed rescue in the Curated infirmary points to draining the pocket, not a fight',async()=>{
  const t=await room('archive-4','curated');
  assert.ok(!t.offered('exp_fight'));
  t.miss();await t.act('exp_choice:0');
  const text=page(t.s);
  assert.doesNotMatch(text,/defenders/i);
- assert.equal(times(text,/release/),1,text);
+ assert.equal(times(text,/draining the pocket/),1,text);
  assert.equal(times(text,/alternative/),1,text);
  assert.ok(t.offered('exp_choice:1')&&t.offered('infirmary:inspect'));
 });
@@ -76,4 +76,25 @@ test('the Curated index names the catalogue as well as the defenders after a mis
  assert.equal(times(text,/confront the defenders/),1,text);
  assert.equal(times(text,/alternative/),1,text);
  assert.ok(t.offered('exp_fight')&&t.offered('exp_choice:1')&&t.offered('index:read'));
+});
+const engine=async(sceneId:string)=>{const {previewSave}=await import('../server/dev-preview.js');return previewSave(sceneId,'curated');};
+const settle=async(s:import('../server/game.js').Save,dice:(n:number)=>number)=>{const {applyAction,publicSave}=await import('../server/game.js');const next=applyAction(s,'exp_choice:0',dice);return {next,view:publicSave(next)};};
+test('with the hero down, a companion’s miss promises no preparation the party cannot start',async()=>{
+ const {legalActions}=await import('../server/game.js');
+ for(const sceneId of ['archive-2','archive-4']){
+  const s=await engine(sceneId);s.party[0].hp=0;s.tactical!.actors.hero.hp=0;s.tactical!.actors.hero.dead=true;
+  const rescue=legalActions(s).find(a=>a.id==='exp_choice:0')!;
+  assert.match(stakes(rescue),/can’t try this option again/);
+  const {view}=await settle(s,()=>1),text=page(view);
+  assert.doesNotMatch(text,/lantern|pocket|defenders/i,text);
+  assert.equal(times(text,/You can choose the alternative\./),1,text);
+  assert.ok(!view.actions.some(a=>/^(ink|infirmary):/.test(a.id)));
+ }
+});
+test('the setback names the health actually lost, never more than the roller had to spare',async()=>{
+ const s=await engine('archive-1');s.party[0].hp=2;
+ const {next,view}=await settle(s,n=>n===6?6:1);
+ assert.equal(next.party[0].hp,1);
+ assert.equal(times(page(view),/costs 1 health/),1,page(view));
+ assert.doesNotMatch(page(view),/costs 6 health/);
 });

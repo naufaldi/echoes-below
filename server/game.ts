@@ -600,12 +600,13 @@ function startCombat(s:Save,dice:Dice,advantage=false){
  autoTurns(s,dice);
 }
 // NAU-497: a missed room check names only the ways forward this room still offers.
-const PREPARATION:Record<string,{done:(s:Save)=>boolean;hint:string}>={
- 'archive-2':{done:inkPrepared,hint:'A closer look at the lantern may still let the apprentice leave without a check.'},
- 'archive-3':{done:s=>!!s.flags['index:solved'],hint:'The catalogue may still name the witness without a check.'},
- 'archive-4':{done:infirmaryPrepared,hint:'Studying the release may still free the medic without a check.'},
+const PREPARATION:Record<string,{offered:(s:Save)=>ActionOption[];hint:string}>={
+ 'archive-2':{offered:inkActions,hint:'Steadying the lantern may still let the apprentice leave without a check.'},
+ 'archive-3':{offered:indexActions,hint:'Completing the catalogue may still name the witness without a check.'},
+ 'archive-4':{offered:infirmaryActions,hint:'Draining the pocket safely may still free the medic without a check.'},
 };
-function preparation(s:Save,prefix:string){const p=s.tactical?PREPARATION[prefix]:undefined;return p&&!p.done(s)?p.hint:undefined;}
+/** Hinted only while a preparation step is on offer right now, so a downed hero or a finished preparation never promises one. */
+function preparation(s:Save,prefix:string){const p=PREPARATION[prefix];return p?.offered(s).length?p.hint:undefined;}
 function roomRecovery(s:Save,prefix:string){
  const fight=!s.flags[`${prefix}:defendersDefeated`]&&(!s.tactical||!!CURATED_ENCOUNTERS[prefix]),prep=preparation(s,prefix);
  return prep?`${prep} You can also ${fight?'confront the defenders or ':''}choose the alternative.`:`You can choose the alternative${fight?' or confront the defenders':''}.`;
@@ -864,8 +865,8 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const won=CHOICE_TRUST[prefix]?.[choice];if(won)s.relationships[won]=Math.min(20,s.relationships[won]+1);
    }else{
     const r=damageRoll(dice,6,0,'Setback');
-    roller.hp=Math.max(1,roller.hp-r.total);
-    log(s,`The attempt costs ${roller.id==='hero'?'':`${roller.name} `}${r.total} health. ${roomRecovery(s,prefix)}`,roller.id,[r]);
+    const before=roller.hp;roller.hp=Math.max(1,roller.hp-r.total);const lost=before-roller.hp;
+    log(s,`${lost?`The attempt costs ${roller.id==='hero'?'':`${roller.name} `}${lost} health.`:`The attempt leaves ${roller.id==='hero'?'you':roller.name} shaken but standing.`} ${roomRecovery(s,prefix)}`,roller.id,[r]);
    }
   }else if(kind==='exp_next'){
    if(s.chime&&offeredLetter(s))(s.chime.post??={}).closed=true;
