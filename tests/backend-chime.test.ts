@@ -133,6 +133,24 @@ test('NAU-469: after any visit, leaving the Return Post shows the plea being sen
  assert.ok(!storyPages(publicSave(road)).some(p=>p.text.includes('write the plea')));
 });
 
+test('six passes leave the letter blank before the stairs, but even one lost visit sends it',()=>{
+ const blank='The letter stays blank. The brass key goes cold in your hand.';
+ const read=(s:Save)=>storyPages(publicSave(s)).map(p=>p.text);
+ const fork=travel(input,{side:0,plan:'pass',until:'depth-1'});
+ assert.ok(!read(fork).join(' ').includes(blank));
+ const road=go(fork,'chime:pass'),pages=read(road);
+ assert.equal(pages[0],blank);
+ assert.match(pages[1],/^The oldest stairs are carved/);
+ assert.deepEqual(read(roundTrip(road)),pages);
+ const later=go(road,legalActions(road).find(a=>!a.id.startsWith('chime:'))!.id);
+ assert.ok(!read(later).join(' ').includes(blank));
+ assert.equal(publicSave(later).logs.filter(l=>l.text.includes(blank)).length,1);
+ const lost=go(go(go(fork,'chime:go:hearth'),'chime:roll',low),'chime:lost');
+ const back=read(go(lost,'chime:return')).join(' ');
+ assert.match(back,/walk back to the main road.*You write the plea.*The oldest stairs are carved/);
+ assert.ok(!back.includes(blank));
+});
+
 test('Mira rolls twice, Oren saves a rescue, and a hero with no supplies can still leave',()=>{
  const s=go(createSave(input),'chime:go:post');
  s.party.forEach(a=>a.rations=0);
