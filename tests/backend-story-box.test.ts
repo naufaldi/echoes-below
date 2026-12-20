@@ -133,6 +133,17 @@ for(const campaign of [undefined,'seventh-chime'] as const)for(const rulesVersio
   }
  });
 }
+test('retreating from Vark keeps the extra sentry but he only reports once, even if the gate broke on a return trip',()=>{
+ const go=(s:Save,...ids:string[])=>ids.reduce((state,id)=>applyAction(state,id,id==='fight'?()=>1:n=>n),s);
+ const prison=go(make(),'enter','ledge','offer','prison');
+ for(const start of [prison,go(prison,'bell','fight','retreat')]){
+  const first=go(start,'force','bell');
+  assert.match(storyPages(view(first)).map(p=>p.text).join(' '),/second sentry/);
+  const back=go(first,'fight','retreat','bell');
+  assert.doesNotMatch(storyPages(view(back)).map(p=>p.text).join(' '),/second sentry/);
+  assert.equal(view(go(back,'fight')).enemies.length,3);
+ }
+});
 test('entering a room opens with its description, marked for the read-aloud page only when asked',()=>{
  const entered=view(applyAction(make(),'enter',()=>10));
  assert.equal(storyPages(entered,{readAloud:true})[0]!.text.length>0&&storyPages(entered,{readAloud:true})[0]!.readAloud,true);

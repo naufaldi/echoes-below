@@ -581,7 +581,10 @@ function enterScene(s:Save,id:SceneId){
  });
  if(s.tactical)placeExplorationParty(s,s.party[0],[0,-1.5]);
  record(s,publicSave(s).scene.description,"dm",[],"authored");
- if(id==="bell"&&s.flags.alarm)record(s,"A second sentry steps up beside the first, still catching his breath. “Heard the alarm, Commander. Came as fast as I could.”","dm",[],"authored");
+ if(id==="bell"&&s.flags.alarm&&!s.flags["bell:alarmAnswered"]){
+  s.flags["bell:alarmAnswered"]=true;
+  record(s,"A second sentry steps up beside the first, still catching his breath. “Heard the alarm, Commander. Came as fast as I could.”","dm",[],"authored");
+ }
 }
 const UNHURT_AFTERMATH="The bell settles. In the silence, a deeper door unlocks beneath the relay. Your companions gather around the seal, unhurt and watchful. The next decision belongs to you.";
 const CAPTIVES="The tracks show captives were marched alive into the relay.";
