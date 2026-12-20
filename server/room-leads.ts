@@ -17,6 +17,7 @@ const ROOM_LEADS:Record<string,RoomLead>={
   found:[0,'The missing measure was never a note. It is a rest, and the singers have just learned to keep it.']},
  'choir-5':{reveals:'read',voice:'Oren: I made promises in their name. Before I keep them, I want to know what they sealed in there.',
   found:[0,'The names run on long after the last loss the company ever reported. They knew the keeper system was failing, and they hid their dead behind this seal so no one above would panic.']},
+ 'choir-7':{reveals:'read',lead:s=>roomKnown(s,'choir-2'),choice:[0,'Help Aras find the song’s ending']},
  'depth-4':{reveals:'missed',choice:[0,'Tell Neris what the six stones can do'],
   found:[0,'Once the six stones close the circuit, the circle no longer needs a keeper, and Neris can leave it. No one who came before you ever told her that.']},
  'depth-6':{reveals:'read',choice:[0,'Tell the guardian the founders’ war is over'],voice:'Oren: Shelter until the war is over. If the founders left this guard an order, I would like to hear it.',

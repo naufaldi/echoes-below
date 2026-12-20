@@ -59,6 +59,32 @@ function shown(s:Save){
 /** Pages that appeared after the action, as the player pages through them. */
 const added=(before:Save,after:Save)=>{const old=new Set(pages(before).map(p=>p.key+p.text));return pages(after).filter(p=>!old.has(p.key+p.text));};
 
+for(const campaign of ['classic','seventh-chime'] as const)for(const [library,teach] of [['skipped',false],['missed',false],['read',false],['skipped',true]] as const)
+test(`${campaign}, Last Conductor after ${library} Library evidence and ${teach?'teaching the choir':'keeping the score'}`,async()=>{
+ let s=read(room(campaign,'choir-2'),library);
+ for(let i=0;i<5;i++){
+  s=applyAction(s,i===0&&teach?'exp_choice:0':'exp_choice:1',high);
+  s=applyAction(s,'exp_next',high);
+ }
+ assert.equal(publicSave(s).scene.title,'The Last Conductor');
+ for(const reading of ['skipped','missed','read'] as const){
+  const at=read(s,reading),{choices,way}=shown(at);
+  assert.equal(choices[1],'Disable the cage by force');
+  if(campaign==='classic')assert.equal(way,choices[0]);
+  if(teach||library==='read'||reading==='read')assert.equal(choices[0],'Perform the rest and release Aras');
+  else{
+   assert.doesNotMatch(`${choices[0]} ${way}`,/\brest\b|silent|silence|pause|stop together/i);
+   assert.match(choices[0]!,/song|choir|Aras/i);
+  }
+ }
+ for(const choice of [0,1]){
+  const freed=applyAction(s,`exp_choice:${choice}`,high);
+  const outcome=added(s,freed).find(p=>(choice===0?/Aras steps out/:/Aras is freed/).test(p.text));
+  assert.ok(outcome&&await voiced(outcome),'Aras walks free in the recorded outcome');
+  assert.match(publicSave(applyAction(freed,'exp_next',high)).scene.description,/Five stones answer from your pack/);
+ }
+});
+
 for(const campaign of ['classic','seventh-chime'] as const)for(const r of ROOMS)for(const reading of ['skipped','missed','read'] as const)
 test(`${campaign}, ${r.id}, evidence ${reading}: choices and companion lines name only what the party knows`,async()=>{
  const s=read(room(campaign,r.id),reading),known=knows(r,reading),seen=shown(s);
