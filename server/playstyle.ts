@@ -5,6 +5,7 @@ import {chimeEpilogues} from './chime-endings.js';
 import type {Save} from './game.js';
 import type {CampaignRecap,EndingId} from '../shared/endings.js';
 import {COMPANION_STORIES} from '../shared/companion-stories.js';
+import {ferryChoices} from './witness-testimony.js';
 
 /** Derived from flags every Release 1 save already records; nothing here is persisted. */
 export interface PlaystyleLedger {mercy:number;force:number;stance:'mercy'|'force';mira:number;oren:number;companion:Companion;scrit:'guardian'|'friend'|'scattered'|'stranger';}
@@ -155,7 +156,7 @@ export function playedRoom(s:Save,id:string):ExpeditionRoom|undefined{
  const room=expeditionRoom(id);if(!room)return;
  const fork=roomFork(s,id);
  if(fork){const v=fork.variant;return {...room,description:atRelay(s,id,fork.key)??v.description,choice:v.choice,outcomes:v.outcomes,dc:room.dc+v.dc};}
- if(id==='archive-8'&&!scritAlly(playstyleLedger(s,id)))return {...room,outcomes:[ARCHIVE_8_WITHOUT_SCRIT,room.outcomes[1]]};
+ if(id==='archive-8')return {...room,choice:ferryChoices(s),...(scritAlly(playstyleLedger(s,id))?{}:{outcomes:[ARCHIVE_8_WITHOUT_SCRIT,room.outcomes[1]] as [string,string]})};
  const relay=atRelay(s,id);return relay?{...room,description:relay}:room;
 }
 export function projectFork(s:Save,scene:{id:string;description:string;entities:{id:string;name:string;kind:string;position:[number,number];description:string;modelClassId?:string}[]}){
