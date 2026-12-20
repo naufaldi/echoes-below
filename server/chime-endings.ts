@@ -2,6 +2,7 @@ import type {BackgroundId,ClassId} from '../shared/types.js';
 import type {ChimeState} from './chime.js';
 import type {Save} from './game.js';
 import {roomFork,type PlaystyleLedger} from './playstyle.js';
+import {absentAt,living} from './room-company.js';
 
 const origins:Record<BackgroundId,string>={
  delver:'The door you marked in chalk still opens in your dreams. These days you recognise the landing.',
@@ -25,16 +26,19 @@ const letters={
 /** Only attach these letters after the final delivery. Each voice pays off a different choice. */
 export function chimeEpilogues(s:Save,c:ChimeState,l:PlaystyleLedger){
  const hero=s.party[0],helped=(who:'mira'|'oren')=>c.visits.filter(v=>v?.guide===who).length;
+ const scout=living(s,'mira'),soldier=living(s,'oren'),planner=roomFork(s,'roots-4')?.key==='oren'?'oren':'mira';
  const mira=helped('mira')>=2?'Your post arrives in a cipher Mira taught you on the road. The first line is always a joke. The second is always a map.':
-  s.flags['roots-4:choice:0']?(roomFork(s,'roots-4')?.key==='oren'?'Tavin keeps the schedule he and Oren drew up. A little launch takes families across the old prison channel on time, free of charge.':'Mira and Tavin keep their promise. A little launch takes families across the old prison channel, free of charge.'):'Mira sets her brother’s evacuation map beside her own. By autumn the two of them have drawn a new road home.';
+  s.flags['roots-4:choice:0']&&absentAt(s,'roots-4',planner)?'Tavin keeps the channel open. A little launch takes families across, free of charge.':
+  s.flags['roots-4:choice:0']?(planner==='oren'?'Tavin keeps the schedule he and Oren drew up. A little launch takes families across the old prison channel on time, free of charge.':'Mira and Tavin keep their promise. A little launch takes families across the old prison channel, free of charge.'):'Mira sets her brother’s evacuation map beside her own. By autumn the two of them have drawn a new road home.';
  const oren=helped('oren')>=2?'Oren turns the first landing into a rescue station. There is a spare coil of rope under the bench with your name on it.':
   s.flags['depth-7:choice:1']?'Oren volunteers for the first watch. On the stroke of six he puts his coat on, hands the keys to his relief and goes fishing.':'Oren puts a brass plate where the keeper stood. It lists the names he could find and leaves room for the rest.';
  const delivery=c.post?.dispatch==='ballot'&&c.vow!=='post'?' Nell ties the uncounted ballots with a ribbon and hands them back to the people who wrote them.':'';
  const close=l.mira===l.oren?'They sign the letter together.':l.companion==='mira'?'Mira encloses a second copy, just for you.':'Oren carries it to you himself.';
  const pip=c.promises?.find(p=>p.at==='approach');
- const delivered=pip?.topic==='bond'?'Pip comes home with a dog the size of a wardrobe. Mira measures him twice, writes a very small apology in the margin of her map and puts the kettle on.':'A red thread runs from the letterbox to your boot. At the other end Pip has tied a perfect bow. For once, you find your way home in the dark.';
+ const delivered=pip?.topic==='bond'?'Pip comes home with a dog the size of a wardrobe.'+(scout?' Mira measures him twice, writes a very small apology in the margin of her map and puts the kettle on.':''):'A red thread runs from the letterbox to your boot. At the other end Pip has tied a perfect bow. For once, you find your way home in the dark.';
+ const last=scout&&soldier?'In two familiar hands it says, “Another job. Bring boots.” '+close:scout||soldier?`You know ${scout?'Mira':'Oren'}’s hand at once. “Another job. Bring boots.”`:'Inside is a map of the road home. Someone has marked every place you stopped.';
  return [{who:hero.name,text:origins[hero.backgroundId]+' '+vocations[hero.classId as ClassId]},
-  {who:'Mira',text:mira},{who:'Oren',text:oren},{who:'Nell Vale',text:letters[c.vow!]+delivery},
+  ...(scout?[{who:'Mira',text:mira}]:[]),...(soldier?[{who:'Oren',text:oren}]:[]),{who:'Nell Vale',text:letters[c.vow!]+delivery},
   ...(pip?[{who:'Pip, by return post',text:delivered}]:[]),
-  {who:'The last letter',text:'A year to the day, a wet envelope slips under your door. In two familiar hands it says, “Another job. Bring boots.” '+close}];
+  {who:'The last letter',text:'A year to the day, a wet envelope slips under your door. '+last}];
 }

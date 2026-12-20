@@ -1,5 +1,7 @@
 import {sidePreparation} from './side-adventures.js';
 import type {ExpeditionId} from '../shared/campaign.js';
+import type {Save} from './game.js';
+import {absentAt,living} from './room-company.js';
 
 export interface CampaignConsequence {
  id:string; source:ExpeditionId; choice:0|1; target:ExpeditionId;
@@ -19,5 +21,5 @@ export const CAMPAIGN_CONSEQUENCES:CampaignConsequence[]=[
  {id:'escape-guides',source:'choir-8',choice:0,target:'depth-5',name:'The choir guides',label:'Have the guides draw a guardian toward the empty route',arrival:'A choir guide signals from a maintenance arch. Your request to keep the evacuation route open has brought people to a place you expected to face alone.',result:'The guides sound a bell along the empty maintenance route, then close its safety gate. One defender follows; a fight here will begin with one fewer enemy.',effect:'diversion'},
  {id:'chosen-trust',source:'archive-6',choice:0,target:'depth-5',name:'Mira',label:'Let Mira lead the anchor inspection',arrival:'Mira studies the maintenance anchors. “You trusted me on the glass causeway. I know what you need from me now: a route, not a performance.”',result:'Mira marks the load-bearing anchors and names the risks plainly. The bridge check is 3 points easier.',effect:'preparation'},
 ];
-export function availableConsequences(sceneId:string,flags:Record<string,boolean>){return CAMPAIGN_CONSEQUENCES.filter(c=>c.target===sceneId&&flags[`${c.source}:choice:${c.choice}`]&&!flags[`aid:${c.id}`]);}
+export function availableConsequences(s:Save){return CAMPAIGN_CONSEQUENCES.filter(c=>c.target===s.sceneId&&s.flags[`${c.source}:choice:${c.choice}`]&&!s.flags[`aid:${c.id}`]&&(c.id!=='chosen-trust'||living(s,'mira')&&!absentAt(s,c.source,'mira')));}
 export function campaignEffects(sceneId:string,flags:Record<string,boolean>){const used=CAMPAIGN_CONSEQUENCES.filter(c=>c.target===sceneId&&flags[`aid:${c.id}`]);return {dcReduction:Math.max(sidePreparation(sceneId,flags),used.some(c=>c.effect==='preparation')?3:0),fewerEnemies:used.some(c=>c.effect==='diversion')?1:0};}
