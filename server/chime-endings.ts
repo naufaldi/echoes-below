@@ -1,4 +1,5 @@
 import type {BackgroundId,ClassId} from '../shared/types.js';
+import type {ChimeSite} from '../shared/journey.js';
 import type {ChimeState} from './chime.js';
 import type {Save} from './game.js';
 import {roomFork,type PlaystyleLedger} from './playstyle.js';
@@ -23,6 +24,17 @@ const letters={
  door:'Nell takes a week off. When you call, her father is downstairs doing the washing up. From above comes the extravagant sound of someone sleeping in.',
  relay:'Nell takes the key and goes door to door. The last time you see her, a dozen neighbours in yellow coats have joined the search.',
 };
+/** NAU-508: who each detour's rescue set free, as the ending page names them. */
+const freed:Record<ChimeSite,string>={belfry:'Kes',post:'Corin',barge:'Anja’s crew',press:'Vela',kiln:'Harl',mint:'Bess and the minters',orchard:'Jory',switch:'Lieutenant Ren and the evacuees from the cage',balcony:'the singers',crypt:'Sael',hearth:'the neighbours behind the kitchen wall',foundry:'Ione'};
+const list=(names:string[])=>names.length>1?names.slice(0,-1).join(', ')+' and '+names.at(-1):names[0];
+/** NAU-508: the ending page's last word on a silent chime. Who the party saw go free is known; the rest of the Row is still looking, and nothing is decided for it. */
+export function silentRow(c:ChimeState){
+ if(c.vow!=='relay')return;
+ const names=c.visits.flatMap(v=>v&&(v.result==='people'||v.result==='both')?[freed[v.site]]:[]);
+ return ['The chime stays silent. No one decides for Larkspur Row.',
+  names.length?'Nell keeps a list of everyone you saw go free: '+list(names)+'. Everyone else on the Row is still looking for a way out.':'Nobody you met there was seen going free. The whole Row is still looking for a way out.',
+  ...(c.post?.dispatch==='ballot'?['Their ballots go uncounted.']:[])].join(' ');
+}
 /** Only attach these letters after the final delivery. Each voice pays off a different choice. */
 export function chimeEpilogues(s:Save,c:ChimeState,l:PlaystyleLedger){
  const hero=s.party[0],helped=(who:'mira'|'oren')=>c.visits.filter(v=>v?.guide===who).length;

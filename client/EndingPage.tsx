@@ -30,7 +30,7 @@ export default function EndingPage({save,recap,busy,active,onRead,onRestart,onRe
  const[found]=useState(()=>remember(recap)),{depths}=pathTaken(save);
  const [letter,setLetter]=useState<number|null>(null),[credits,setCredits]=useState(false);
  const [room,setRoom]=useState('');
- const paragraphs=endingParagraphs(save,recap.title),player=useReadingVoice(paragraphs.map(text=>({text})),active&&!busy&&!credits&&!room&&letter===null);
+ const paragraphs=endingParagraphs(save,recap.title,recap.row),player=useReadingVoice(paragraphs.map(text=>({text})),active&&!busy&&!credits&&!room&&letter===null);
  const note=letter===null?undefined:recap.epilogues?.[letter];
  const post=useReadingVoice(note?[{text:note.text}]:[],active&&!busy&&!credits&&!room&&!!note);
  return <><Overlay className="ending ending-page epilogue-page" labelledBy="ending-title">
