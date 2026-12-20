@@ -145,10 +145,10 @@ function present(s:Save,speaker:string,anchor?:[number,number]){
  s.presentation.push({...(s.tactical?{tactical:structuredClone(s.tactical)}:{}),mode:s.mode,turn:structuredClone(s.turn),actorId:speaker,sceneId:s.sceneId,party,enemies:structuredClone(s.enemies),log:structuredClone(s.logs.at(-1)!)});
 }
 /** Mira's search and Oren's promise, said once where the party first gathers at the cart: Classic at creation, the Chime on arriving from crossing I. */
-const PARTY_PROMISES=[["mira","“My brother travelled with these caravans,” Mira says. “I would like to find more than his footprints.”"],["oren","“We bring back everyone we can,” Oren answers. “That is the promise I can keep.”"]] as const;
-/** A Chime save made before the promises moved to the cart still holds them unread from creation; they are said again here, once. */
+const PARTY_PROMISES=[["mira","“My brother travelled with these caravans,” Mira says. “His name is Tavin. I would like to find more than his footprints.”"],["oren","“We bring back everyone we can,” Oren answers. “That is the promise I can keep.”"]] as const;
+/** A Chime save made before the promises moved to the cart still holds them unread from creation, perhaps in Mira's earlier wording; they are said again here, once. */
 export function partyPromises(s:Save){
- s.logs=s.logs.filter(l=>!PARTY_PROMISES.some(([,text])=>l.text===text));
+ s.logs=s.logs.filter(l=>!PARTY_PROMISES.some(([,text])=>l.text.split('”')[0]===text.split('”')[0]));
  for(const [who,text] of PARTY_PROMISES)log(s,text,who,[],"authored");
 }
 const promisedNow=(s:Save)=>s.revision>0&&s.logs.some(l=>l.revision===s.revision&&l.text===PARTY_PROMISES[1][1]);
