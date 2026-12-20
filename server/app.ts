@@ -5,7 +5,7 @@ import {randomUUID,timingSafeEqual} from"node:crypto";
 import {existsSync} from"node:fs";
 import {resolve} from"node:path";
 import {z} from"zod";
-import {applyAction,createSave,GameError,legalActions,log,publicSave,sceneTitle,wantsCompanionPlans,} from"./game.js";
+import {applyAction,createSave,GameError,journalPages,legalActions,log,publicSave,sceneTitle,wantsCompanionPlans,} from"./game.js";
 import {cryptoDice,type Dice} from"./rules.js";
 import {Storage} from"./storage.js";
 import {OpenAIProvider,type AIProvider} from"./ai.js";
@@ -139,6 +139,7 @@ export async function buildApp(options:{database?:string;dice?:Dice;ai?:AIProvid
   const s=storage.read(saveId(req));
   return{history:storage.conversation(s.id,query.speaker)};
  });
+ app.get("/api/saves/:id/journal",async(req)=>journalPages(storage.read(saveId(req))));
  app.get("/api/saves/:id/dialogues",async(req)=>{
   const s=storage.read(saveId(req));
   return{history:storage.dialogueHistory(s.id)};
