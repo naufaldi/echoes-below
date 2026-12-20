@@ -15,7 +15,7 @@ import {CURATED_ENCOUNTERS,encounterEnemies} from'./encounters.js';
 import {speakerLabel} from'../shared/speaker-label.js';
 import {feetFromMetres} from'../shared/movement.js';
 import {explorationHealingActions,resolveExplorationHealing} from'./exploration-healing.js';
-import {sideActions,sideEntities,resolveSide} from'./side-adventures.js';
+import {sideActions,sideEntities,resolveSide,sidePreparationLoss} from'./side-adventures.js';
 import {questProgress,updateQuests,questActions,declineQuest,openingQuestLoss,expeditionQuestLoss} from'./quests.js';
 import {advancementActions,applyAdvancement} from'./advancement.js';
 import {logisticsFor,logisticsActions,applyLogistics,grantLogisticsLoot} from'./logistics.js';
@@ -308,7 +308,8 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
    const fightable=!defeated&&(!s.tactical||!!CURATED_ENCOUNTERS[s.sceneId]),prepared0=!!preparation(s,prefix),unused=availableConsequences(s).map(c=>`help from ${c.name.replace(/^The /,'the ')} offered here`);
    const guest=meetings.some(a=>a.id==='chime:meet:open')?roomGuest(s):undefined;
    const conversation=guest?'your chance to speak with '+guest.name.replace(/^The /,'the '):'';
-   const forgone=(choice:0|1)=>[...CAMPAIGN_CONSEQUENCES.filter(c=>c.source===prefix&&c.choice!==choice).map(c=>`help from ${c.name.replace(/^The /,'the ')} at ${baseScenes[c.target].title}`),...unused,...(conversation?[conversation+(!choice&&!certain?' if the check succeeds':'')]:[])];
+   const handIns=sidePreparationLoss(s),ifSuccess=(choice:0|1)=>!choice&&!certain?' if the check succeeds':'';
+   const forgone=(choice:0|1)=>[...CAMPAIGN_CONSEQUENCES.filter(c=>c.source===prefix&&c.choice!==choice).map(c=>`help from ${c.name.replace(/^The /,'the ')} at ${baseScenes[c.target].title}`),...unused,...handIns.map(h=>h+ifSuccess(choice)),...(conversation?[conversation+ifSuccess(choice)]:[])];
    const roller=roomRoller(s,expedition.challenge),door=doorAtStake(s);
    if(defeated||(roller&&(named||prepared||garden||!f[`${prefix}:tried`])))a.push(opt('exp_choice:0',prepared?PREPARED_RESCUE_LABEL:garden?INK_RESCUE_LABEL:expedition.choice[0],closes((garden?'The lantern burns steadily and the pages are protected. Leave together without a check or destroying records.':prepared?'The cot is secured and the pocket drained. Rescue the medic without a check; his medicine remains with him.':named?'The catalogue preserves Ilyra’s name. Choose to restore it without another check.':defeated?'The defenders are defeated. Choose this outcome without another check.':`${checkPhrase(expedition.challenge)}, DC ${dc}. Evidence grants advantage. Failure costs health; the alternative remains available.`)+(door?' '+HEART_DOOR.close:''),
    [...(certain?[]:[`this option if the check fails${fightable||prepared0?`, unless you ${[fightable?'defeat the defenders':'',prepared0?'prepare a safer way':''].filter(Boolean).join(' or ')}`:''}`]),...forgone(0)]),'interact',s.tactical&&prefix==='archive-2'?'ink-apprentice':s.tactical&&prefix==='archive-4'?'field-medic':s.tactical&&prefix==='archive-3'?'index-librarian':'encounter',certain?undefined:roller!.id,certain?undefined:dc,certain?undefined:expedition.challenge,!certain||forgone(0).length>0));
