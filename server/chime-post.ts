@@ -67,6 +67,8 @@ function receipt(s:Save,p:PostState,stop:PostStop):Receipt|undefined{
  }
 }
 
+/** The room whose decision a chapter's post stop follows. */
+export const postRoom=(chapter:number)=>Object.values(stops).find(p=>p.chapter===chapter)?.at;
 export function postalHistory(s:Save){
  const c=s.chime,p=c?.post;
  const notes=(['roost','junction','observatory'] as const).flatMap(key=>p?receipt(s,p,key)??[]:[]);

@@ -2,7 +2,7 @@ import type {CampaignRecap} from '../shared/endings.js';
 import {descentMap,roomSettled,type MapDepth} from './descent-map.js';
 // #69 The ending page's words, from the public save and its end-only recap. Mechanics read as tags without verbs; the lines are the narrator's (ROADMAP §6).
 export interface RecapRow {key:string;tag:string;line:string;}
-interface EndingSave {ending:string|null;mode:string;scene:{id:string};actions:{id:string}[];facts:{id:string;text:string}[];party?:{id:string;hp:number}[];}
+interface EndingSave {ending:string|null;mode:string;scene:{id:string};actions:{id:string}[];facts:{id:string;text:string}[];party?:{id:string;hp:number}[];chapterRecaps?:readonly {choices:readonly unknown[]}[];}
 
 /** The ending itself, then what the Heart Below settled when the ending tells it (NAU-507), then how the final room closed it, each from its public `decision:` fact, then a silent chime's word on the Row (NAU-508). */
 export function endingParagraphs(save:EndingSave,title:string,row?:string):string[]{
@@ -18,10 +18,15 @@ export function pathTaken(save:EndingSave):{depths:MapDepth[];cleared:number;tot
  const depths=descentMap(save.scene.id,roomSettled(save)),rooms=depths.flatMap(d=>d.rooms);
  return {depths,cleared:rooms.filter(r=>r.state==='cleared'||r.settled).length,total:rooms.length};
 }
+/** NAU-519: the choices are the ones the story retells, chapter by chapter. A save that cannot retell all six chapters counts its journal's decisions instead. */
+function choiceCount(save:EndingSave){
+ const told=save.chapterRecaps?.length===6?save.chapterRecaps.reduce((n,r)=>n+r.choices.length,0):undefined;
+ return told===undefined?{count:save.facts.filter(f=>f.id.startsWith('decision:')||f.id.startsWith('chime:')).length,line:'Each one is written in your journal.'}:{count:told,line:'Each one is retold in your story, chapter by chapter.'};
+}
 export function recapRows(save:EndingSave,recap:CampaignRecap):RecapRow[]{
- const choices=save.facts.filter(f=>f.id.startsWith('decision:')||f.id.startsWith('chime:')).length,{cleared,total}=pathTaken(save),other=recap.companion==='mira'?'oren':'mira';
+ const choices=choiceCount(save),{cleared,total}=pathTaken(save),other=recap.companion==='mira'?'oren':'mira';
  return [
-  {key:'choices',tag:`Choices · ${choices}`,line:'Each one is written in your journal.'},
+  {key:'choices',tag:`Choices · ${choices.count}`,line:choices.line},
   {key:'trust',tag:`Trust · Mira ${recap.mira} · Oren ${recap.oren}`,line:recap.mira===recap.oren?'Mira and Oren trusted you alike.':`${name(recap.companion)} trusted you most.`+(save.party?.some(a=>a.id===other&&a.hp<=0)?'':` ${name(other)} followed anyway.`)},
   {key:'stance',tag:`Mercy ${recap.spared} · Force ${recap.fought}`,line:recap.stance==='mercy'?'You chose talk over steel.':'You let steel decide.'},
   {key:'scrit',tag:'Scrit',line:recap.scrit==='stranger'&&recap.heardScrit?'You remember Scrit’s voice by the fire. “I just want my people to eat.”':SCRIT[recap.scrit]},
