@@ -1,5 +1,6 @@
 import {GameError,log,varkTalksClosed,type Save} from './game.js';
 import type {ActionOption} from '../shared/types.js';
+import {cookfireCleared} from './scrit-inquiry.js';
 
 const lines:Record<string,[string,string]>={
  approach:["Before we go down, choose what matters to you: answers, people, or simply getting us home. I can look for a route; I cannot choose your reason.","There is no shame in checking our supplies before a dark doorway. Tell me when you are ready. We enter together."],
@@ -26,13 +27,13 @@ function moment(s:Save):[string,string]{
  if(f[`${s.sceneId}:resolved`]&&settled[chapter])return settled[chapter];
  switch(s.sceneId){
   case'cookfire':
-   if(f.guardsDefeated)return["Scrit ran before anyone thought to ask him anything. Whatever he knew went deeper into the relay with him.","It is done, and the passage is clear. The guards' key is ours, and the courier is still waiting behind that gate."];
+   if(cookfireCleared(s))return["Scrit ran when the guards fell. Whatever else he knew went deeper into the relay with him.","The guards are down and the passage is clear. The courier is still waiting beyond it."];
    if(f.fed)return["Scrit's pot is thinner for sharing, and his guards look at us differently now. That meal bought more than a door.","Scrit trusted us with a key and the truth. Let us reach the courier and keep faith with both."];
    if(f.passage&&s.inventory.guardKey)return["The guards let us through on our word. Scrit watched every step; I doubt he forgets who walked past his pot.","The guards gave us a key and a little trust. Let us not make them regret either."];
    if(f.passage)return["Sparks and a spilled pot. It worked, but nobody here will mistake it for friendship.","We are through, though not with their blessing. Let us be quick and quiet before they think better of it."];
    break;
   case'prison':
-   if(f.rescued)return[f['rescue:force']?"Everyone below heard that gate. The courier is free, and whoever waits at the bell knows we are coming.":f['rescue:pick']?"Quiet hands and a stubborn lock. The courier is free, and we added no noise of our own.":f['rescue:unlock']?"The key turned without a sound. The courier is free, and nothing had to break.":"The courier is free. Let us keep them close; they have seen enough of locked doors.","The gate is open and the courier stands with us. Let us carry their account to the bell chamber and see who listens."];
+   if(f.rescued)return[f['rescue:force']?"Everyone below heard that gate. The courier is free, and whoever waits at the bell knows we are coming.":f['rescue:pick']?"Quiet hands and a stubborn lock. The courier is free, and we added no noise of our own.":f['rescue:unlock']?"The key turned without a sound. The courier is free, and nothing had to break.":"The courier is free. Let us keep them close; they have seen enough of locked doors.",varkTalksClosed(f)?"Vark has heard all he will hear from us. The courier is free and stays close; whatever happens at the bell now, they will not be left behind a gate again.":"The gate is open and the courier stands with us. Let us carry their account to the bell chamber and see who listens."];
    break;
   case'bell':
    if(varkTalksClosed(f))return["Vark will not hear terms from us now. Whatever we do next, we do it with our eyes open.","The talking is over in this chamber. Whatever comes next, we face it together."];

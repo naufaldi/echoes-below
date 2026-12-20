@@ -50,6 +50,20 @@ test(`${rules}: after the guards fall and Scrit flees, no one proposes listening
  for(const who of ['mira','oren'] as const){const line=hear(s,who);assert.doesNotMatch(line,/listen|understand someone|Your call/,who);}
  assert.match(hear(s,'mira'),/Scrit/);
 });
+test(`${rules}: hearing Scrit out before the fight is not erased, and an older save still knows the guards fell`,()=>{
+ const talked=win(at(['enter','ledge','scrit-talk','fight']));
+ for(const who of ['mira','oren'] as const)assert.doesNotMatch(hear(talked,who),/before anyone|listen before|before fighting/,who);
+ const legacy=structuredClone(win(at(['enter','ledge','fight'])));delete legacy.flags.guardsDefeated;
+ for(const who of ['mira','oren'] as const){const line=hear(legacy,who);assert.doesNotMatch(line,/on our word|walked past his pot|spilled pot|listen before|not with their blessing/,who);assert.match(line,/guards|Scrit/,who);}
+});
+test(`${rules}: after Vark refuses the courier’s account, no one suggests taking it back to see who listens`,()=>{
+ let s=at(['enter','ledge','offer','prison','unlock','bell',['negotiate',()=>1]]);assert.equal(s.mode,'combat');
+ for(let i=0;i<40&&s.mode==='combat'&&!legalActions(s).some(a=>a.id==='retreat');i++){const o=legalActions(s);const step=o.find(a=>a.id.startsWith('move:exit'))??o.find(a=>a.id==='regroup')??o.find(a=>['continue','end_turn','tactical:end','tactical:death'].includes(a.id));if(!step)break;s=applyAction(s,step.id,high);}
+ if(!legalActions(s).some(a=>a.id==='retreat')){assert.equal(rules,'curated','Echo can always reach the exit');return;}
+ s=play(['retreat'],s);assert.equal(s.sceneId,'prison');
+ for(const who of ['mira','oren'] as const)assert.doesNotMatch(hear(s,who),/see who listens|carry their account/,who);
+ const back=play(['bell'],s);for(const who of ['mira','oren'] as const)assert.doesNotMatch(hear(back,who),/Before committing|make it your decision/,who);
+});
 test(`${rules}: passage without a meal is not mistaken for friendship with Scrit`,()=>{
  for(const route of [['tracks:hero','enter','ledge','persuade'],['enter','ledge','distract']]){const s=at(route);
   for(const who of ['mira','oren'] as const)assert.doesNotMatch(hear(s,who),/listen before|before fighting|shared|trusted us/,route.at(-1)+' '+who);}
