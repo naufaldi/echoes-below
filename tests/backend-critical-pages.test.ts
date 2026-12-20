@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {applyAction,createSave,legalActions,publicSave,type Save} from '../server/game.js';
 import {storyPages} from '../client/story-pages.js';
 import {guardsArrival,waitsForPage} from '../client/action-focus.js';
+import {drawerToggle} from '../client/narrow-layout.js';
 import type {PublicSave} from '../shared/types.js';
 
 /** NAU-477 / STORY_BIBLE A-7: Vark's first warning and the page after the seal changes hands are read, or skipped on purpose, before any choice replaces them. */
@@ -59,4 +60,12 @@ test('routine choices, a failed parley and other rooms add no wait',()=>{
  const bell=applyAction(toPrison(),'bell',high);
  const failed=step(bell,'negotiate',low);assert.equal(failed.after.mode,'combat');assert.equal(guardsArrival(failed.before,failed.after),false,'a failed parley turns straight to the fight');
  const look=step(bell,'checkin:mira');assert.equal(guardsArrival(look.before,look.after),false,'a second passage in the bell chamber');
+});
+
+test('on a narrow window the choices drawer stays shut over a held page and says why, then opens as usual once read',()=>{
+ const held=drawerToggle({open:true,held:true,reply:false});
+ assert.equal(held.open,false,'the story box keeps the whole page even if the drawer was asked open');
+ assert.equal(held.disabled,true);assert.equal(held.label,'Read on to choose');
+ assert.deepEqual(drawerToggle({open:true,held:false,reply:false}),{open:true,label:'What will you do?',disabled:false});
+ assert.deepEqual(drawerToggle({open:false,held:false,reply:true}),{open:false,label:'Your reply',disabled:false});
 });
