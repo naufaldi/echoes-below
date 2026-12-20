@@ -29,7 +29,7 @@ import {chimeActions,chimeStage,chimeHelp,projectChime,resolveChime,type ChimeSt
 import {chapterRecaps,experienceAward} from'./chapter-recap.js';
 import {COMPANION_STORIES} from'../shared/companion-stories.js';
 import {stoneHandoff,ferryAnswer} from "./stone-handoffs.js";
-import {stallTrail,lampHandoff} from "./tavin-trail.js";
+import {stallTrail,lampHandoff,firstGroupUp,rootliftArrival,lastCageUp} from "./tavin-trail.js";
 import {lettersPayoff} from "./rootlift-letters.js";
 import {furnaceArrival} from "./furnace-trail.js";
 import {testimonyAfter,theatreReading} from "./witness-testimony.js";
@@ -381,6 +381,7 @@ export function publicSave(s:Save):PublicSave{
  const{flags,attempts,sceneId,turnIndex,checkpointIds,plans,campaignId,chime,...visible}=s;
  const scene=structuredClone(baseScenes[sceneId]);
  projectFork(s,scene);
+ scene.description=rootliftArrival(s,sceneId)??scene.description;
  projectObjective(s,scene);
  if(sceneId.startsWith('archive-')&&flags[sceneId+':resolved']&&s.facts.some(f=>f.id==='decision:'+sceneId)){
   if(flags[sceneId+':choice:0'])scene.resolution=0;
@@ -886,6 +887,8 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const handoff=stoneHandoff(s,prefix);if(handoff){log(s,handoff.text,handoff.speaker,[],handoff.speaker==='dm'?'rules':'authored');if(!s.facts.some(x=>x.id===`handoff:${prefix}`))s.facts.push({id:`handoff:${prefix}`,text:handoff.text});}
     const lamp=lampHandoff(prefix,choice);if(lamp)log(s,lamp,'dm',[],'authored');
     const letters=lettersPayoff(s,prefix,choice);if(letters)log(s,letters,'dm',[],'authored');
+    // NAU-494: who goes up from the survey camp or the rootlift, after the recorded outcome and the letters.
+    const up=firstGroupUp(s,prefix,choice)??lastCageUp(s,prefix,choice);if(up)log(s,up,'dm',[],'authored');
     // NAU-491: what the witnesses left, after the recorded outcome and any stone handoff.
     const testimony=testimonyAfter(s,prefix,choice);if(testimony)log(s,testimony,'dm',[],'authored');
    }else{
