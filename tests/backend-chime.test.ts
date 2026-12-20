@@ -106,6 +106,17 @@ test('command retry returns the same roll, stale intent and invalid story state 
 });
 
 import {travel} from './support/chime-route.js';
+test('Mira shows how surveyors tie the Orchard knot without needing a letter or identifying who bound Jory',()=>{
+ const fork=travel(input,{side:0,plan:'pass',until:'roots-1'}),orchard=go(fork,'chime:go:orchard');
+ const guided=publicSave(go(orchard,'chime:ask:mira'));
+ assert.match(guided.scene.description,/knot surveyors tie in their measuring lines/);
+ assert.equal(guided.journey?.voice?.who,'Mira');
+ assert.match(guided.journey!.voice!.text,/Tavin taught me this knot/);
+ for(const other of [orchard,go(orchard,'chime:ask:oren'),go(go(fork,'chime:go:switch'),'chime:ask:mira'),go(fork,'chime:pass')]){
+  const page=publicSave(other);
+  assert.doesNotMatch(page.scene.description+' '+page.journey?.voice?.text,/measuring lines|Tavin taught me/);
+ }
+});
 import {playstyleLedger} from '../server/playstyle.js';
 import {recapRows} from '../client/ending-recap.js';
 import {storyPages} from '../client/story-pages.js';
