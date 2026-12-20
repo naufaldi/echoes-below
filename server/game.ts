@@ -29,6 +29,7 @@ import {chimeActions,chimeStage,chimeHelp,projectChime,resolveChime,type ChimeSt
 import {chapterRecaps,experienceAward} from'./chapter-recap.js';
 import {COMPANION_STORIES} from'../shared/companion-stories.js';
 import {stoneHandoff,ferryAnswer} from "./stone-handoffs.js";
+import {stallTrail,lampHandoff} from "./tavin-trail.js";
 import {EXPEDITION,expeditionRoom,expeditionScene} from"../shared/campaign.js";
 import {outcomeCheck,attackProse,trapProse,type Outcome} from'./outcome.js';
 import {randomUUID} from"node:crypto";
@@ -880,6 +881,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const won=CHOICE_TRUST[prefix]?.[choice];if(won)s.relationships[won]=Math.min(20,s.relationships[won]+1);
     // The journal keeps the handoff for the chapter recap; the line itself is logged once, in the speaker's own voice.
     const handoff=stoneHandoff(s,prefix);if(handoff){log(s,handoff.text,handoff.speaker,[],handoff.speaker==='dm'?'rules':'authored');if(!s.facts.some(x=>x.id===`handoff:${prefix}`))s.facts.push({id:`handoff:${prefix}`,text:handoff.text});}
+    const lamp=lampHandoff(prefix,choice);if(lamp)log(s,lamp,'dm',[],'authored');
    }else{
     const r=damageRoll(dice,6,0,'Setback');
     const before=roller.hp;roller.hp=Math.max(1,roller.hp-r.total);const lost=before-roller.hp;
@@ -894,6 +896,8 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const boatless=next.id==='archive-8'?lostBoat(s):undefined;if(boatless)record(s,boatless,"dm",[],"authored");
     // NAU-525: a companion's line after the room page and any lost-boat line, so the landing keeps its recorded narration.
     const answer=ferryAnswer(s);if(answer)record(s,answer.text,answer.speaker,[],"authored");
+    // NAU-490: what led the party to the glassblower, after the stall's recorded page.
+    if(next.id==='market-2')record(s,stallTrail(s),"dm",[],"authored");
    }else finishCampaign(s);
   }
   creditCheckXp(s,original);

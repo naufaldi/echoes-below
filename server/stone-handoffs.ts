@@ -15,7 +15,7 @@ export function ferryAnswer(s:Save):{speaker:'mira'|'oren';text:string}|undefine
  const speaker=living(s,'mira')?'mira':living(s,'oren')?'oren':undefined;
  return speaker&&{speaker,text:FERRY_ANSWER[speaker]};
 }
-const living=(s:Save,id:'mira'|'oren')=>{const m=s.party.find(p=>p.id===id);return !!m&&m.hp>0&&!s.tactical?.actors[id]?.dead;};
+export const living=(s:Save,id:'mira'|'oren')=>{const m=s.party.find(p=>p.id===id);return !!m&&m.hp>0&&!s.tactical?.actors[id]?.dead;};
 /** Who says the handoff in this room: Mira, then Oren, then the narrator when neither companion is standing. */
 export function stoneHandoff(s:Save,room:string):{speaker:'mira'|'oren'|'dm';text:string}|undefined{
  const lines=STONE_HANDOFFS[room];if(!lines)return;

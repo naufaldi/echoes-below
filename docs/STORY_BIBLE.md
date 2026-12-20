@@ -208,7 +208,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Room | Dilemma | Option 0 / 1 | Carries forward |
 |---|---|---|---|
 | Cinder Gate | Sponsor the refugees or expose the tally | Oren / Mira | Refugee engineer helps at the Furnace (option 0) |
-| Glassblower's Stall | Repair the lanterns or get the map now | Mira / — | Tavin's lamp |
+| Glassblower's Stall | Repair the lanterns or get the map now | Mira / — | Arrival: the ferry clue's split sun is painted over her stall; without it she picks Mira out by her brother's face. Both options hand over Tavin's lamp, token in its base, with his map to the Rootlift (mended on option 0, still cracked on option 1, where the refugee lamps stay broken) (NAU-490). |
 | Bone Auction | Free the soldier or buy the record | Oren / — | Oren's "The name behind the shield" |
 | Well Under the Forge | Close the council pipe or build a filter | Mira / Oren | Guild supplies at the Garden of Locks (option 1) |
 | Ember Theatre (**fork: Scrit**) | Public truth or the secret route | Mira / Oren | Scrit's cousin, or the party cast as villains |
