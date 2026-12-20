@@ -27,8 +27,9 @@ test('#69 the four playstyle profiles reach the four endings, and each finished 
   assert.equal(view.mode,'complete');assert.equal(recap.endingId,run.endingId);assert.equal(recap.title,ENDINGS[run.endingId as keyof typeof ENDINGS].title);
   assert.ok(view.ending!.startsWith(recap.title+'. '));
   assert.deepEqual({stance:recap.stance,spared:recap.spared,fought:recap.fought,companion:recap.companion,mira:recap.mira,oren:recap.oren,scrit:recap.scrit},{stance:run.finalLedger.stance,spared:run.finalLedger.mercy,fought:run.finalLedger.force,companion:run.finalLedger.companion,mira:run.finalLedger.mira,oren:run.finalLedger.oren,scrit:run.finalLedger.scrit});
-  const [ending,last]=endingParagraphs(view,recap.title);
+  const [ending,...closing]=endingParagraphs(view,recap.title),last=closing.at(-1)!;
   assert.equal(ending,ENDINGS[recap.endingId].text);assert.ok(EXPEDITION.at(-1)!.outcomes.includes(last),'the final room closes the page');
+  assert.equal(closing.length,recap.stance==='mercy'?2:1,'only a mercy ending adds the Heart Below before the morning (NAU-507)');
   const rows=Object.fromEntries(recapRows(view,recap).map(r=>[r.key,r]));
   assert.equal(rows.rooms.tag,'Rooms cleared · 46 of 46');assert.equal(rows.choices.tag,`Choices · ${EXPEDITION.length}`);
  }

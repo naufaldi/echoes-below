@@ -4,10 +4,11 @@ import {descentMap,roomSettled,type MapDepth} from './descent-map.js';
 export interface RecapRow {key:string;tag:string;line:string;}
 interface EndingSave {ending:string|null;mode:string;scene:{id:string};actions:{id:string}[];facts:{id:string;text:string}[];party?:{id:string;hp:number}[];}
 
-/** The ending in two paragraphs: the ending itself, then how the final room closed it. The final room's outcome is the public `decision:depth-8` fact. */
+/** The ending itself, then what the Heart Below settled when the ending tells it (NAU-507), then how the final room closed it. Each comes from its public `decision:` fact. */
 export function endingParagraphs(save:EndingSave,title:string):string[]{
- const prose=(save.ending??'').replace(`${title}. `,'').trim(),last=save.facts.find(f=>f.id===`decision:${save.scene.id}`)?.text;
- return last&&prose.endsWith(last)&&prose.length>last.length?[prose.slice(0,-last.length).trim(),last]:[prose];
+ let prose=(save.ending??'').replace(`${title}. `,'').trim();const closing:string[]=[];
+ for(const room of [save.scene.id,'depth-7']){const text=save.facts.find(f=>f.id===`decision:${room}`)?.text;if(!text||!prose.endsWith(text)||prose.length<=text.length)break;closing.unshift(text);prose=prose.slice(0,-text.length).trim();}
+ return [prose,...closing];
 }
 const SCRIT:Record<CampaignRecap['scrit'],string>={guardian:'The seal still answers from Briarwatch, but the circuit holds it now, so Scrit’s watch can end when he likes. His cookfire burns for whoever comes up the stairs.',friend:'Scrit shared his fire with you, and remembers who shared theirs.',scattered:'Scrit fled when the guards fell, and no one below has seen him since.',stranger:'Scrit never learned your names, and you never learned his side.'};
 const name=(who:'mira'|'oren')=>who==='mira'?'Mira':'Oren';
