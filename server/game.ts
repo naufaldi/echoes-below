@@ -372,7 +372,7 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
  return a;
 }
 /** NAU-482: once the party has failed a negotiation, fought Vark or used the maintenance entrance, the same testimony cannot reopen the talks. */
-const varkTalksClosed=(f:Save['flags'])=>!f.negotiated&&!!(f['vark:negotiate']||f['vark:fight']||f['vark:maintenance']);
+export const varkTalksClosed=(f:Save['flags'])=>!f.negotiated&&!!(f['vark:negotiate']||f['vark:fight']||f['vark:maintenance']);
 function movementAnchors(s:Save):[string,[number,number],string][]{
  const entries:[string,[number,number],string][]=[["exit",[0,-3],"Move to the exit"],["center",[0,0],"Move to the center"],["left",[-2,0],"Move left"],["right",[2,0],"Move right"],];
  for(const e of s.enemies.filter((x)=>x.hp>0))entries.push([e.id,[e.position[0],e.position[1]-1.2],`Approach ${e.name}`,]);
