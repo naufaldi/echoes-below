@@ -130,6 +130,7 @@ export function chimeActions(s:Save):ActionOption[]{
 function siteText(cur:Current){
  const site=SITES[cur.site];
  if(cur.stage==='result')return cur.result==='both'||cur.result==='lost'?site[cur.result]:site[cur.result][1];
+ if(cur.stage==='site'&&cur.site==='orchard'&&cur.guide==='mira')return site.scene+' Mira traces a loop in the roots, the same knot surveyors tie in their measuring lines.';
  return cur.stage==='setback'?site.miss:site.scene;
 }
 function crossingText(s:Save,c:ChimeState){

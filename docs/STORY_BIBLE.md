@@ -234,7 +234,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Hanging Bridge | Relieve the guard or break the seal | Mira / Oren | — |
 | A Place Without Locks | Reunion meal or captives up first | Mira / Oren | Mira's "After finding him". After either departure a narrator page answers the Rootlift letters (NAU-492). Carried: captives claim the envelopes with their names, those for prisoners who went up earlier (the healer's patients or Tavin's column) follow them, and the ones that find no one go back unopened. Left above: the party sends up a list of every captive's name for the courier, and unclaimed letters go back to their writers. The courier stays unnamed and the Chime post plays no part. After option 1 at the survey camp, the room opens with the cage bringing Tavin back down and the map already in Mira's coat. After either departure and the letters page, Tavin rides up with the last captives and will wait at the top of the lift marked on Mira's map (NAU-494). |
 
-**Hand-off:** "From deeper stone comes a choir with one voice missing." **Chime crossing IV:** Key Orchard (Jory, the surveyor's seal) or Switch House (Ren).
+**Hand-off:** "From deeper stone comes a choir with one voice missing." **Chime crossing IV:** Key Orchard (Jory, the surveyor's seal) or Switch House (Ren). If Mira guides you at the Orchard, she recognises a common measuring-line knot Tavin taught her. Only keeping the Orchard testimony brings the seal back as a rest in the Choir score. Rescuing Jory brings the blackbird.
 
 ### Chapter V — The Hollow Choir (`:36–43`)
 
@@ -382,7 +382,7 @@ Using the Three Clue Rule (§12): every conclusion the plot needs should have at
 |---|---|---|
 | **A-7 (NAU-460 #5)** | Key pages can be clicked past (first warning, first handoff) | Add a read-or-skip step for those two pages only. Use an explicit action kind instead of matching words such as "guards" (`server/game.ts:130`). |
 | **O-6 (resolved, NAU-485 / NAU-583)** | The unnamed witness at the relay | After any questions, the freed courier stops at the threshold and asks the party to tell Vark they spoke. Otherwise the party walks away from a locked gate. Neither route establishes what happens to the witness afterward or whether they are the courier at the Rootlift. Vark answers for his own order in either case. |
-| **O-7** | Tavin was a *surveyor*, and the Chime's Key Orchard holds a "surveyor's seal" used to bury the Row | **Open.** Either it is a coincidence the bible forbids touching, or Tavin found the survey office's part in the erasure. That would fit his volunteering. Do not decide without the owner, because it changes Mira's brother. |
+| **O-7** | Does the surveyor's seal at the Key Orchard implicate Tavin? | **Resolved (NAU-504, NAU-584).** Tavin taught Mira a knot surveyors use. He has no personal connection to the erasure of Larkspur Row. The seal does not identify who bound Jory. Tavin volunteered to trace the resonance, and the reunion at Survey Camp stands on its own in both campaigns. |
 | **O-8** | Classic has no personal hero payoff | Optional: a single background-based line in the Classic ending page, reusing `server/chime-endings.ts` origins without the Row. |
 | **A-8** | Mercy endings ignore the Heart Below choice | **Done (NAU-507):** the ending page repeats the run's own Heart Below outcome (its recorded line) between the ending and the First Morning on both mercy endings and the four non-door vows (§8). |
 
