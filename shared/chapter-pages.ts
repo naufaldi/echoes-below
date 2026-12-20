@@ -7,7 +7,7 @@ export const CHAPTER_PAGES:ChapterPage[]=[
  {chapter:3,numeral:'III',name:'The Ash Market',prologue:['Beyond the landing, warm air smells of coal and bread.','The Ash Market occupies a cavern around a cold furnace.']},
  {chapter:4,numeral:'IV',name:'The Rootbound Prison',prologue:['A freight lift descends through roots wider than houses.','Cells hang from branches in a cavern without sunlight.','Their locks are living knots.']},
  {chapter:5,numeral:'V',name:'The Hollow Choir',prologue:['From deeper stone comes a choir with one voice missing.','Stone pipes line a hall where each footstep becomes a note.']},
- {chapter:6,numeral:'VI',name:'The Last Descent',prologue:['Five stones answer from your pack and the final key fits.','The oldest stairs are carved from a single piece of black stone.']},
+ {chapter:6,numeral:'VI',name:'The Last Descent',prologue:['Five stones answer one another and the final key fits.','The oldest stairs are carved from a single piece of black stone.']},
 ];
 /** One finished chapter, derived from the save's flags and journal; attached to the public save only once the party has left the chapter (or finished the descent). */
 export interface ChapterRecap {
