@@ -21,7 +21,7 @@ import {logisticsFor,logisticsActions,applyLogistics,grantLogisticsLoot} from'./
 import {makeCharacter,restoreClassResources,classResources} from'../shared/curated-rules.js';
 import {projectTactical,initializeTactical,startTacticalCombat,tacticalActions,applyTactical,tacticalProposal} from'./tactical.js';
 import {CAMPAIGN_CONSEQUENCES,availableConsequences,campaignEffects} from'./campaign-consequences.js';
-import {playedRoom,projectFork,endingText,campaignRecap,companionTrust,lostBoat,CHOICE_TRUST} from'./playstyle.js';
+import {playedRoom,projectFork,endingText,shownEnding,campaignRecap,companionTrust,lostBoat,CHOICE_TRUST} from'./playstyle.js';
 import {evidenceX,projectObjective,roomHeading} from './room-objectives.js';
 import {meetingActions,placeGuest,roomGuest} from './chime-guests.js';
 import {offeredLetter} from './chime-post.js';
@@ -452,7 +452,7 @@ export function publicSave(s:Save):PublicSave{
  if(sceneId==='archive-8'&&s.mode==='explore'&&!scene.entities.some(e=>e.id==='ally:ferry-return'||e.id==='side:ferry-return')){
   scene.entities.push({id:'archive-boatman',name:'The ferryman',kind:'npc',modelClassId:'scout',position:[-1.815,3.692],description:boatless?'He stands by the last post with an oar and no boat, listening to the stone.':'He holds the boat steady by the last post, listening to the stone.'});
  }
- return{...structuredClone(visible),relationships:companionTrust(s),tacticalProposal:tacticalProposal(s),...(s.tactical?{logistics:structuredClone(logisticsFor(s)),quests:questProgress(s)}:{}),scene,...(journey?{journey}:{}),...(recap?{recap}:{}),...(chapters?.length?{chapterRecaps:chapters}:{}),actions:legalActions(s),checkpoints:checkpointIds,};
+ return{...structuredClone(visible),ending:shownEnding(s),relationships:companionTrust(s),tacticalProposal:tacticalProposal(s),...(s.tactical?{logistics:structuredClone(logisticsFor(s)),quests:questProgress(s)}:{}),scene,...(journey?{journey}:{}),...(recap?{recap}:{}),...(chapters?.length?{chapterRecaps:chapters}:{}),actions:legalActions(s),checkpoints:checkpointIds,};
 }
 export function fact(s:Save,id:string,text:string){
  if(!s.facts.some((x)=>x.id===id)){
@@ -566,8 +566,6 @@ function enterScene(s:Save,id:SceneId){
  });
  if(s.tactical)placeExplorationParty(s,s.party[0],[0,-1.5]);
  record(s,publicSave(s).scene.description,"dm",[],"authored");
- // NAU-488: its own line after the room page, so the landing keeps its recorded narration.
- const boatless=id==='archive-8'?lostBoat(s):undefined;if(boatless)record(s,boatless,"dm",[],"authored");
 }
 const UNHURT_AFTERMATH="The bell settles. In the silence, a deeper door unlocks beneath the relay. Your companions gather around the seal, unhurt and watchful. The next decision belongs to you.";
 const CAPTIVES="The tracks show captives were marched alive into the relay.";
@@ -887,7 +885,11 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
   }else if(kind==='exp_next'){
    if(s.chime&&offeredLetter(s))(s.chime.post??={}).closed=true;
    const next=EXPEDITION[EXPEDITION.findIndex(r=>r.id===s.sceneId)+1];
-   if(next)enterScene(s,next.id);else finishCampaign(s);
+   if(next){
+    enterScene(s,next.id);
+    // NAU-488: its own line after the room page, so the landing keeps its recorded narration. Forward entry only, never on a retreat.
+    const boatless=next.id==='archive-8'?lostBoat(s):undefined;if(boatless)record(s,boatless,"dm",[],"authored");
+   }else finishCampaign(s);
   }
   creditCheckXp(s,original);
   return stamp(s);

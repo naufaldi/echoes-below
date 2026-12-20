@@ -5,6 +5,7 @@ import {EXPEDITION} from '../shared/campaign.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import {storyPages} from '../client/story-pages.js';
 import {passageTakes} from '../client/recording-cues.js';
+import {previewSave} from '../server/dev-preview.js';
 
 // NAU-488: what happens to the ferryman's boat at the Sluice Stair is remembered at the Ferry of Names and in The Long Way Home.
 type Campaign='classic'|'chime';
@@ -96,4 +97,25 @@ test('the landing still reads its recorded room page aloud when the boat is lost
  assert.ok((await Promise.all(room.map(p=>passageTakes({text:p.text})))).every(t=>t.length>0));
  assert.match(after.map(p=>p.text).join(' '),/has no boat now/);
  assert.deepEqual((await Promise.all(after.map(p=>passageTakes({text:p.text})))).flat(),[]);
+});
+
+test('retreating from a fight at the landing does not tell the lost boat twice',()=>{
+ let s=previewSave('archive-8','echo',1);
+ const told=(s:Save)=>s.logs.filter(l=>/has no boat now/.test(l.text)).length;
+ assert.equal(told(s),1);
+ s=take(s,'exp_fight');
+ s=take(s,'move:exit');s.party.forEach(a=>{a.position=[a.position[0],-2];});
+ s=take(s,'retreat');
+ assert.equal(s.sceneId,'archive-8');assert.equal(s.mode,'explore');
+ assert.equal(told(s),1);
+ assert.equal(publicSave(s).scene.boatLost,true);
+});
+
+test('a descent finished before the fix reopens on an ending without his boat',()=>{
+ const s=descend(take(sluice('classic','mercy'),'exp_choice:1'));
+ s.ending=s.ending!.replace('a ferryman with an oar and no boat','a ferryman with his boat');
+ const view=publicSave(JSON.parse(JSON.stringify(s)));
+ assert.equal(view.recap?.endingId,'long-way-home');
+ assert.ok(view.ending!.includes('a ferryman with an oar and no boat'));
+ assert.ok(!view.ending!.includes('with his boat'));
 });

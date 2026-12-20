@@ -128,7 +128,10 @@ const DOOR_WITHOUT_SEAL='Five stones answer one another and the final key fits. 
 const ARCHIVE_8_WITHOUT_SCRIT='The families above receive word. The ferryman and two Briarwatch lamplighters help carry the pages out of the flooded relay.';
 
 /** NAU-488: option 1 at the Sluice Stair costs the ferryman his boat in either variant. The landing and The Long Way Home remember it. */
-const LOST_BOAT={mercy:'The ferryman has no boat now, only an oar across his shoulders. He walks the landing beside you.',force:'The ferryman has no boat now, only an oar across his shoulders. He keeps his distance from your weapons, but he came down to see what the records were worth.'};
+const LOST_BOAT={mercy:'The ferryman has no boat now, only an oar across his shoulders. He walks the landing beside you.',force:'The ferryman has no boat now, only an oar across his shoulders. He keeps his distance from your weapons.'};
+const withoutBoat=(text:string)=>text.replace('a ferryman with his boat','a ferryman with an oar and no boat');
+/** A descent finished before NAU-488 stored the ending with his boat; show it as this run played it. */
+export function shownEnding(s:Save){return s.ending&&lostBoat(s)&&s.ending.startsWith(`${ENDINGS['long-way-home'].title}. `)?withoutBoat(s.ending):s.ending;}
 export function lostBoat(s:Save){if(s.flags['archive-1:choice:1'])return LOST_BOAT[roomFork(s,'archive-1')?.key==='force'?'force':'mercy'];}
 export function roomFork(s:Save,id:string){const fork=ROOM_FORKS.find(f=>f.room===id);if(!fork)return;const key=axisVariant(fork.axis,playstyleLedger(s,id));return {fork,key,variant:fork.variants[key]!};}
 /** The room as this run experiences it: the base template with any fork variant and continuity applied. */
@@ -165,7 +168,7 @@ export function selectEnding(s:Save):CampaignEnding{
  const vow=s.chime?.vow;
  if(vow&&vow!=='relay')return ENDINGS[({post:'night-post',door:'seventh-door',lamps:'street-of-lamps',court:'brass-verdict',house:'wandering-house'} as const)[vow]];
  const l=playstyleLedger(s);
- if(l.stance==='mercy'){const home=ENDINGS[scritAlly(l)?'open-relay':'long-way-home'];return lostBoat(s)?{...home,text:home.text.replace('a ferryman with his boat','a ferryman with an oar and no boat')}:home;}
+ if(l.stance==='mercy'){const home=ENDINGS[scritAlly(l)?'open-relay':'long-way-home'];return lostBoat(s)?{...home,text:withoutBoat(home.text)}:home;}
  return ENDINGS[s.flags['depth-7:choice:0']?'broken-chain':'iron-watch'];
 }
 export function endingText(s:Save){const ending=selectEnding(s),last=EXPEDITION.at(-1)!;return `${ending.title}. ${ending.text} ${last.outcomes[s.flags[`${last.id}:choice:0`]?0:1]}`;}
