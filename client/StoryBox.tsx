@@ -46,7 +46,7 @@ export function storyKeyTarget(target:EventTarget|null,box:HTMLElement|null){
 
 /** Read-aloud pages are shown once per room in each adventure, remembered in this browser. */
 const seenKey=(saveId:string)=>'echoes-read-aloud:'+saveId;
-function readAloudSeen(saveId:string,sceneId:string){try{return (JSON.parse(localStorage.getItem(seenKey(saveId))??'[]') as string[]).includes(sceneId);}catch{return false;}}
+export function readAloudSeen(saveId:string,sceneId:string){try{return (JSON.parse(localStorage.getItem(seenKey(saveId))??'[]') as string[]).includes(sceneId);}catch{return false;}}
 function markReadAloud(saveId:string,sceneId:string){try{const seen=JSON.parse(localStorage.getItem(seenKey(saveId))??'[]') as string[];if(!seen.includes(sceneId))localStorage.setItem(seenKey(saveId),JSON.stringify([...seen,sceneId]));}catch{/* private mode: the page shows again next time */}}
 
 interface StoryBoxProps {save:PublicSave;heardIntro:Set<string>;dialogue:Dialogue|null;reduced:boolean;autoAdvance:boolean;
@@ -97,8 +97,8 @@ function StoryPages({storyId,save,heardIntro,dialogue,reduced,autoAdvance,active
  useEffect(()=>{if(!bark)return;const t=setTimeout(()=>setBarkShown(false),BARK_MS);return()=>clearTimeout(t);},[bark]);
  /** First press completes the page; the next turns it. Past the last read-aloud page the box collapses to an ordinary page. */
  const advance=()=>{if(!done){complete();return;}player.stop();if(page<last)setView({page:page+1,boxed:view.boxed});else if(boxed)setView({page,boxed:false});else onExplore?.();};
- /** Escape leaves a read-aloud box for the passage after it; on an ordinary passage it turns to the last page, shown whole. */
- const skip=()=>{player.stop();if(!boxed){setSkipped(true);setView({page:last,boxed:false});return;}const next=pages.findIndex((p,i)=>i>page&&!p.readAloud);setView({page:next>=0?next:page,boxed:false});if(next<0)complete();};
+ /** Escape leaves a read-aloud box for the passage after it; on an ordinary passage, or a read-aloud with nothing after it, it turns to the last page, shown whole. */
+ const skip=()=>{player.stop();if(!boxed){setSkipped(true);setView({page:last,boxed:false});return;}const next=pages.findIndex((p,i)=>i>page&&!p.readAloud);if(next<0)setSkipped(true);setView({page:next>=0?next:last,boxed:false});};
  // The last question is answerable as soon as it is readable. A chapter transition should not cut the narrator off.
  const read=combat||page===last&&!boxed&&done&&(save.mode!=='complete'||!player.hold),reported=useRef(onRead);reported.current=onRead;
  useEffect(()=>{if(read)reported.current?.(storyId);},[read,storyId]);
