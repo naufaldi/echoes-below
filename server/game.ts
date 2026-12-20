@@ -30,6 +30,7 @@ import {chapterRecaps,experienceAward} from'./chapter-recap.js';
 import {COMPANION_STORIES} from'../shared/companion-stories.js';
 import {stoneHandoff,ferryAnswer} from "./stone-handoffs.js";
 import {stallTrail,lampHandoff} from "./tavin-trail.js";
+import {lettersPayoff} from "./rootlift-letters.js";
 import {EXPEDITION,expeditionRoom,expeditionScene} from"../shared/campaign.js";
 import {outcomeCheck,attackProse,trapProse,type Outcome} from'./outcome.js';
 import {randomUUID} from"node:crypto";
@@ -882,6 +883,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     // The journal keeps the handoff for the chapter recap; the line itself is logged once, in the speaker's own voice.
     const handoff=stoneHandoff(s,prefix);if(handoff){log(s,handoff.text,handoff.speaker,[],handoff.speaker==='dm'?'rules':'authored');if(!s.facts.some(x=>x.id===`handoff:${prefix}`))s.facts.push({id:`handoff:${prefix}`,text:handoff.text});}
     const lamp=lampHandoff(prefix,choice);if(lamp)log(s,lamp,'dm',[],'authored');
+    const letters=lettersPayoff(s,prefix,choice);if(letters)log(s,letters,'dm',[],'authored');
    }else{
     const r=damageRoll(dice,6,0,'Setback');
     const before=roller.hp;roller.hp=Math.max(1,roller.hp-r.total);const lost=before-roller.hp;
