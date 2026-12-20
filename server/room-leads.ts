@@ -22,10 +22,10 @@ const ROOM_LEADS:Record<string,RoomLead>={
  'depth-6':{reveals:'read',choice:[0,'Tell the guardian the founders’ war is over'],voice:'Oren: Shelter until the war is over. If the founders left this guard an order, I would like to hear it.',
   found:[0,'Cut into the guardian’s open palm is the order it was waiting for, in the founders’ own hand: no one remains.']},
 };
-/** Whether the party has read, been shown or uncovered this room's hidden fact. Rooms without a lead never hide anything. */
+/** Whether the party has read, been shown or uncovered this room's hidden fact. A recorded uncovering choice counts too, so a save resolved before NAU-496 keeps what it learned. Rooms without a lead never hide anything. */
 export function roomKnown(s:Save,id:string){
  const lead=ROOM_LEADS[id],f=s.flags;if(!lead)return true;
- return !!f[`${id}:found`]||!!lead.lead?.(s)||!!f[`${id}:evidence`]&&(lead.reveals==='missed'||!f[`${id}:evidenceMissed`]);
+ return !!f[`${id}:found`]||!!lead.found&&!!f[`${id}:choice:${lead.found[0]}`]||!!lead.lead?.(s)||!!f[`${id}:evidence`]&&(lead.reveals==='missed'||!f[`${id}:evidenceMissed`]);
 }
 /** The room as the party can see it: a hidden fact stays out of the choices and the companion line until it is known. */
 export function groundedRoom(s:Save,room:ExpeditionRoom):ExpeditionRoom{

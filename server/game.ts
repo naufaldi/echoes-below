@@ -29,7 +29,7 @@ import {offeredLetter} from './chime-post.js';
 import {chimeActions,chimeStage,chimeHelp,projectChime,resolveChime,type ChimeState} from'./chime.js';
 import {chapterRecaps,experienceAward} from'./chapter-recap.js';
 import {COMPANION_STORIES} from'../shared/companion-stories.js';
-import {stoneHandoff,ferryAnswer} from "./stone-handoffs.js";
+import {stoneHandoff,ferryAnswer,living} from "./stone-handoffs.js";
 import {stallTrail,lampHandoff,firstGroupUp,rootliftArrival,lastCageUp} from "./tavin-trail.js";
 import {lettersPayoff} from "./rootlift-letters.js";
 import {furnaceArrival} from "./furnace-trail.js";
@@ -298,7 +298,7 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
    o.check={...o.check!,modifier:terms.modifier,parts:terms.parts};
    a.push(o);
   }
-  if(!f[`${prefix}:talk`])a.push(opt('exp_talk',s.chime?'Listen to '+(expedition.voice.startsWith('Mira')?'Mira':'Oren'):'Hear your companions','Listen to the party’s personal response.','interact','encounter'));
+  if(!f[`${prefix}:talk`]&&living(s,expedition.voice.startsWith('Mira')?'mira':'oren'))a.push(opt('exp_talk',s.chime?'Listen to '+(expedition.voice.startsWith('Mira')?'Mira':'Oren'):'Hear your companions','Listen to the party’s personal response.','interact','encounter'));
   if(!f[`${prefix}:supplies`])a.push(opt('exp_supplies','Search the supplies',expeditionSupplyReward(s).description,'inspect','supplies'));
   if(!f[`${prefix}:resolved`]){
    const named=prefix==='archive-3'&&!!f['index:solved'],prepared=infirmaryPrepared(s),garden=inkPrepared(s),certain=defeated||named||prepared||garden;
@@ -879,11 +879,13 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
      check:outcomeCheck('check',roller.id,room.challenge,r,dc,success,{advantage:terms.advantage})});
    }
    if(success){
+    // NAU-496: judged before this choice is recorded, because a recorded choice that uncovers the fact also counts as knowing it.
+    const found=uncovered(s,prefix,choice);
     f[`${prefix}:resolved`]=true;
     f[`${prefix}:choice:${choice}`]=true;
     fact(s,`decision:${prefix}`,choice===0&&inkPrepared(s)?INK_RESCUE:choice===0&&infirmaryPrepared(s)?PREPARED_RESCUE:room.outcomes[choice]);
     // NAU-496: what the action uncovered when the party had not found it, after the recorded outcome so it keeps its narration.
-    const found=uncovered(s,prefix,choice);if(found)log(s,found,'dm',[],'authored');
+    if(found)log(s,found,'dm',[],'authored');
     awardExperience(s,`room:${prefix}`);
     if(choice===0&&!f[`xp:encounter:${prefix}`]&&(!s.tactical||CURATED_ENCOUNTERS[prefix]))awardExperience(s,`resolution:${prefix}`);
     const won=CHOICE_TRUST[prefix]?.[choice];if(won)s.relationships[won]=Math.min(20,s.relationships[won]+1);

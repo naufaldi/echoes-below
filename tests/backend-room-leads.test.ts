@@ -126,3 +126,19 @@ test(`${campaign}, Keeper of Debts after the apprentice offers her copy: the par
  const after=applyAction(s,'exp_choice:0',high);
  assert.ok(!added(s,after).some(p=>!p.name&&/crossed|struck/i.test(p.text)),'no page repeats the discovery');
 });
+
+for(const campaign of ['classic','seventh-chime'] as const)for(const r of ROOMS.filter(r=>r.found!==undefined))
+test(`${campaign}, ${r.id}: a save that took the uncovering choice before this change still knows what it found`,()=>{
+ const s=applyAction(room(campaign,r.id),`exp_choice:${r.found}`,high);
+ delete s.flags[`${r.id}:found`];
+ if(r.line){const later=applyAction(s,'exp_talk',high);assert.equal(pages(later).at(-1)!.text,r.line[1],'the companion still says what the party found');}
+});
+
+for(const r of ROOMS.filter(r=>r.line))
+test(`classic, ${r.id}: a fallen ${r.line![0]} says nothing, and the room still offers both choices`,()=>{
+ const s=room('classic',r.id),who=r.line![0].toLowerCase() as 'mira'|'oren';
+ assert.ok(label(s,'exp_talk'),`${r.line![0]} speaks while standing`);
+ const fallen=JSON.parse(JSON.stringify(s)) as Save;fallen.party.find(p=>p.id===who)!.hp=0;
+ assert.ok(!label(fallen,'exp_talk'),`a fallen ${r.line![0]} is not offered to speak`);
+ for(const choice of [0,1] as const)assert.ok(label(fallen,`exp_choice:${choice}`),`choice ${choice} stays open`);
+});
