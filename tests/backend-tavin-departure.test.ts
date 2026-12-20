@@ -73,7 +73,7 @@ test(`${campaign}, ${lead} leads, plan ${plan}, departure ${departure}: Tavin go
  assert.ok(letters>=0,'the Rootlift letters page is still there');
  assert.ok(up>letters,'Tavin goes up after the letters are answered');
  if(departure===0)assert.match(after[up]!,/When the plates are cleared, Tavin rides up with the last captives/);
- else assert.match(after[up]!,/Tavin rides up with them/);
+ else assert.match(after[up]!,/^Tavin rides up with the last captives, one hand raised/);
  assert.match(after[up]!,/waiting at the top when she comes back up/,'the reunion has a place');
  for(const p of after.slice(up))assert.ok(!(await voiced(p)),`no recording claims "${p}"`);
 

@@ -22,6 +22,6 @@ export const rootliftArrival=(s:Save,room:string)=>room==='roots-8'&&s.flags['ro
 /** NAU-494: who goes up from A Place Without Locks, and where Mira can find him, on a page after the departure and the Rootlift letters. */
 const LAST_CAGE=[
  'When the plates are cleared, Tavin rides up with the last captives. The lift is marked on the map in Mira’s coat, and he will be waiting at the top when she comes back up.',
- 'Tavin rides up with them, one hand raised until the dark takes the cage. The lift is marked on the map in Mira’s coat, and he will be waiting at the top when she comes back up.',
+ 'Tavin rides up with the last captives, one hand raised until the dark takes the cage. The lift is marked on the map in Mira’s coat, and he will be waiting at the top when she comes back up.',
 ] as const;
 export const lastCageUp=(room:string,choice:0|1)=>room==='roots-8'?LAST_CAGE[choice]:undefined;
