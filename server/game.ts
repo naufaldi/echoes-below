@@ -595,6 +595,10 @@ function enterScene(s:Save,id:SceneId){
   a.aim=false;
  });
  if(s.tactical)placeExplorationParty(s,s.party[0],[0,-1.5]);
+ if(id==="bell")record(s,s.flags.rescued
+  ?"The courier stops at the threshold. “I’m not going in there. Tell Vark I spoke anyway.”"
+  :"The courier’s hand rests on the bars. You leave the gate locked and walk on toward the bell.",
+  "dm",[],"authored",undefined,undefined,undefined,{lead:true});
  record(s,publicSave(s).scene.description,"dm",[],"authored");
  if(id==="bell"&&s.flags.alarm&&!s.flags["bell:alarmAnswered"]){
   s.flags["bell:alarmAnswered"]=true;
