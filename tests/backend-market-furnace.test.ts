@@ -59,8 +59,9 @@ test(`${campaign}, the party ${route}: the Furnace Heart says how the engineer f
  const told=after.join(' ');
  assert.match(told,names,'the page names what the party did at the well');
  assert.doesNotMatch(told,pipe?/cooling pipe/:/filter/,'and not the road the party did not take');
- assert.match(told,/The young engineer who tends (it|the furnace)/,'the furnace’s own engineer, not the sponsored crew');
+ assert.match(told,/(Its|the furnace’s) own young engineer/,'the furnace’s own engineer, not the sponsored crew');
  assert.match(told,/shows you where its draw goes down/,'she shows the party, in the present');
+ assert.ok(after.some(p=>names.test(p)&&/shows you where/.test(p)),'the well and what she shows read together on one page');
  assert.doesNotMatch(told,/\b(was sent|followed)\b/,'no offscreen past-tense account');
  for(const p of after)assert.ok(!(await voiced(p)),`no recording claims "${p}"`);
  const outcomes:string[]=[];
