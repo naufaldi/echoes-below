@@ -319,12 +319,13 @@ The **Hand-off** column is the line or object that should carry the player into 
 
 **Seen:**
 - the ending title and text;
-- the First Morning outcome, appended (`server/playstyle.ts:158`);
+- the Heart Below outcome, appended on endings that do not already settle it: both mercy endings and the four non-door vows (NAU-507). The Broken Chain, The Iron Watch and The Seventh Door already say it;
+- the First Morning outcome, appended last;
 - the recap;
 - epilogue letters (Chime only).
 
 **Payoff gaps:**
-- (a) Mercy endings ignore the Heart Below choice, and the appended First Morning line does not mention it.
+- (a) Resolved (NAU-507): mercy and non-door vow endings now carry the Heart Below outcome as its own paragraph before the First Morning, independent of the recap and Oren's letter.
 - (b) Vark is absent from every ending.
 - (c) Classic has no hero epilogue.
 - (d) "Leave the chime silent" drops the Row's fate to one line in Nell's letter (`server/chime-endings.ts:23`).
@@ -382,7 +383,7 @@ Using the Three Clue Rule (§12): every conclusion the plot needs should have at
 | **O-6** | The courier is unnamed and vanishes | Name them and let them appear at the Cinder Gate or as the letter courier at the Rootlift (option 1). Do not add a new quest. |
 | **O-7** | Tavin was a *surveyor*, and the Chime's Key Orchard holds a "surveyor's seal" used to bury the Row | **Open.** Either it is a coincidence the bible forbids touching, or Tavin found the survey office's part in the erasure. That would fit his volunteering. Do not decide without the owner, because it changes Mira's brother. |
 | **O-8** | Classic has no personal hero payoff | Optional: a single background-based line in the Classic ending page, reusing `server/chime-endings.ts` origins without the Row. |
-| **A-8** | Mercy endings ignore the Heart Below choice | Add one sentence per variant (§8). |
+| **A-8** | Mercy endings ignore the Heart Below choice | **Done (NAU-507):** the ending page repeats the run's own Heart Below outcome (its recorded line) between the ending and the First Morning on both mercy endings and the four non-door vows (§8). |
 
 ---
 

@@ -5,7 +5,7 @@ import type {CreateSaveRequest} from '../../shared/types.js';
 
 type Plan='people'|'proof'|'roll'|'lost'|'pass';
 /** `stops` overrides `side` and `plan` per crossing (index 0 is Chapter I), so a route can visit one place and pass the rest. */
-type Path={side:0|1;plan:Plan;stops?:({side:0|1;plan:Plan}|'pass')[];guide?:'mira'|'oren';campAnswer?:'bond'|'lesson';watch?:boolean;beforeRoom?:(save:Save,take:(id:string)=>void)=>void;afterRoom?:(save:Save,take:(id:string)=>void)=>void;until?:Save['sceneId']};
+type Path={side:0|1;plan:Plan;stops?:({side:0|1;plan:Plan}|'pass')[];guide?:'mira'|'oren';morning?:1;campAnswer?:'bond'|'lesson';watch?:boolean;beforeRoom?:(save:Save,take:(id:string)=>void)=>void;afterRoom?:(save:Save,take:(id:string)=>void)=>void;until?:Save['sceneId']};
 /** No flags or rolls are injected into a save. Every step comes from the live command handler. */
 export function travel(input:CreateSaveRequest,path:Path,onVisit?:(save:Save)=>void){
  let s=createSave({...input,campaign:'seventh-chime'});
@@ -38,7 +38,7 @@ export function travel(input:CreateSaveRequest,path:Path,onVisit?:(save:Save)=>v
   }
   path.beforeRoom?.(s,take);
   if(options().some(o=>o.id==='exp_evidence'))take('exp_evidence');
-  take(room.id==='depth-7'&&path.watch?'exp_choice:1':'exp_choice:0');
+  take(room.id==='depth-7'&&path.watch||room.id==='depth-8'&&path.morning?'exp_choice:1':'exp_choice:0');
   if(!s.flags[room.id+':resolved'])take('exp_choice:1');
   path.afterRoom?.(s,take);
   if(room.id!=='depth-8'||path.plan==='pass')take('exp_next');

@@ -193,7 +193,10 @@ export function selectEnding(s:Save):CampaignEnding{
  const watch=ENDINGS['iron-watch'];
  return living(s,'mira')&&living(s,'oren')?watch:{...watch,text:watch.text.replace('Oren draws up a rota that no one is bound to keep forever, and Mira signs it last.','The first watch ends at dawn. The next names are already on the rota.')};
 }
-export function endingText(s:Save){const ending=selectEnding(s),last=EXPEDITION.at(-1)!;return `${ending.title}. ${ending.text} ${s.facts.find(f=>f.id==='decision:'+last.id)?.text??playedRoom(s,last.id)!.outcomes[s.flags[`${last.id}:choice:0`]?0:1]}`;}
+/** NAU-507: endings whose own text already says what the Heart Below settled. Every other ending tells it before the First Morning. */
+const HEART_SETTLED:ReadonlySet<EndingId>=new Set(['broken-chain','iron-watch','seventh-door']);
+const decided=(s:Save,id:string)=>s.facts.find(f=>f.id==='decision:'+id)?.text??playedRoom(s,id)!.outcomes[s.flags[`${id}:choice:0`]?0:1];
+export function endingText(s:Save){const ending=selectEnding(s),[heart,last]=EXPEDITION.slice(-2).map(r=>decided(s,r.id));return [`${ending.title}.`,ending.text,...HEART_SETTLED.has(ending.id)?[]:[heart],last].join(' ');}
 /** #69: the ending page's recap. Only for a finished descent whose saved ending carries this title; a Release 1 run keeps the untitled ending it was shown and gets none. */
 export function campaignRecap(s:Save):CampaignRecap|undefined{
  if(s.mode!=='complete'||s.sceneId!==EXPEDITION.at(-1)!.id)return;
