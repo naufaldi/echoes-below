@@ -21,7 +21,7 @@ import {advancementActions,applyAdvancement} from'./advancement.js';
 import {logisticsFor,logisticsActions,applyLogistics,grantLogisticsLoot} from'./logistics.js';
 import {makeCharacter,restoreClassResources,classResources} from'../shared/curated-rules.js';
 import {projectTactical,initializeTactical,startTacticalCombat,tacticalActions,applyTactical,tacticalProposal} from'./tactical.js';
-import {CAMPAIGN_CONSEQUENCES,availableConsequences,campaignEffects} from'./campaign-consequences.js';
+import {CAMPAIGN_CONSEQUENCES,availableConsequences,campaignEffects,preparationOffer,preparationResult} from'./campaign-consequences.js';
 import {playedRoom,projectFork,relayEntryText,endingText,shownEnding,campaignRecap,companionTrust,lostBoat,CHOICE_TRUST} from'./playstyle.js';
 import {uncovered} from'./room-leads.js';
 import {evidenceX,projectObjective,roomHeading} from './room-objectives.js';
@@ -290,7 +290,7 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
   const effects=campaignEffects(prefix,f);
   const reduction=effects.dcReduction+chimeHelp(s),dc=expedition.dc-reduction;
   const defeated=!!f[`${prefix}:defendersDefeated`];
-  if(!f[`${prefix}:resolved`])for(const help of availableConsequences(s))a.push(opt('exp_ally:'+help.id,help.label,help.arrival,'interact',help.name==='Mira'?'mira':'ally:'+help.id));
+  if(!f[`${prefix}:resolved`])for(const help of availableConsequences(s))a.push(opt('exp_ally:'+help.id,help.label,[help.arrival,help.effect==='preparation'?preparationOffer(s,prefix,true):''].filter(Boolean).join(' '),'interact',help.name==='Mira'?'mira':'ally:'+help.id));
   const meetings=meetingActions(s);
   a.push(...meetings);
   const clue=roomHeading(s)?.[0];
@@ -859,11 +859,12 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
   const prefix=s.sceneId;
   approachTarget(s,option);
   if(kind==='exp_ally'){
-   const help=availableConsequences(s).find(c=>c.id===actorId)!;
+   const help=availableConsequences(s).find(c=>c.id===actorId)!,[story,spent]=help.effect==='preparation'?preparationResult(s,prefix,help.result,help.eases):[help.result];
    f[`aid:${help.id}`]=true;
    const supplies=help.effect==='supplies'?gainPotions(s,s.party.length,{each:true}):undefined;
    if(help.effect==='healing')s.party.forEach(member=>member.hp=member.maxHp);
-   fact(s,'consequence:'+help.id,help.result);
+   fact(s,'consequence:'+help.id,story);
+   if(spent){s.facts.find(x=>x.id==='consequence:'+help.id)!.text+=' '+spent;log(s,spent);}
    if(supplies?.left)log(s,leftBehind(supplies.given));
   }else if(kind==='exp_evidence'){
    const{dc,actor}=evidenceCheck(s),r=rollD20(dice,expeditionTerms(s,actor!,'insight',false).modifier,'Examine the evidence'),success=r.total>=dc,clue=success?room.clue:partialClue(room.clue);
