@@ -155,5 +155,5 @@ test('hosted journal pages belong to their save and owner only (NAU-517)',async 
  assert.ok(!('journal' in (await a.request('/api/saves/'+mine.id)).data),'the save itself still travels without its earlier pages');
  assert.equal((await b.request('/api/saves/'+mine.id+'/journal')).status,404,'another owner cannot read these pages');
  const other=await b.request('/api/saves/'+theirs.id+'/journal');
- assert.equal(other.status,200);assert.deepEqual(other.data,{pages:[],missing:false},'a short adventure has no earlier pages of anyone else');
+ assert.equal(other.status,200);assert.deepEqual(other.data,{pages:[],missing:false,revision:theirs.revision},'a short adventure has no earlier pages of anyone else');
 });

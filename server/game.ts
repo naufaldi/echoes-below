@@ -146,7 +146,7 @@ export function log(s:Save,text:string,speaker="dm",rolls:Roll[]=[],source:GameL
 function record(s:Save,text:string,speaker:string,rolls:Roll[],source:GameLog["source"],animation?:GameLog["animation"],actionKind?:GameLog["actionKind"],outcome?:Outcome,extra:Pick<GameLog,"levelUp"|"xp"|"questAward"|"lead">={},){
  const journal=s.journal??={pages:[],fight:[],...(s.logs.length>=LOG_WINDOW?{missing:true as const}:{})},id=randomUUID();
  s.logs.push({id,revision:s.revision+1,speaker,...(animation?{animation}:{}),...(actionKind?{actionKind}:{}),speakerName:speakerLabel({speaker,source},s.party,s.enemies),text,source,rolls,...(outcome?.prose?{prose:outcome.prose}:{}),...(outcome?.check?{check:outcome.check}:{}),...extra,});
- if(source==="rules"&&!extra.xp&&!extra.levelUp&&!extra.lead&&!extra.questAward&&(s.mode==="combat"||outcome?.check?.kind==="attack"))journal.fight.push([id,s.sceneId]);
+ if(source!=="authored"&&!extra.xp&&!extra.levelUp&&!extra.lead&&!extra.questAward&&(s.mode==="combat"||outcome?.check?.kind==="attack"))journal.fight.push([id,s.sceneId]);
  if(s.logs.length>LOG_WINDOW)keepPage(journal,s.logs.shift()!);
 }
 const LOG_WINDOW=250,JOURNAL_PAGES=1500;
@@ -158,7 +158,7 @@ function keepPage(journal:NonNullable<Save["journal"]>,line:GameLog){
  if(journal.pages.length>JOURNAL_PAGES){journal.pages.splice(0,journal.pages.length-JOURNAL_PAGES);journal.missing=true;}
 }
 /** The journal's earlier pages for this save only. A save from before pages were kept, whose window is already full, says its oldest pages are gone. */
-export function journalPages(s:Save):JournalPages{return {pages:s.journal?.pages??[],missing:s.journal?!!s.journal.missing:s.logs.length>=LOG_WINDOW};}
+export function journalPages(s:Save):JournalPages{return {pages:s.journal?.pages??[],missing:s.journal?!!s.journal.missing:s.logs.length>=LOG_WINDOW,revision:s.revision};}
 /** Plays the newest log line as a playback step. */
 function present(s:Save,speaker:string,anchor?:[number,number]){
  if(!s.presentation)return;

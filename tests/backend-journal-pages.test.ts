@@ -5,7 +5,8 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {buildApp} from '../server/app.js';
 import {Storage} from '../server/storage.js';
-import {createSave,log,type Save} from '../server/game.js';
+import {applyAction,createSave,journalPages,legalActions,log,publicSave,type Save} from '../server/game.js';
+import {backlogLines} from '../client/story-pages.js';
 import {runProfile,type Profile,type Rules} from '../scripts/playstyle-profiles.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import type {GameLog,PublicSave} from '../shared/types.js';
@@ -126,4 +127,46 @@ for(const style of ['peaceful','combat-heavy'] as const)test(`a ${style} Echo de
  const battles=pages.flatMap(p=>'battle' in p&&p.battle?[p.battle]:[]);
  assert.equal(pages.length-battles.length+battles.reduce((n,b)=>n+b.exchanges,0),written.length);
  if(style==='combat-heavy')assert.ok(battles.length>0);else assert.equal(battles.length,0);
+});
+
+/** How often each passage was written. A line repeating the prose of the check just before it is that check's event, not a second passage (NAU-478). */
+function passages(written:GameLog[]){const n=new Map<string,number>();written.forEach((l,i)=>{const prev=written[i-1];if(prev?.check&&prev.prose===l.text)return;const t=l.prose??l.text;n.set(t,(n.get(t)??0)+1);});return n;}
+const shownMoreThanWritten=(shown:string[],written:GameLog[])=>{const n=passages(written),seen=new Map<string,number>();for(const p of shown.filter(Boolean))seen.set(p,(seen.get(p)??0)+1);return [...seen].filter(([p,c])=>{const w=[...n].filter(([t])=>t===p||t.endsWith(p)).reduce((a,[,k])=>a+k,0);return w>0&&c>w;}).map(([p])=>p);};
+
+test('the journal shows each passage once where its earlier pages meet the live window, at every turn of a long run',()=>{
+ const written:GameLog[]=[],seen=new Set<string>();let id='',checked=0;
+ runProfile('diplomatic','echo-v1','guardian',s=>{
+  if(s.id!==id){id=s.id;written.length=0;seen.clear();}
+  for(const l of s.logs)if(!seen.has(l.id)){seen.add(l.id);written.push(structuredClone(l));}
+  if(!s.journal?.pages.length)return;
+  const shown=backlogLines(publicSave(s),journalPages(s));
+  assert.deepEqual(shownMoreThanWritten(shown.map(l=>l.text),written),[],`revision ${s.revision} in ${s.sceneId}`);
+  const xp=shown.flatMap(l=>l.tag??[]).reduce((n,t)=>n+(/^\+(\d+) XP$/.exec(t.text)?Number(/^\+(\d+)/.exec(t.text)![1]):0),0);
+  assert.equal(xp,written.reduce((n,l)=>n+(l.xp??Number(/^The party gains (\d+) XP\.$/.exec(l.text)?.[1]??0)),0),`revision ${s.revision}: XP shown once per award`);checked++;
+ });
+ assert.ok(checked>50);
+});
+
+test('a journal left open in an older window never doubles the lines another window moved into its earlier pages',()=>{
+ const written:GameLog[]=[],seen=new Set<string>();let stale:Save|undefined,later:Save|undefined;
+ runProfile('diplomatic','echo-v1','guardian',s=>{for(const l of s.logs)if(!seen.has(l.id)){seen.add(l.id);written.push(structuredClone(l));}if(s.logs.length>=250&&!stale)stale=structuredClone(s);else if(stale&&!later&&s.revision>=stale.revision+5)later=structuredClone(s);});
+ const shown=backlogLines(publicSave(stale!),journalPages(later!));
+ assert.ok(journalPages(later!).pages.length>0);
+ assert.deepEqual(shownMoreThanWritten(shown.map(l=>l.text),written),[]);
+ assert.deepEqual(shown.map(l=>l.text),backlogLines(publicSave(stale!),null).map(l=>l.text),"only this window's own lines are shown");
+});
+
+test('one fight with companions told to guard stays one battle record once it leaves the window',async t=>{
+ let s=createSave({name:'Ash',classId:'guardian',backgroundId:'envoy',appearanceId:'moon'});
+ const act=(id:string)=>{s=applyAction(s,id,n=>n);};
+ for(const id of ['enter','ledge','fight'])act(id);
+ s.plans={mira:'guard',oren:'guard'};act('end_turn');
+ for(let i=0;i<60&&s.mode==='combat';i++){const o=legalActions(s);act((o.find(a=>a.kind==='attack')??o.find(a=>a.id==='end_turn')??o.find(a=>a.id==='continue'))!.id);}
+ assert.notEqual(s.mode,'combat');
+ assert.ok(s.logs.some(l=>/chooses to guard/.test(l.text)),'the companions took their guard orders');
+ for(let i=0;i<260;i++)log(s,`Page ${i}.`,'dm',[],'authored');
+ const database=tempDb(t),store=new Storage(database);store.put(s);store.db.close();
+ const {app,get}=await reopen(database);t.after(()=>app.close());
+ const pages=(await get('/api/saves/'+s.id+'/journal')).data.pages as Page[];
+ assert.deepEqual(pages.filter(p=>p.battle).map(p=>p.battle!.title),['Goblin Cookfire']);
 });
