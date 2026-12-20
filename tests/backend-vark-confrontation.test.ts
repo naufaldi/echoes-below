@@ -5,10 +5,37 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {createSave,applyAction,legalActions,publicSave,type Save} from '../server/game.js';
 import type {SceneId} from '../shared/types.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
+import {storyPages} from '../client/story-pages.js';
 const win=(n:number)=>n,lose=()=>1;
 function echoAt(scene:SceneId){const s=createSave({name:'Vark QA',classId:'guardian',backgroundId:'delver',appearanceId:'ember'});s.sceneId=scene;return s;}
 const act=(s:Save,id:string)=>legalActions(s).find(a=>a.id===id);
 const story=(s:Save)=>publicSave(s).logs.map(l=>l.text).join('\n');
+for(const campaign of [undefined,'seventh-chime'] as const)for(const tracks of ['read','missed','skipped'])for(const askScrit of [false,true]){
+ test(`${campaign??'classic'}, tracks ${tracks}, ${askScrit?'question Scrit':'bypass Scrit'}: the courier accounts for the caravans before the gate choice`,()=>{
+  let s=createSave({name:'Wren',classId:'scout',appearanceId:'moon',backgroundId:'envoy',campaign,rulesVersion:askScrit?CURATED_RULES_VERSION:'echo-v1'});
+  const take=(id:string,dice=win)=>{s=applyAction(s,id,dice);};
+  const pages=()=>storyPages(publicSave(s),{readAloud:true}).map(p=>p.text).join(' ');
+  if(campaign)take('chime:pass');
+  if(tracks!=='skipped')take('tracks:mira',tracks==='missed'?lose:win);
+  if(tracks==='read')assert.match(pages(),/looks like .*a prisoner/);
+  else assert.doesNotMatch(pages(),/prisoner|captive/i);
+  take('enter');take('ledge');
+  assert.equal(!!act(s,'persuade'),tracks==='read');
+  if(askScrit){take('scrit-talk');take('scrit:supplies');take('offer');}
+  else take(tracks==='read'?'persuade':'distract');
+  take('prison');
+  assert.match(pages(),/locked gate.*drivers refused to cross the ridge.*road started humming.*Vark took .*for the watch/i);
+  assert.doesNotMatch(pages(),/refugees|captives|rescued/i);
+  assert.ok(act(s,'force'));
+  const left=applyAction(s,'bell',win);
+  assert.ok(!publicSave(left).facts.some(f=>f.text.includes('courier testifies')));
+  assert.ok(!act(left,'negotiate'));
+  take('force');
+  assert.match(pages(),/rescued courier testifies/);
+  take('bell');
+  assert.equal(!!act(s,'negotiate'),askScrit);
+ });
+}
 /** NAU-474, STORY_BIBLE A-4: an Echo party that slips past the guards, picks the gate and reads the ledger still learns why Vark must be confronted. */
 function quietEchoRoute(){let s=echoAt('cookfire');s=applyAction(s,'distract',win);s=applyAction(s,'prison',win);return s;}
 test('the prison tells every party that Vark locked the courier away to silence the accusation',()=>{
