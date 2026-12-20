@@ -74,7 +74,7 @@ const cook=arrange(l=>{
 const ink=arrange(l=>{
  for(let i=-8;i<=8;i++)letter(l,i*.236,.02+rand(i+2)*.054,-.17+rand(i+19)*.54,i*.57);
 });
-function FinishSet({id,reduced}:{id:EndingId;reduced:boolean}){
+function FinishSet({id,reduced,boatLost}:{id:EndingId;reduced:boolean;boatLost?:boolean}){
  switch(id){
  case 'street-of-lamps':
   return <><Daybreak reduced={reduced} lanterns={7}/><SetPieces layout={lamps}/></>;
@@ -119,7 +119,7 @@ function FinishSet({id,reduced}:{id:EndingId;reduced:boolean}){
  case 'long-way-home':
   return <><Sky reduced={reduced} dawn/><Water y={-.03} reduced={reduced} gold/>
    <group position={[0,0,4.389]}><CrossingFloor chapter={2} boards/></group>
-   <StudioProp slot="archive-ferry" position={[.38,-.287,-2.583]} rotation={.233} height={1.63}/>
+   {!boatLost&&<StudioProp slot="archive-ferry" position={[.38,-.287,-2.583]} rotation={.233} height={1.63}/>}
    <StudioProp slot="archive-lantern" position={[-2.27,.009,-.05]} rotation={.176} height={1.074}/>
    <Light position={[-2.11,1.23,.175]} color="#ffcd8e" intensity={3.83}/>
    <House at={[-6.159,0,-10.133]} h={6.116} yaw={.823}/>
@@ -162,7 +162,7 @@ function lastCompany(id:EndingId,party:Actor[]):Actor[]{
  case 'seventh-door':return [on(party[0],-1.17,-.04),on(nell,1.158,-.253)];
  }
 }
-export default function EndingStage({id,party,reduced,paperWing,Character}:{id:EndingId;party:Actor[];reduced:boolean;paperWing?:Journey['paperWing'];Character:ComponentType<Cast>}){
+export default function EndingStage({id,party,reduced,paperWing,boatLost,Character}:{id:EndingId;party:Actor[];reduced:boolean;paperWing?:Journey['paperWing'];boatLost?:boolean;Character:ComponentType<Cast>}){
  const {size,camera}=useThree(),actors=lastCompany(id,party);
  const warm=!['broken-chain','iron-watch','night-post','long-way-home'].includes(id);
  useLayoutEffect(()=>{
@@ -182,7 +182,7 @@ export default function EndingStage({id,party,reduced,paperWing,Character}:{id:E
    shadow-mapSize={[1024,1024]} shadow-normalBias={.019} shadow-camera-far={26}/>
   <directionalLight position={[-3.33,3.91,-4]} color={warm?'#ffba6e':'#76caff'} intensity={3.147}/>
   <directionalLight position={[.27,1.49,5.22]} color="#fff0de" intensity={warm?.68:1.56}/>
-  <FinishSet id={id} reduced={reduced}/>
+  <FinishSet id={id} reduced={reduced} boatLost={boatLost}/>
   {paperWing&&<PaperWren at={[-.02,2.18,.25]} size={.76} mark={paperWing} reduced={reduced} turn={-.39}/>}
   {actors.map((actor,i)=><Character key={actor.id} actor={actor} onSelect={()=>{}} selected={false} labelMode="none" reduced={reduced} face={[i||actors.length===1?-.65:1.16,-2.353]} talking={i===0}/>)}
   {!reduced&&<Sparkles count={46} scale={[8.1,3.56,4.1]} position={[0,1.66,-.4]} color={warm?'#ffd696':'#91dcff'} size={3.5} speed={.239}/>}

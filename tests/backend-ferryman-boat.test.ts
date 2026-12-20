@@ -52,6 +52,7 @@ for(const campaign of ['classic','chime'] as const)test(`${campaign}: after dive
  assert.equal(end.recap?.endingId,'long-way-home');
  assert.ok(end.ending!.includes('a ferryman with an oar and no boat'));
  assert.ok(!end.ending!.includes('with his boat'));
+ assert.equal(end.recap?.boatLost,true,'the ending is staged without his boat');
 });
 
 for(const campaign of ['classic','chime'] as const)test(`${campaign}: forcing the current past a wary ferryman still leaves him without a boat at the landing`,()=>{
@@ -73,7 +74,7 @@ for(const [campaign,stance] of [['classic','mercy'],['chime','force']] as const)
  assert.equal(potions(s),3);
  assert.match(ferryman(s)[0]!.description,/holds the boat/);
  const end=publicSave(descend(s));
- assert.equal(end.recap?.endingId,'long-way-home');assert.ok(end.ending!.includes('a ferryman with his boat'));
+ assert.equal(end.recap?.endingId,'long-way-home');assert.ok(end.ending!.includes('a ferryman with his boat'));assert.equal(end.recap?.boatLost,undefined);
 });
 
 for(const stance of ['mercy','force'] as const)test(`chime ${stance}: putting Oren's coat on the bench settles neither the crossing nor the standoff`,()=>{
