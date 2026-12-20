@@ -10,6 +10,7 @@ import {parleyActions,resolveParley,parleyDC} from'./vark-parley.js';
 import {counterweightActions,resolveCounterweight} from'./counterweight-puzzle.js';
 import {checkInActions,resolveCheckIn} from'./party-checkin.js';
 import {nameDefenders} from './echo-defenders.js';
+import {fightOffer,fightAftermath} from './defender-bridge.js';
 import {CURATED_ENCOUNTERS,encounterEnemies} from'./encounters.js';
 import {speakerLabel} from'../shared/speaker-label.js';
 import {feetFromMetres} from'../shared/movement.js';
@@ -316,7 +317,8 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
     attempt.check={...attempt.check,modifier:terms.modifier,parts:terms.parts,...(terms.advantage?{advantage:'Evidence'}:{}),...(reduction?{dcHelp:reduction}:{})};
    }
    if(!prepared&&!garden)a.push(opt('exp_choice:1',expedition.choice[1],closes('Commit to this alternative and its consequences without a check.',forgone(1)),'interact',s.tactical&&prefix==='archive-2'?'ink-apprentice':s.tactical&&prefix==='archive-4'?'field-medic':s.tactical&&prefix==='archive-3'?'index-librarian':'encounter',undefined,undefined,undefined,forgone(1).length>0));
-   if(!defeated&&(!s.tactical||CURATED_ENCOUNTERS[s.sceneId]))a.push(opt('exp_fight','Confront the chamber’s defenders',closes('Resolve the obstruction in turn-based combat, then choose the outcome.',conversation?[conversation]:[],'Victory'),'attack',s.tactical&&prefix==='archive-3'?'index-sentinel':'encounter',undefined,undefined,undefined,true));
+   const offer=fightable?fightOffer(s,prefix,fightRoster(s)):undefined;
+   if(offer)a.push(opt('exp_fight',offer.label,closes(offer.description,conversation?[conversation]:[],'Victory'),'attack',s.tactical&&prefix==='archive-3'?'index-sentinel':'encounter',undefined,undefined,undefined,true));
   }else{
    if(!f[`${prefix}:rest`])a.push(opt('exp_rest','Rest with your companions','Recover health and focus; the sheltered rest is available once.','rest','camp'));
    const letter=offeredLetter(s);
@@ -601,17 +603,20 @@ function rescue(s:Save,how:"unlock"|"pick"|"force"){
  fact(s,"courier",COURIER);
  trust(s,"oren","rescue");
 }
+/** The opponents a Chapter II–VI room's fight spawns. NAU-500 names them before the party commits, so the offer and the fight read the same roster. */
+function fightRoster(s:Save):Actor[]{
+ if(s.tactical)return encounterEnemies(s.sceneId,enemy('template'),campaignEffects(s.sceneId,s.flags).fewerEnemies,!!s.flags.alarm);
+ const room=expeditionRoom(s.sceneId)!,level=s.level??1;
+ const roster=Array.from({length:(room.enemy==='vark'?2:3)-campaignEffects(s.sceneId,s.flags).fewerEnemies},(_,i)=>({...enemy(`exp-${i}`),name:room.enemy==='vark'?(i===0?'Resonant guardian':'Bound sentry'):room.enemy==='skeleton'?'Bound skeleton':room.enemy==='slime'?'Luminous slime':room.enemy==='spider'?'Cavern spider':'Goblin defender',classId:i&&room.enemy==='vark'?'skeleton':room.enemy,hp:10+level*3+(room.enemy==='vark'&&i===0?12:0),
+  maxHp:10+level*3+(room.enemy==='vark'&&i===0?12:0),defense:11+Math.floor(level/3),attributes:{might:2+Math.floor(level/3),agility:1,insight:0,presence:0},position:[(i-1)*2,2]as[number,number]}));
+ if(s.chime)nameDefenders(room,roster);
+ return roster;
+}
 function startCombat(s:Save,dice:Dice,advantage=false){
  s.mode="combat";
  s.enemies=s.sceneId==="cookfire"?[enemy("guard-1"),enemy("guard-2")]:[enemy("vark",true),enemy("sentry-1"),...(s.flags.alarm?[enemy("sentry-2")]:[]),];
- const room=expeditionRoom(s.sceneId);
- if(room){
-  const level=s.level??1;
-  s.enemies=Array.from({length:(room.enemy==='vark'?2:3)-campaignEffects(s.sceneId,s.flags).fewerEnemies},(_,i)=>({...enemy(`exp-${i}`),name:room.enemy==='vark'?(i===0?'Resonant guardian':'Bound sentry'):room.enemy==='skeleton'?'Bound skeleton':room.enemy==='slime'?'Luminous slime':room.enemy==='spider'?'Cavern spider':'Goblin defender',classId:i&&room.enemy==='vark'?'skeleton':room.enemy,hp:10+level*3+(room.enemy==='vark'&&i===0?12:0),
-   maxHp:10+level*3+(room.enemy==='vark'&&i===0?12:0),defense:11+Math.floor(level/3),attributes:{might:2+Math.floor(level/3),agility:1,insight:0,presence:0},position:[(i-1)*2,2]as[number,number]}));
- }
- if(s.tactical){ s.enemies=encounterEnemies(s.sceneId,enemy('template'),campaignEffects(s.sceneId,s.flags).fewerEnemies,!!s.flags.alarm); if(!s.enemies.length)throw new GameError(422,'NO_ENCOUNTER','There is no fight to start in this room.'); startTacticalCombat(s,dice,advantage); return; }
- if(s.chime&&room)nameDefenders(room,s.enemies);
+ if(s.tactical||expeditionRoom(s.sceneId))s.enemies=fightRoster(s);
+ if(s.tactical){ if(!s.enemies.length)throw new GameError(422,'NO_ENCOUNTER','There is no fight to start in this room.'); startTacticalCombat(s,dice,advantage); return; }
  const rolls=[...s.party,...s.enemies].map((a)=>{
   const r=rollD20(dice,a.attributes.agility,"Initiative",advantage&&a.side==="party",);
   log(s,`${a.name} rolls initiative ${r.total}.`,a.id,[r]);
@@ -647,8 +652,7 @@ export function finishCheck(s:Save){
   });
   if(expeditionRoom(s.sceneId)){
    s.flags[`${s.sceneId}:defendersDefeated`]=true;
-   fact(s,`victory:${s.sceneId}`,`At ${baseScenes[s.sceneId].title}, the party defeated the defenders. The room’s consequential decision remains with the party.`);
-   log(s,'The defenders fall. You can now choose either outcome without another check. Decide what happens here before continuing.');
+   fact(s,`victory:${s.sceneId}`,fightAftermath(s,s.sceneId,s.enemies));
   }else if(s.sceneId==="cookfire"){
    s.flags.passage=true;
    s.flags.guardsDefeated=true;
