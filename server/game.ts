@@ -32,6 +32,7 @@ import {chapterRecaps,experienceAward} from'./chapter-recap.js';
 import {COMPANION_STORIES} from'../shared/companion-stories.js';
 import {bondAnswer,bondOpening,living,recordCompany,roomSpeaker} from './room-company.js';
 import {stoneHandoff,ferryAnswer} from "./stone-handoffs.js";
+import {doorAtStake,HEART_DOOR} from "./heart-door.js";
 import {stallTrail,lampHandoff,firstGroupUp,rootliftArrival,lastCageUp} from "./tavin-trail.js";
 import {lettersPayoff} from "./rootlift-letters.js";
 import {furnaceArrival} from "./furnace-trail.js";
@@ -308,17 +309,17 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
    const guest=meetings.some(a=>a.id==='chime:meet:open')?roomGuest(s):undefined;
    const conversation=guest?'your chance to speak with '+guest.name.replace(/^The /,'the '):'';
    const forgone=(choice:0|1)=>[...CAMPAIGN_CONSEQUENCES.filter(c=>c.source===prefix&&c.choice!==choice).map(c=>`help from ${c.name.replace(/^The /,'the ')} at ${baseScenes[c.target].title}`),...unused,...(conversation?[conversation+(!choice&&!certain?' if the check succeeds':'')]:[])];
-   const roller=roomRoller(s,expedition.challenge);
-   if(defeated||(roller&&(named||prepared||garden||!f[`${prefix}:tried`])))a.push(opt('exp_choice:0',prepared?PREPARED_RESCUE_LABEL:garden?INK_RESCUE_LABEL:expedition.choice[0],closes(garden?'The lantern burns steadily and the pages are protected. Leave together without a check or destroying records.':prepared?'The cot is secured and the pocket drained. Rescue the medic without a check; his medicine remains with him.':named?'The catalogue preserves Ilyra’s name. Choose to restore it without another check.':defeated?'The defenders are defeated. Choose this outcome without another check.':`${checkPhrase(expedition.challenge)}, DC ${dc}. Evidence grants advantage. Failure costs health; the alternative remains available.`,
+   const roller=roomRoller(s,expedition.challenge),door=doorAtStake(s);
+   if(defeated||(roller&&(named||prepared||garden||!f[`${prefix}:tried`])))a.push(opt('exp_choice:0',prepared?PREPARED_RESCUE_LABEL:garden?INK_RESCUE_LABEL:expedition.choice[0],closes((garden?'The lantern burns steadily and the pages are protected. Leave together without a check or destroying records.':prepared?'The cot is secured and the pocket drained. Rescue the medic without a check; his medicine remains with him.':named?'The catalogue preserves Ilyra’s name. Choose to restore it without another check.':defeated?'The defenders are defeated. Choose this outcome without another check.':`${checkPhrase(expedition.challenge)}, DC ${dc}. Evidence grants advantage. Failure costs health; the alternative remains available.`)+(door?' '+HEART_DOOR.close:''),
    [...(certain?[]:[`this option if the check fails${fightable||prepared0?`, unless you ${[fightable?'defeat the defenders':'',prepared0?'prepare a safer way':''].filter(Boolean).join(' or ')}`:''}`]),...forgone(0)]),'interact',s.tactical&&prefix==='archive-2'?'ink-apprentice':s.tactical&&prefix==='archive-4'?'field-medic':s.tactical&&prefix==='archive-3'?'index-librarian':'encounter',certain?undefined:roller!.id,certain?undefined:dc,certain?undefined:expedition.challenge,!certain||forgone(0).length>0));
    const attempt=a.find(o=>o.id==='exp_choice:0');
    if(attempt?.check){
     const terms=expeditionTerms(s,roller!,expedition.challenge);
     attempt.check={...attempt.check,modifier:terms.modifier,parts:terms.parts,...(terms.advantage?{advantage:'Evidence'}:{}),...(reduction?{dcHelp:reduction}:{})};
    }
-   if(!prepared&&!garden)a.push(opt('exp_choice:1',expedition.choice[1],closes('Commit to this alternative and its consequences without a check.',forgone(1)),'interact',s.tactical&&prefix==='archive-2'?'ink-apprentice':s.tactical&&prefix==='archive-4'?'field-medic':s.tactical&&prefix==='archive-3'?'index-librarian':'encounter',undefined,undefined,undefined,forgone(1).length>0));
+   if(!prepared&&!garden)a.push(opt('exp_choice:1',expedition.choice[1],closes('Commit to this alternative and its consequences without a check.'+(door?' '+HEART_DOOR.watch:''),[...(door?[HEART_DOOR.loss]:[]),...forgone(1)]),'interact',s.tactical&&prefix==='archive-2'?'ink-apprentice':s.tactical&&prefix==='archive-4'?'field-medic':s.tactical&&prefix==='archive-3'?'index-librarian':'encounter',undefined,undefined,undefined,door||forgone(1).length>0));
    const offer=fightable?fightOffer(s,prefix,fightRoster(s)):undefined;
-   if(offer)a.push(opt('exp_fight',offer.label,closes(offer.description,conversation?[conversation]:[],'Victory'),'attack',s.tactical&&prefix==='archive-3'?'index-sentinel':'encounter',undefined,undefined,undefined,true));
+   if(offer)a.push(opt('exp_fight',offer.label,closes(offer.description+(door&&f[`${prefix}:tried`]?' '+HEART_DOOR.recover:''),conversation?[conversation]:[],'Victory'),'attack',s.tactical&&prefix==='archive-3'?'index-sentinel':'encounter',undefined,undefined,undefined,true));
   }else{
    if(!f[`${prefix}:rest`])a.push(opt('exp_rest','Rest with your companions','Recover health and focus; the sheltered rest is available once.','rest','camp'));
    const letter=offeredLetter(s);
@@ -637,7 +638,8 @@ const PREPARATION:Record<string,{offered:(s:Save)=>ActionOption[];hint:string}>=
 function preparation(s:Save,prefix:string){const p=PREPARATION[prefix];return p?.offered(s).length?p.hint:undefined;}
 function roomRecovery(s:Save,prefix:string){
  const fight=!s.flags[`${prefix}:defendersDefeated`]&&(!s.tactical||!!CURATED_ENCOUNTERS[prefix]),prep=preparation(s,prefix);
- return prep?`${prep} You can also ${fight?'confront the defenders or ':''}choose the alternative.`:`You can choose the alternative${fight?' or confront the defenders':''}.`;
+ const door=doorAtStake(s,prefix)?' '+HEART_DOOR.missed+(fight?' '+HEART_DOOR.fight:''):'';
+ return (prep?`${prep} You can also ${fight?'confront the defenders or ':''}choose the alternative.`:`You can choose the alternative${fight?' or confront the defenders':''}.`)+door;
 }
 function allActors(s:Save){ return[...s.party,...s.enemies]; }
 export function finishCheck(s:Save){
@@ -905,6 +907,8 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const testimony=testimonyAfter(s,prefix,choice);if(testimony)log(s,testimony,'dm',[],'authored');
     // NAU-495: the stones stay still whichever way the refectory's rule was set aside, after the recorded outcome.
     const refectory=refectoryAfter(s,prefix,choice);if(refectory)log(s,refectory,'dm',[],'authored');
+    // NAU-506: a working watch is not a closed circuit, after the recorded outcome so it keeps its narration.
+    if(choice===1&&doorAtStake(s,prefix))log(s,HEART_DOOR.watched,'dm',[],'authored');
    }else{
     const r=damageRoll(dice,6,0,'Setback');
     const before=roller.hp;roller.hp=Math.max(1,roller.hp-r.total);const lost=before-roller.hp;
