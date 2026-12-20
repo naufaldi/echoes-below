@@ -196,7 +196,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Flooded Infirmary | The medic or the medicine | Oren / — | The medic heals the party at the Thorn Infirmary (IV) |
 | Witness Vault (post stop) | Release the copies or keep the testimony | Mira / Oren | Mira's "A voice is not a person" |
 | Glass Causeway | Trust Mira or rope everyone | Mira / Oren | Mira reads the anchors at the Fracture Gallery (VI) |
-| Keeper of Debts | Challenge the contract or pay with false history | Mira / — | **Second stone** |
+| Keeper of Debts | Challenge the contract or pay with false history | Mira / — | **Second stone**, handed over on either option; a standing companion says so after the outcome (NAU-487) |
 | Ferry of Names | Names home or testimony to the market | Mira / Oren | Ferry token with a split sun leads to the market. Scrit's people help only if allied (`server/playstyle.ts:120`). |
 
 **Hand-off:** "Beyond the landing, warm air smells of coal and bread." **Chime crossing II:** Midnight Barge or Salt Press, both about the erased street map.
@@ -213,7 +213,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Well Under the Forge | Close the council pipe or build a filter | Mira / Oren | Guild supplies at the Garden of Locks (option 1) |
 | Ember Theatre (**fork: Scrit**) | Public truth or the secret route | Mira / Oren | Scrit's cousin, or the party cast as villains |
 | Furnace Heart | Coal, or shut it down until the prisoners are free | — / Mira | The **third stone** is freed from powering the market |
-| Council of Three | Public accounting or restitution | Oren / Mira | Option 0 says the council surrenders the stone. Option 1 never mentions it (minor gap). Ilyra's records help. |
+| Council of Three | Public accounting or restitution | Oren / Mira | Both options hand over the **third stone**; a companion says so after the outcome (NAU-487). Ilyra's records help. |
 | Rootlift | Letters into the prison or left with a courier | Mira / Oren | Tavin's warning: "Never agree to stay." |
 
 **Hand-off:** "A freight lift descends through roots wider than houses." **Chime crossing III:** Window Kiln (Harl) or Ash Mint (Bess).
@@ -228,7 +228,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Nursery of Echoes | Quiet the copies or keep one | Mira / Oren | — |
 | Thorn Infirmary | Shared evacuation or the healer leaves first | Oren / Mira | Medic's visit lands here (from II) |
 | Tavin's Survey Camp (**fork: companion**; post stop) | Open the channel together or guide the evacuation | Mira / Oren | Mira's epilogue. Post junction door. |
-| Sap Reservoir | Valves in sequence or shatter | Mira / — | **Fourth stone.** Memories kept or lost. |
+| Sap Reservoir | Valves in sequence or shatter | Mira / — | **Fourth stone**, taken whether the amber drains or breaks; a companion says so (NAU-487). Memories kept or lost. |
 | Warden's Table | Refuse in public or offer Ys a place | Oren / Mira | — |
 | Hanging Bridge | Relieve the guard or break the seal | Mira / Oren | — |
 | A Place Without Locks | Reunion meal or captives up first | Mira / Oren | Mira's "After finding him" |
@@ -244,13 +244,13 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Hall of Breaths | Help the novice or expose the trial | Mira / Mira | None from this choice. The mercy-stance fork at the Choir of Stone brings the novices. |
 | Resonance Library | Teach the rest or keep the score | Mira / Oren | Singers hold the rest for Aras (option 0) |
 | Silent Refectory | The child's joke or ask the elders | Mira / Oren | — |
-| Choir of Stone (**fork: stance**) | Demonstrate the circuit or challenge the conductor | Mira / Oren | **Fifth stone.** Six sockets: no sacrifice needed. |
+| Choir of Stone (**fork: stance**) | Demonstrate the circuit or challenge the conductor | Mira / Oren | **Fifth stone**, taken on either option in both stances; a companion says so (NAU-487). Six sockets: no sacrifice needed. |
 | Pilgrim's Stair | Name the dead or carry the record | Oren / Oren | Oren's "When the watch is over" |
 | Unfinished Duet | Separate or cooperate | Mira / — | Final descent key |
-| Last Conductor | Perform the rest or force the cage | Mira / — | Aras freed |
+| Last Conductor | Perform the rest or force the cage | Mira / — | Aras freed by rest or force. The clue says the fifth stone has already left its circle, so only the song holds him (NAU-487). |
 | Door Beneath the Song | Evacuation route or prepare the circuit | Oren / — | Choir guides divert a guard at the Fracture Gallery (option 0) |
 
-**Hand-off:** "Five stones answer from your pack and the final key fits." (Breaks in Scrit-guardian runs; see O-3.) **Chime crossing V:** Listening Gallery (Little Nell) or Choir of Dust (Sael).
+**Hand-off:** "Five stones answer from your pack and the final key fits" when the save holds the seal, and "Five stones answer one another and the final key fits" when it does not. The same pair is used on the Chapter VI title page. Both stay true while O-3 is open (NAU-487). **Chime crossing V:** Listening Gallery (Little Nell) or Choir of Dust (Sael).
 
 ### Chapter VI — The Last Descent (`:46–53`)
 
@@ -360,7 +360,7 @@ Using the Three Clue Rule (§12): every conclusion the plot needs should have at
 |---|---|---|---|
 | **A-1 (NAU-460 #1)** | In the Chime, Nell's street mystery turns into the caravan trail with no link. The opening companion promises are log only. | ECHO-6 report. `server/game.ts:67,138–139`, `server/chime.ts:179–183` | At first camp entry, add one Chime clue tying the letter to the cart, for example the Row's address on the cart's tailboard (ECHO-6 wording, not canon). Show Mira and Oren's opening lines as a story page in both campaigns. Use a short return line after a detour, not a third establishing description. |
 | **A-2 (NAU-460 #2)** | After a combat win, Vark's handoff is not shown | `server/game.ts:610` (log only) | Add a victory-only transition beat in which the party takes the brace's weight. Use neutral wording if the hero is down or a sentry fell last. |
-| **O-3** | In Scrit-guardian runs the party does not carry the seal, but later rooms say it does | `server/playstyle.ts:90` (guardian = seal not carried). `shared/campaign.ts:6` "the seal makes his boat list" (also both fork variants). `:43` "Five stones answer from your pack". | **Proposed canon:** the seal stays seated at the relay as the circuit's first stone, and the party carries a **resonance** (a hum that answers the other stones). Re-word the archive-1 and choir-8 lines when the ledger says guardian: "Four stones answer from your pack; the fifth answers from the relay far above." Choir-8 option 1 already prepares "the surface relay to receive the completed circuit". |
+| **O-3** | In Scrit-guardian runs the party does not carry the seal, but later rooms say it does | `server/playstyle.ts:90` (guardian = seal not carried). `shared/campaign.ts:6` "the seal makes his boat list" (also both fork variants). `:43` "Five stones answer from your pack" now shows only when the save holds the seal; otherwise the door and the Chapter VI title read "Five stones answer one another" (NAU-487). | **Proposed canon:** the seal stays seated at the relay as the circuit's first stone, and the party carries a **resonance** (a hum that answers the other stones). Re-word the archive-1 and choir-8 lines when the ledger says guardian: "Four stones answer from your pack; the fifth answers from the relay far above." Choir-8 option 1 already prepares "the surface relay to receive the completed circuit". |
 | **A-3 (NAU-460 #4)** | Callbacks out of order: Mira's story cites a route warning that was not heard, and the gate testimony appears before the crash | `shared/companion-stories.ts:4`, `server/game.ts:981–985` | Give Mira a neutral opening unless the warning flag is set. Log the crash and alarm before the testimony. |
 
 ### P1

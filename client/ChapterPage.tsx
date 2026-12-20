@@ -1,7 +1,7 @@
 import {useEffect,useMemo,useState,type KeyboardEvent} from 'react';
 import type {PublicSave} from '../shared/types';
 import {ReadControl,useReadingVoice} from './ReadingVoice';
-import {CHAPTER_PAGES} from '../shared/chapter-pages';
+import {CHAPTER_PAGES,chapterPrologue} from '../shared/chapter-pages';
 import {CAMPAIGN_MAP} from '../shared/campaign-map';
 import {dueChapterPage,markPageSeen,recapRows,seenPages,type ChapterPageView} from './chapter-flow';
 import {CHAPTER_ONE} from './descent-map';
@@ -39,18 +39,18 @@ export function useChapterPage(save:PublicSave|null,waiting:boolean){
 
 export default function ChapterPages({page,save,busy,active,onDone,onRead,onContinue,onRestart}:{page:ChapterPageView;active:boolean;save:PublicSave;busy:boolean;onDone:(p:ChapterPageView)=>void;onRead:()=>void;onContinue:()=>void;onRestart:()=>void}){
  const next=()=>onDone(page);
- return page.kind==='title'?<ChapterTitlePage active={active&&!busy} key={'title:'+page.chapter} chapter={page.chapter} onNext={next}/>:<ChapterRecapPage key={'recap:'+page.chapter} save={save} chapter={page.chapter} busy={busy} onNext={next} onRead={onRead} onContinue={onContinue} onRestart={onRestart}/>;
+ return page.kind==='title'?<ChapterTitlePage active={active&&!busy} key={'title:'+page.chapter} chapter={page.chapter} sealCarried={save.inventory.seal} onNext={next}/>:<ChapterRecapPage key={'recap:'+page.chapter} save={save} chapter={page.chapter} busy={busy} onNext={next} onRead={onRead} onContinue={onContinue} onRestart={onRestart}/>;
 }
 
-function ChapterTitlePage({chapter,onNext,active}:{chapter:number;active:boolean;onNext:()=>void}){
- const p=pageFor(chapter);
- const player=useReadingVoice([{text:p.prologue.join(' '),tollAt:chapter===1?5.65:undefined}],active);
+function ChapterTitlePage({chapter,sealCarried,onNext,active}:{chapter:number;sealCarried:boolean;active:boolean;onNext:()=>void}){
+ const p=pageFor(chapter),prologue=chapterPrologue(p,sealCarried);
+ const player=useReadingVoice([{text:prologue.join(' '),tollAt:chapter===1?5.65:undefined}],active);
  return <Overlay className="ending chapter-page chapter-title-page" labelledBy="chapter-title" onClose={onNext} chapter={moodOf(chapter)}>
   <article onKeyDown={onEnter(onNext)}>
    <div className="title-seal"><Flourish/><BellMark/><Flourish/></div>
    <div className="eyebrow">CHAPTER {p.numeral}</div>
    <h2 id="chapter-title" tabIndex={-1}>{p.name}</h2>
-   <div className="chapter-prologue">{p.prologue.map((line,i)=><p key={i}>{line}</p>)}</div>
+   <div className="chapter-prologue">{prologue.map((line,i)=><p key={i}>{line}</p>)}</div>
    {player.state!=='none'&&<div className="chapter-listen"><ReadControl player={player}/></div>}
    <GameButton className="primary" onClick={onNext} aria-keyshortcuts="Enter Escape">Read on <span aria-hidden="true">→</span></GameButton>
   </article>
