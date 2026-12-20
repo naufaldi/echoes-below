@@ -124,10 +124,16 @@ const baseScenes:Record<SceneId,Scene>={
   entities:[
   {id:"seal",name:"Resonance seal",kind:"seal",position:[0,1],description:"Quiet now, but still holding something below.",},
   {id:"deeper-door",name:"Deeper door",kind:"door",position:[0,4],description:"Wet stone steps lead down past the open door. Cold air and the sound of moving water rise from below.",},],},};
+/** Writes a line and plays an action as a step. A line repeating the prose of the check just before it is that check's event, already shown (NAU-478). */
 export function log(s:Save,text:string,speaker="dm",rolls:Roll[]=[],source:GameLog["source"]="rules",animation?:GameLog["animation"],actionKind?:GameLog["actionKind"],outcome?:Outcome,extra:Pick<GameLog,"levelUp"|"xp"|"questAward">={},){
+ const repeat=s.logs.at(-1)?.prose===text;
+ record(s,text,speaker,rolls,source,animation,actionKind,outcome,extra);
+ if(animation||rolls.length||(!repeat&&/moves|guards|aims|runs|restores/.test(text)&&chimeStage(s)==='road'))present(s,speaker);
+}
+/** Writes a line to the history and story box without a playback step. A room's description establishes it once on arrival; it is never an action, whatever its wording (NAU-478). */
+function record(s:Save,text:string,speaker:string,rolls:Roll[],source:GameLog["source"],animation?:GameLog["animation"],actionKind?:GameLog["actionKind"],outcome?:Outcome,extra:Pick<GameLog,"levelUp"|"xp"|"questAward">={},){
  s.logs.push({id:randomUUID(),revision:s.revision+1,speaker,...(animation?{animation}:{}),...(actionKind?{actionKind}:{}),speakerName:speakerLabel({speaker,source},s.party,s.enemies),text,source,rolls,...(outcome?.prose?{prose:outcome.prose}:{}),...(outcome?.check?{check:outcome.check}:{}),...extra,});
  if(s.logs.length>250)s.logs.shift();
- if(animation||rolls.length||(/moves|guards|aims|runs|restores/.test(text)&&chimeStage(s)==='road'))present(s,speaker);
 }
 /** Plays the newest log line as a playback step. */
 function present(s:Save,speaker:string,anchor?:[number,number]){
@@ -557,7 +563,7 @@ function enterScene(s:Save,id:SceneId){
   a.aim=false;
  });
  if(s.tactical)placeExplorationParty(s,s.party[0],[0,-1.5]);
- log(s,publicSave(s).scene.description,"dm",[],"authored");
+ record(s,publicSave(s).scene.description,"dm",[],"authored");
 }
 const UNHURT_AFTERMATH="The bell settles. In the silence, a deeper door unlocks beneath the relay. Your companions gather around the seal, unhurt and watchful. The next decision belongs to you.";
 const CAPTIVES="The tracks show captives were marched alive into the relay.";
