@@ -3,6 +3,7 @@ import {letterActions,letterHelp,postalHistory,deliverLetter,projectLetter,type 
 import {CROSSINGS,FIRST_ROAD,ORIGINS,PLEA,RECKONING,SITES} from './chime-story.js';
 import {closes,GameError,log,partyPromises,rationLoss,resolveOffered,sceneTitle,type Save} from './game.js';
 import {rollD20,type Dice} from './rules.js';
+import {furnaceArrival} from './furnace-trail.js';
 import {outcomeCheck} from './outcome.js';
 import {modifier,type Ability} from '../shared/curated-rules.js';
 import type {ActionOption,Actor,BackgroundId,ClassId,PublicCheck,Scene} from '../shared/types.js';
@@ -195,6 +196,7 @@ export function resolveChime(original:Save,id:string,dice:Dice,readRoom:(s:Save)
    delete c.current;
    const sent=c.visits.length===6&&c.visits.some(Boolean);if(sent)c.sent=s.revision+1;
    log(s,(sent?PLEA+' ':'')+readRoom(s),'dm',[],'authored');
+   const furnace=furnaceArrival(s);if(furnace)log(s,furnace,'dm',[],'authored');
    if(c.visits.length===1)partyPromises(s);
   }else if(verb==='vow'){
    c.vow=arg as Vow;log(s,action.label+'.','hero',[],'authored');finish(s);
