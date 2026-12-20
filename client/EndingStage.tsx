@@ -148,13 +148,13 @@ function lastCompany(id:EndingId,party:Actor[]):Actor[]{
  const nell={...demoActor('chime-nell','scout',[0,0]),name:'Nell Vale',appearanceId:'saffron'};
  const guest=(who:string,name:string,role:Actor['classId'],appearanceId:string):Actor=>({...demoActor(who,role,[0,0]),name,side:'enemy',appearanceId});
  const harl=guest('local-hearth','Harl Vale','cleric','cedar');
- const mira=party.find(a=>a.id==='mira')??party[0],oren=party.find(a=>a.id==='oren')??party[0];
- const on=(a:Actor,x:number,z:number):Actor=>({...a,hp:Math.max(a.hp,1),motion:undefined,position:[x,-z]});
+ const mira=party.find(a=>a.id==='mira'&&a.hp>0),oren=party.find(a=>a.id==='oren'&&a.hp>0);
+ const on=(a:Actor,x:number,z:number):Actor=>({...a,motion:undefined,position:[x,-z]});
  switch(id){
  case 'open-relay':return [on(guest('scrit','Scrit','goblin','moss'),-1.263,.531),on(party[0],1.214,.05)];
- case 'long-way-home':return [on(guest('side:ferry-return','The Ferryman','guardian','harbour'),-1.21,.046),on(mira,.967,.17)];
+ case 'long-way-home':return [on(guest('side:ferry-return','The Ferryman','guardian','harbour'),-1.21,.046),...(mira?[on(mira,.967,.17)]:[])];
  case 'broken-chain':return [on(guest('neris','Keeper Neris','adept','lilac'),.945,-.243)];
- case 'iron-watch':return [on(oren,-1.428,-1.246),on(mira,.49,-1.407)];
+ case 'iron-watch':return [...(oren?[on(oren,-1.428,-1.246)]:[]),...(mira?[on(mira,.49,-1.407)]:[])];
  case 'brass-verdict':return [on(nell,.657,-.424)];
  case 'night-post':return [on(nell,1.162,-.489)];
  case 'wandering-house':return [on(harl,.937,-.289)];
