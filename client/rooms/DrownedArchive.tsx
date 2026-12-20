@@ -154,10 +154,10 @@ const lockBeam=Set3D.arrange(l=>{
  for(let i=-4;i<=4;i++)l.box(i%2?'#714533':'#674337',i*.317,.53,0,.303,3.861,.271);
  for(const y of [.2,.6,1.4,2.1])l.box('#465560',0,y,.159,3.231,.181,.193);
 });
-function Landing({reduced,drift=0,abandoned=false}:{reduced:boolean;drift?:number;abandoned?:boolean}){
+function Landing({reduced,drift=0,abandoned=false,empty=false}:{reduced:boolean;drift?:number;abandoned?:boolean;empty?:boolean}){
  return <>
   <Set3D.SetPieces layout={mooring}/>
-  <group position={[-1.605,abandoned?-.447:-.013,-2.93-drift]} rotation-y={-.196} rotation-z={abandoned?-.171:0}><CrossingFerry reduced={reduced} waterline={abandoned?undefined:WATER+.013}/></group>
+  {!empty&&<group position={[-1.605,abandoned?-.447:-.013,-2.93-drift]} rotation-y={-.196} rotation-z={abandoned?-.171:0}><CrossingFerry reduced={reduced} waterline={abandoned?undefined:WATER+.013}/></group>}
   {[-5.165,-.481,2.622,5.167].map(x=><Set3D.Halo key={x} at={[x,1.218,-5.637]} color="#ffab57" size={3.782}/>)}
   <pointLight position={[-2.74,1.855,-6.297]} intensity={13.712} distance={6.362} color="#ffbe75"/>
  </>;
@@ -729,7 +729,7 @@ function FerryOfNames({p}:{p:P}){
   <group userData={{blocksLabels:true}}>
    <Solid ctx={p} parts={ferryBollards} geometry={geo.cyl} color="#3b2d20" radius={fixed(.2)}/><Instances parts={ferryRopes} geometry={geo.cyl} color="#9b8455" shadow={false}/>
    <Set3D.SetPieces layout={ferryMail}/><SolidKit ctx={p} url={K.barrel} parts={ferryBarrels} radius={fixed(.5)}/>
-   <Landing reduced={p.reduced} drift={p.save?.scene.resolution!==undefined?.523:0}/>
+   <Landing reduced={p.reduced} drift={p.save?.scene.resolution!==undefined?.523:0} empty={!!p.save?.scene.boatLost}/>
    <Set3D.SetPieces layout={marketShore}/>
   </group>
   <Set3D.Halo at={[3.814,1.2,-13.329]} color="#ff9a4a" size={6.751}/>

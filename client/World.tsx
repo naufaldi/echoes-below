@@ -293,7 +293,7 @@ function Scene({onGuideMotion,conversation,epilogue,onAction,save:state,selected
   </CastStage>;
  }
  if(!save)return <TitleParty party={party} reduced={reduced}/>;
- if(epilogue&&save.recap)return <EndingStage key={save.recap.endingId} id={save.recap.endingId} party={party} reduced={reduced} paperWing={save.journey?.paperWing} Character={Character}/>;
+ if(epilogue&&save.recap)return <EndingStage key={save.recap.endingId} id={save.recap.endingId} party={party} reduced={reduced} paperWing={save.journey?.paperWing} boatLost={save.recap.boatLost} Character={Character}/>;
  if(crossing){
   const witness=witnessAt(crossing);
   const {hero,guide,waiting,host,enterFrom,advising,heroFace,guideFace,hostFace}=crossingCompany(party,crossing,witness?.at??null,!!roll,save);
