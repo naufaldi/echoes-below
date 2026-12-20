@@ -214,7 +214,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Ember Theatre (**fork: Scrit**) | Public truth or the secret route | Mira / Oren | Scrit's cousin, or the party cast as villains. On arrival, in either troupe, a page says what the true testimony can be: the carried copies, the carried names, or (sent home) the party reading the names as living witnesses (NAU-491). |
 | Furnace Heart | Coal, or shut it down until the prisoners are free | — / Mira | The **third stone** is freed from powering the market |
 | Council of Three | Public accounting or restitution | Oren / Mira | Both options hand over the **third stone**; a companion says so after the outcome (NAU-487). Ilyra's records help, as her own aid. A carried packet gets a destination: accounting makes it the inquiry's first exhibit, restitution sends it up to Briarwatch with a payment to each named family (NAU-491). |
-| Rootlift | Letters into the prison or left with a courier | Mira / Oren | Tavin's warning: "Never agree to stay." |
+| Rootlift | Letters into the prison or left with a courier | Mira / Oren | Tavin's warning: "Never agree to stay." The letters are answered on leaving the prison (IV A Place Without Locks, NAU-492). |
 
 **Hand-off:** "A freight lift descends through roots wider than houses." **Chime crossing III:** Window Kiln (Harl) or Ash Mint (Bess).
 
@@ -231,7 +231,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Sap Reservoir | Valves in sequence or shatter | Mira / — | **Fourth stone**, taken whether the amber drains or breaks; a companion says so (NAU-487). Memories kept or lost. |
 | Warden's Table | Refuse in public or offer Ys a place | Oren / Mira | — |
 | Hanging Bridge | Relieve the guard or break the seal | Mira / Oren | — |
-| A Place Without Locks | Reunion meal or captives up first | Mira / Oren | Mira's "After finding him" |
+| A Place Without Locks | Reunion meal or captives up first | Mira / Oren | Mira's "After finding him". After either departure a narrator page answers the Rootlift letters (NAU-492). Carried: captives claim the envelopes with their names, those for prisoners who went up earlier (the healer's patients or Tavin's column) follow them, and the ones that find no one go back unopened. Left above: the party sends up a list of every captive's name for the courier, and unclaimed letters go back to their writers. The courier stays unnamed and the Chime post plays no part. |
 
 **Hand-off:** "From deeper stone comes a choir with one voice missing." **Chime crossing IV:** Key Orchard (Jory, the surveyor's seal) or Switch House (Ren).
 
