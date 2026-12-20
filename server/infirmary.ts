@@ -11,7 +11,7 @@ export function infirmaryActions(s:Save):ActionOption[]{
  if(!f['infirmary:inspect'])add('inspect','Inspect the infirmary release mechanism','Read the safety marks. Preparation consumes no resource and does not release the medic.');
  if(!f['infirmary:signal']&&!f['infirmary:drain'])add('signal','Signal to the trapped medic','Read his reply through the glassy water.','field-medic');
  if(f['infirmary:inspect']&&!f['infirmary:brace'])add('brace','Brace the floating cot','Secure the cot to its existing floor anchors before draining the pocket.','infirmary-cot');
- if(f['infirmary:brace']&&!f['infirmary:drain'])add('drain','Slowly drain the braced pocket',closes('Lower the cot and its medicine safely. This settles the dilemma: afterwards the only choice left is to help the medic out with his medicine dry, without a check.',[...(!f['archive-4:tried']||f['archive-4:defendersDefeated']?['breaking the pocket over his medicine']:[]),'securing the medicine before freeing him']));
+ if(f['infirmary:brace']&&!f['infirmary:drain'])add('drain','Slowly drain the braced pocket',closes('Lower the cot and its medicine safely. This settles the dilemma: afterwards the only choice left is to help the medic out with his medicine dry, without a check.',[...(!f['archive-4:tried']||f['archive-4:defendersDefeated']?['breaking the pocket over his medicine']:[]),'opening the maintenance drain first']));
  return result;
 }
 export function resolveInfirmary(original:Save,id:string):Save{
