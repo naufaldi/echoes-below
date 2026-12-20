@@ -61,8 +61,11 @@ test('Sel (#249): after a missed check, testimony is lodged without claiming an 
  let s=applyAction(sel(),'exp_choice:0',lose);
  assert.ok(s.flags['archive-7:tried']&&!s.flags['archive-7:resolved']);
  assert.doesNotMatch(desc(s,LODGE),/reduces/);
- assert.match(desc(s,APPRENTICE),/No check is left for this help to ease\./);assert.doesNotMatch(desc(s,APPRENTICE),/reduces/);
- s=go(s,LODGE,APPRENTICE);
+ assert.match(desc(s,APPRENTICE),/Sel’s contract challenge is already behind you; this help cannot ease it\./);assert.doesNotMatch(desc(s,APPRENTICE),/reduces|No check/);
+ const reading=legal(s,'exp_evidence')!.check!.dc;
+ s=go(s,LODGE);
+ assert.equal(legal(s,'exp_evidence')!.check!.dc,reading-3,'the evidence reading is still ahead, so the first help still eases it');
+ s=go(s,APPRENTICE);
  for(const id of ['side:borrowed-memory:outcome','consequence:apprentice-testimony']){
   assert.doesNotMatch(journal(s,id),/is easier|3 points easier|easier still/,id);
   assert.match(journal(s,id),/Sel’s contract challenge is already behind you; this cannot make it easier\.$/,id);
