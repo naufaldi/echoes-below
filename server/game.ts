@@ -31,6 +31,7 @@ import {COMPANION_STORIES} from'../shared/companion-stories.js';
 import {stoneHandoff,ferryAnswer} from "./stone-handoffs.js";
 import {stallTrail,lampHandoff} from "./tavin-trail.js";
 import {lettersPayoff} from "./rootlift-letters.js";
+import {furnaceArrival} from "./furnace-trail.js";
 import {EXPEDITION,expeditionRoom,expeditionScene} from"../shared/campaign.js";
 import {outcomeCheck,attackProse,trapProse,type Outcome} from'./outcome.js';
 import {randomUUID} from"node:crypto";
@@ -900,6 +901,8 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const answer=ferryAnswer(s);if(answer)record(s,answer.text,answer.speaker,[],"authored");
     // NAU-490: what led the party to the glassblower, after the stall's recorded page.
     if(next.id==='market-2')record(s,stallTrail(s),"dm",[],"authored");
+    // NAU-493: the furnace still works at the gate, and the engineer's discovery follows the well. In the Chime the gate page waits until the crossing is left.
+    const furnace=chimeStage(s)==='road'?furnaceArrival(s):undefined;if(furnace)record(s,furnace,"dm",[],"authored");
    }else finishCampaign(s);
   }
   creditCheckXp(s,original);

@@ -207,12 +207,12 @@ The **Hand-off** column is the line or object that should carry the player into 
 
 | Room | Dilemma | Option 0 / 1 | Carries forward |
 |---|---|---|---|
-| Cinder Gate | Sponsor the refugees or expose the tally | Oren / Mira | Refugee engineer helps at the Furnace (option 0) |
+| Cinder Gate | Sponsor the refugees or expose the tally | Oren / Mira | Arrival: the furnace is cold to look at, with no flame in its mouth, yet it keeps the market warm and no one feeds it (NAU-493). Refugee engineer helps at the Furnace (option 0) |
 | Glassblower's Stall | Repair the lanterns or get the map now | Mira / — | Arrival: the ferry clue's split sun is painted over her stall; without it she picks Mira out by her brother's face. Both options hand over Tavin's lamp, token in its base, with his map to the Rootlift (mended on option 0, still cracked on option 1, where the refugee lamps stay broken) (NAU-490). |
 | Bone Auction | Free the soldier or buy the record | Oren / — | Oren's "The name behind the shield" |
-| Well Under the Forge | Close the council pipe or build a filter | Mira / Oren | Guild supplies at the Garden of Locks (option 1) |
+| Well Under the Forge | Close the council pipe or build a filter | Mira / Oren | Guild supplies at the Garden of Locks (option 1). Either way the furnace keeps working and its engineer follows its draw down (Furnace Heart). |
 | Ember Theatre (**fork: Scrit**) | Public truth or the secret route | Mira / Oren | Scrit's cousin, or the party cast as villains |
-| Furnace Heart | Coal, or shut it down until the prisoners are free | — / Mira | The **third stone** is freed from powering the market |
+| Furnace Heart | Coal, or shut it down until the prisoners are free | — / Mira | Arrival: how the engineer found the draw. Pipe shut: sent to learn why the furnace never slackens. Filter: fitting it to the outflow. Either way she followed the draw down through the floor (NAU-493). Coal keeps a smaller flame; shutdown lets the furnace cool. The **third stone** is freed from powering the market |
 | Council of Three | Public accounting or restitution | Oren / Mira | Both options hand over the **third stone**; a companion says so after the outcome (NAU-487). Ilyra's records help. |
 | Rootlift | Letters into the prison or left with a courier | Mira / Oren | Tavin's warning: "Never agree to stay." The letters are answered on leaving the prison (IV A Place Without Locks, NAU-492). |
 
