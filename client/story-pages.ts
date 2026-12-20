@@ -147,7 +147,7 @@ export function paginate(lines:readonly StoryLine[],{budget=PAGE_CHARS,readAloud
  lines.forEach((line,i)=>{
   const last=passages.at(-1);
   if(!line.text&&line.tag&&last){last.parts.push({text:'',tag:line.tag});return;}
-  const boxed=readAloud&&i===0;
+  const boxed=readAloud&&(i===0||lines[i-1]?.lead===true);
   if(last&&!boxed&&!last.readAloud&&!last.closed&&!line.lead&&last.first.voice===line.voice&&last.first.speakerId===line.speakerId){last.parts.push({text:line.text,tag:line.tag});last.closed=!!line.tag;}
   else passages.push({first:line,readAloud:boxed,closed:!!line.tag||!!line.lead,parts:[{text:line.text,tag:line.tag}]});
  });
@@ -177,7 +177,10 @@ export function storyPages(save:PublicSave,{readAloud=false,budget=PAGE_CHARS}:{
  return paginate(lines,{budget,readAloud:readAloud&&opensWithDescription(save)});
 }
 /** True when this revision brought the party into the room: its entries open with the room description, or (a new adventure) the description is all there is. */
-export function opensWithDescription(save:PublicSave){const entries=narrationEntries(save),first=entries[0];return !first||first.speaker==='dm'&&first.text===save.scene.description;}
+export function opensWithDescription(save:PublicSave){
+ const entries=narrationEntries(save),first=save.scene.id==='bell'?entries.find(l=>!l.lead):entries[0];
+ return !first||first.speaker==='dm'&&first.text===save.scene.description;
+}
 
 /**
  * Combat (#29): only the newest events, with the actor's name leading when the line opens with it. Lines wrap, never clip (#98),
