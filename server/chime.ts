@@ -201,7 +201,9 @@ export function resolveChime(original:Save,id:string,dice:Dice,readRoom:(s:Save)
    delete c.current;
    // Crossing I has its own departure (FIRST_ROAD). Later stops walk back before the room is read for the first time.
    if(cur?.stage==='result'&&c.visits.length>1)log(s,'You leave '+SITES[cur.site].title.replace(/^The /,'the ')+' and walk back to the main road.','dm',[],'authored',undefined,undefined,undefined,{lead:true});
-   const sent=c.visits.length===6&&c.visits.some(Boolean);if(sent)c.sent=s.revision+1;
+   const last=c.visits.length===CROSSINGS.length,sent=last&&c.visits.some(Boolean);
+   if(sent)c.sent=s.revision+1;
+   else if(last)log(s,'The letter stays blank. The brass key goes cold in your hand.','dm',[],'authored',undefined,undefined,undefined,{lead:true});
    log(s,(sent?PLEA+' ':'')+readRoom(s),'dm',[],'authored');
    const furnace=furnaceArrival(s);if(furnace)log(s,furnace,'dm',[],'authored');
    if(c.visits.length===1)partyPromises(s);
