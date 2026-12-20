@@ -190,7 +190,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 
 | Room | Dilemma | Option 0 / 1 (trust) | Carries forward |
 |---|---|---|---|
-| Sluice Stair (**fork: stance**) | Ferryman's boat or the records | Mira / Oren | Ferryman's potions at the Ferry of Names (option 0). Secure: the seal makes the boat list. Entrust: the current tips it and the chain hums back toward the bell far above; the Chime objective is "Get three people across the black water." (NAU-525) |
+| Sluice Stair (**fork: stance**) | Ferryman's boat or the records | Mira / Oren | Ferryman's potions at the Ferry of Names (option 0). Option 1: he has no boat at the Ferry of Names or in The Long Way Home (NAU-488). Secure: the seal makes the boat list. Entrust: the current tips it and the chain hums back toward the bell far above; the Chime objective is "Get three people across the black water." (NAU-525) |
 | Ink Garden | The apprentice's light or the living pages | Mira / Oren | Apprentice testifies at Sel (option 0). Clue: Tavin was employed, not held. |
 | Bell Index | Restore Ilyra or take the drawer | Mira / — | **Key reveal: six tuning stones.** Ilyra's records reach the Council (III). |
 | Flooded Infirmary | The medic or the medicine | Oren / — | The medic heals the party at the Thorn Infirmary (IV) |

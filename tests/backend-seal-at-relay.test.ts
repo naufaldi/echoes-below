@@ -79,3 +79,13 @@ test('NAU-525: either way the run ends at the same ending, and on Entrust the en
  assert.match(row(entrust),/\bwatch can end\b/);
  assert.doesNotMatch(row(secure),/\bseal\b/i);
 });
+test('NAU-525 with NAU-488: when the ferryman lost his boat, the landing still plays its recording, says so, and then Mira names Briarwatch',async()=>{
+ let s=createSave({name:'Seal keeper',classId:'guardian',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'echo-v1'});
+ const take=(id:string)=>{assert.ok(legalActions(s).some(a=>a.id===id),`${s.sceneId} cannot take ${id}`);s=JSON.parse(JSON.stringify(applyAction(s,id,certain)));};
+ for(const id of ['enter','ledge','offer','prison','unlock','ledger','bell','negotiate','entrust','continue_campaign','exp_choice:1','exp_next'])take(id);
+ while(s.sceneId!=='archive-8'){take(legalActions(s).some(a=>a.id==='exp_choice:0')?'exp_choice:0':'exp_choice:1');take('exp_next');}
+ const pages=storyPages(publicSave(s)),boat=pages.findIndex(p=>/\bno boat\b/.test(p.text)),mira=pages.findIndex(p=>p.name==='Mira'&&/\bBriarwatch\b/.test(p.text));
+ assert.ok(boat>=0,`the lost boat is remembered: ${read(pages)}`);
+ assert.ok(mira>boat,'Mira speaks after the landing and the lost boat');
+ for(const page of pages.filter(p=>p.voice==='narrator'&&/sky painted on wet stone|warm air smells/.test(p.text)))assert.ok(await voiced(page),`the landing keeps its recording: ${page.text}`);
+});
