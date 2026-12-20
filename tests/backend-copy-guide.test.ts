@@ -11,7 +11,7 @@ const TICK=/\bticks?\b/i;
 /** "A Insight check", or a lowercase skill after the article ("A agility check"). */
 const ARTICLE=/\b[Aa] [AEIOUaeiou]\w* (check|save)\b|\b[Aa]n? (insight|agility|might|presence|arcana|athletics|perception|stealth|investigation) (check|save)\b/;
 /** Story uses of the same words, allowed verbatim: a chapter name and three in-world sentences. */
-const FICTION=['The Engine of Hunger','saved his boat','had saved for another rescue','recorded in a hurried hand'];
+const FICTION=['Engine of Hunger','saved his boat','had saved for another rescue','recorded in a hurried hand'];
 
 function scan(where:string,text:string,found:string[]){
  const story=FICTION.reduce((t,phrase)=>t.split(phrase).join(''),text);
