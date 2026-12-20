@@ -30,7 +30,8 @@ import {offeredLetter} from './chime-post.js';
 import {chimeActions,chimeStage,chimeHelp,projectChime,resolveChime,type ChimeState} from'./chime.js';
 import {chapterRecaps,experienceAward} from'./chapter-recap.js';
 import {COMPANION_STORIES} from'../shared/companion-stories.js';
-import {stoneHandoff,ferryAnswer,living} from "./stone-handoffs.js";
+import {bondAnswer,bondOpening,living,recordCompany,roomSpeaker} from './room-company.js';
+import {stoneHandoff,ferryAnswer} from "./stone-handoffs.js";
 import {stallTrail,lampHandoff,firstGroupUp,rootliftArrival,lastCageUp} from "./tavin-trail.js";
 import {lettersPayoff} from "./rootlift-letters.js";
 import {furnaceArrival} from "./furnace-trail.js";
@@ -274,7 +275,7 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
  const safeForConversation=s.sceneId==='approach'||s.sceneId==='aftermath'||s.sceneId==='prison'&&f.rescued||!!f[`${s.sceneId}:resolved`];
  const trust=safeForConversation?companionTrust(s):s.relationships;
  for(const story of COMPANION_STORIES){
-  if(safeForConversation&&!promisedNow(s)&&trust[story.speaker]>=story.threshold&&(!story.fact||s.facts.some(fact=>fact.id===story.fact))&&!f[`bond:${story.id}`]&&s.party.find(member=>member.id===story.speaker)!.hp>0)a.push(opt(`bond_begin:${story.id}`,story.title,`A private conversation with ${story.speaker==='mira'?'Mira':'Oren'}. Unlocked by trust and shared experiences.`,'interact',story.speaker));
+  if(safeForConversation&&!promisedNow(s)&&trust[story.speaker]>=story.threshold&&(!story.fact||s.facts.some(fact=>fact.id===story.fact))&&!f[`bond:${story.id}`]&&living(s,story.speaker))a.push(opt(`bond_begin:${story.id}`,story.title,`A private conversation with ${story.speaker==='mira'?'Mira':'Oren'}. Unlocked by trust and shared experiences.`,'interact',story.speaker));
  }
  if(!expeditionRoom(s.sceneId)&&!f[`cache:${s.sceneId}`])a.push(opt('loot_cache','Search the forgotten chest','Recover one healing potion. Each room’s chest can be searched once.','inspect','cache'));
  for(const healer of s.party.filter((x)=>x.hp>0&&x.classId!=="scout"&&x.focus>0,))for(const target of s.party.filter((x)=>x.hp<x.maxHp))a.push(opt(`campheal:${healer.id}:${target.id}`,`${healer.name}: heal ${target.name}`,"Restore 1d6+2 health; uses one focus.","heal",target.id,healer.id,),);
@@ -288,7 +289,7 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
   const effects=campaignEffects(prefix,f);
   const reduction=effects.dcReduction+chimeHelp(s),dc=expedition.dc-reduction;
   const defeated=!!f[`${prefix}:defendersDefeated`];
-  if(!f[`${prefix}:resolved`])for(const help of availableConsequences(prefix,f))a.push(opt('exp_ally:'+help.id,help.label,help.arrival,'interact',help.name==='Mira'?'mira':'ally:'+help.id));
+  if(!f[`${prefix}:resolved`])for(const help of availableConsequences(s))a.push(opt('exp_ally:'+help.id,help.label,help.arrival,'interact',help.name==='Mira'?'mira':'ally:'+help.id));
   const meetings=meetingActions(s);
   a.push(...meetings);
   const clue=roomHeading(s)?.[0];
@@ -299,11 +300,11 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
    o.check={...o.check!,modifier:terms.modifier,parts:terms.parts};
    a.push(o);
   }
-  if(!f[`${prefix}:talk`]&&living(s,expedition.voice.startsWith('Mira')?'mira':'oren'))a.push(opt('exp_talk',s.chime?'Listen to '+(expedition.voice.startsWith('Mira')?'Mira':'Oren'):'Hear your companions','Listen to the party’s personal response.','interact','encounter'));
+  if(!f[`${prefix}:talk`]&&living(s,roomSpeaker(expedition)))a.push(opt('exp_talk',s.chime?'Listen to '+(roomSpeaker(expedition)==='mira'?'Mira':'Oren'):'Hear your companions','Listen to the party’s personal response.','interact','encounter'));
   if(!f[`${prefix}:supplies`])a.push(opt('exp_supplies','Search the supplies',expeditionSupplyReward(s).description,'inspect','supplies'));
   if(!f[`${prefix}:resolved`]){
    const named=prefix==='archive-3'&&!!f['index:solved'],prepared=infirmaryPrepared(s),garden=inkPrepared(s),certain=defeated||named||prepared||garden;
-   const fightable=!defeated&&(!s.tactical||!!CURATED_ENCOUNTERS[s.sceneId]),prepared0=!!preparation(s,prefix),unused=availableConsequences(prefix,f).map(c=>`help from ${c.name.replace(/^The /,'the ')} offered here`);
+   const fightable=!defeated&&(!s.tactical||!!CURATED_ENCOUNTERS[s.sceneId]),prepared0=!!preparation(s,prefix),unused=availableConsequences(s).map(c=>`help from ${c.name.replace(/^The /,'the ')} offered here`);
    const guest=meetings.some(a=>a.id==='chime:meet:open')?roomGuest(s):undefined;
    const conversation=guest?'your chance to speak with '+guest.name.replace(/^The /,'the '):'';
    const forgone=(choice:0|1)=>[...CAMPAIGN_CONSEQUENCES.filter(c=>c.source===prefix&&c.choice!==choice).map(c=>`help from ${c.name.replace(/^The /,'the ')} at ${baseScenes[c.target].title}`),...unused,...(conversation?[conversation+(!choice&&!certain?' if the check succeeds':'')]:[])];
@@ -414,7 +415,7 @@ export function publicSave(s:Save):PublicSave{
  projectInk(s,scene);
  scene.entities.push(...sideEntities(s));
  if(expeditionRoom(sceneId)&&s.mode==='explore'&&!flags[`${sceneId}:resolved`]){
-  const aid=availableConsequences(sceneId,flags);
+  const aid=availableConsequences(s);
   aid.filter(c=>c.name!=='Mira').forEach((c,i)=>scene.entities.push({id:'ally:'+c.id,name:c.name,kind:'npc',modelClassId:c.effect==='healing'?'cleric':c.effect==='preparation'?'adept':'scout',position:[-4,1+i*1.5],description:c.arrival}));
   if(aid.length)scene.description+=' '+aid.map(c=>c.arrival).join(' ');
   if(flags[`${sceneId}:defendersDefeated`])scene.objective='The defenders are defeated. Decide what happens here before continuing.';
@@ -815,12 +816,12 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
  const[kind,actorId]=id.split(":");
  const a=s.party.find((x)=>x.id===actorId)??h;
  const leader=s.party.find((x)=>x.hp>0)??h;
- if(kind==='bond_begin'){ const story=COMPANION_STORIES.find(story=>story.id===actorId)!; s.companionStoryId=story.id; log(s,story.opening,story.speaker,[],'authored'); return stamp(s); }
+ if(kind==='bond_begin'){ const story=COMPANION_STORIES.find(story=>story.id===actorId)!; s.companionStoryId=story.id; log(s,bondOpening(s,story),story.speaker,[],'authored'); return stamp(s); }
  if(kind==='bond_reply'){
   const story=COMPANION_STORIES.find(story=>story.id===s.companionStoryId)!;
   const choice=Number(actorId)as 0|1;
   log(s,story.responses[choice].label,'hero',[],'authored');
-  log(s,story.responses[choice].answer,story.speaker,[],'authored');
+  log(s,bondAnswer(s,story,choice),story.speaker,[],'authored');
   s.flags[`bond:${story.id}`]=true;
   s.companionStoryId=null;
   s.relationships[story.speaker]=Math.min(20,s.relationships[story.speaker]+1);
@@ -845,7 +846,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
   const prefix=s.sceneId;
   approachTarget(s,option);
   if(kind==='exp_ally'){
-   const help=availableConsequences(prefix,f).find(c=>c.id===actorId)!;
+   const help=availableConsequences(s).find(c=>c.id===actorId)!;
    f[`aid:${help.id}`]=true;
    const supplies=help.effect==='supplies'?gainPotions(s,s.party.length,{each:true}):undefined;
    if(help.effect==='healing')s.party.forEach(member=>member.hp=member.maxHp);
@@ -859,7 +860,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
    fact(s,`evidence:${prefix}`,clue);
   }else if(kind==='exp_talk'){
    f[`${prefix}:talk`]=true;
-   log(s,room.voice,room.voice.startsWith('Mira')?'mira':'oren',[],'authored');
+   log(s,room.voice,roomSpeaker(room),[],'authored');
   }else if(kind==='exp_supplies'){
    f[`${prefix}:supplies`]=true;
    collectExpeditionSupplies(s);
@@ -886,6 +887,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
    if(success){
     // NAU-496: judged before this choice is recorded, because a recorded choice that uncovers the fact also counts as knowing it.
     const found=uncovered(s,prefix,choice);
+    recordCompany(s);
     f[`${prefix}:resolved`]=true;
     f[`${prefix}:choice:${choice}`]=true;
     fact(s,`decision:${prefix}`,choice===0&&inkPrepared(s)?INK_RESCUE:choice===0&&infirmaryPrepared(s)?PREPARED_RESCUE:room.outcomes[choice]);
@@ -1094,7 +1096,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
   s.inventory.seal=kind==="secure";
   s.ending=kind==="secure"?"The Keepers of the Bell":"A Promise Shared";
   const read=s.inventory.ledger;
-  log(s,kind==="secure"?(read?"You secure the resonance seal. Mira studies the ledger while Oren checks on the survivors. Beneath your feet, the road to the Drowned Archive waits.":"You secure the resonance seal. Mira listens at the deeper door for water far below while Oren checks on the survivors. Beneath your feet, the stairs lead down.")+" The first adventure is complete.":"Scrit accepts the watch with both hands. “We will keep it quiet,” he promises. "+(read?"Your party follows the ledger down to the Drowned Archive, leaving Scrit as guardian.":"Your party takes the stairs below, leaving a former enemy as the relay’s guardian.")+" The first adventure is complete.",
+  log(s,kind==="secure"?(!living(s,'mira')||!living(s,'oren')?"You secure the resonance seal. Beneath your feet, the stairs lead down.":read?"You secure the resonance seal. Mira studies the ledger while Oren checks on the survivors. Beneath your feet, the road to the Drowned Archive waits.":"You secure the resonance seal. Mira listens at the deeper door for water far below while Oren checks on the survivors. Beneath your feet, the stairs lead down.")+" The first adventure is complete.":"Scrit accepts the watch with both hands. “We will keep it quiet,” he promises. "+(read?"Your party follows the ledger down to the Drowned Archive, leaving Scrit as guardian.":"Your party takes the stairs below, leaving a former enemy as the relay’s guardian.")+" The first adventure is complete.",
   "dm",[],"authored",);
   break;
  }

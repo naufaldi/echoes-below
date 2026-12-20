@@ -7,6 +7,7 @@ import type {CampaignRecap,EndingId} from '../shared/endings.js';
 import {COMPANION_STORIES} from '../shared/companion-stories.js';
 import {ferryChoices} from './witness-testimony.js';
 import {groundedRoom} from './room-leads.js';
+import {companyRoom,living} from './room-company.js';
 
 /** Derived from flags every Release 1 save already records; nothing here is persisted. */
 export interface PlaystyleLedger {mercy:number;force:number;stance:'mercy'|'force';mira:number;oren:number;companion:Companion;scrit:'guardian'|'friend'|'scattered'|'stranger';}
@@ -153,7 +154,7 @@ export function shownEnding(s:Save){return s.ending&&lostBoat(s)&&s.ending.start
 export function lostBoat(s:Save){if(s.flags['archive-1:choice:1'])return LOST_BOAT[roomFork(s,'archive-1')?.key==='force'?'force':'mercy'];}
 export function roomFork(s:Save,id:string){const fork=ROOM_FORKS.find(f=>f.room===id);if(!fork)return;const key=axisVariant(fork.axis,playstyleLedger(s,id));return {fork,key,variant:fork.variants[key]!};}
 /** The room as this run experiences it: the base template with any fork variant and continuity applied, naming only what the party knows (NAU-496). */
-export function playedRoom(s:Save,id:string):ExpeditionRoom|undefined{const room=forkedRoom(s,id);return room&&groundedRoom(s,room);}
+export function playedRoom(s:Save,id:string):ExpeditionRoom|undefined{const room=forkedRoom(s,id);return room&&groundedRoom(s,companyRoom(s,room,id==='roots-4'?roomFork(s,id)?.key:undefined));}
 function forkedRoom(s:Save,id:string):ExpeditionRoom|undefined{
  const room=expeditionRoom(id);if(!room)return;
  const fork=roomFork(s,id);
@@ -164,9 +165,9 @@ function forkedRoom(s:Save,id:string):ExpeditionRoom|undefined{
 export function projectFork(s:Save,scene:{id:string;description:string;entities:{id:string;name:string;kind:string;position:[number,number];description:string;modelClassId?:string}[]}){
  const fork=roomFork(s,scene.id),way=scene.entities.find(e=>e.id==='encounter'),played=playedRoom(s,scene.id);
  if(way&&played)way.description=played.choice[0];
- if(!fork){scene.description=atRelay(s,scene.id)??scene.description;return;}
+ if(played)scene.description=played.description;
+ if(!fork)return;
  const v=fork.variant;
- scene.description=atRelay(s,scene.id,fork.key)??v.description;
  if(v.ally&&s.mode==='explore'&&!s.flags[`${scene.id}:resolved`])scene.entities.push({id:'fork-ally',name:v.ally.name,kind:'npc',modelClassId:'scout',position:[4,2],description:v.ally.description});
 }
 
@@ -188,9 +189,11 @@ export function selectEnding(s:Save):CampaignEnding{
  if(vow&&vow!=='relay')return ENDINGS[({post:'night-post',door:'seventh-door',lamps:'street-of-lamps',court:'brass-verdict',house:'wandering-house'} as const)[vow]];
  const l=playstyleLedger(s);
  if(l.stance==='mercy'){const home=ENDINGS[scritAlly(l)?'open-relay':'long-way-home'];return lostBoat(s)?{...home,text:withoutBoat(home.text)}:home;}
- return ENDINGS[s.flags['depth-7:choice:0']?'broken-chain':'iron-watch'];
+ if(s.flags['depth-7:choice:0'])return ENDINGS['broken-chain'];
+ const watch=ENDINGS['iron-watch'];
+ return living(s,'mira')&&living(s,'oren')?watch:{...watch,text:watch.text.replace('Oren draws up a rota that no one is bound to keep forever, and Mira signs it last.','The first watch ends at dawn. The next names are already on the rota.')};
 }
-export function endingText(s:Save){const ending=selectEnding(s),last=EXPEDITION.at(-1)!;return `${ending.title}. ${ending.text} ${last.outcomes[s.flags[`${last.id}:choice:0`]?0:1]}`;}
+export function endingText(s:Save){const ending=selectEnding(s),last=EXPEDITION.at(-1)!;return `${ending.title}. ${ending.text} ${s.facts.find(f=>f.id==='decision:'+last.id)?.text??playedRoom(s,last.id)!.outcomes[s.flags[`${last.id}:choice:0`]?0:1]}`;}
 /** #69: the ending page's recap. Only for a finished descent whose saved ending carries this title; a Release 1 run keeps the untitled ending it was shown and gets none. */
 export function campaignRecap(s:Save):CampaignRecap|undefined{
  if(s.mode!=='complete'||s.sceneId!==EXPEDITION.at(-1)!.id)return;

@@ -1,3 +1,4 @@
+import {living} from './room-company.js';
 import {answerGuest,lessonHelp,meetingActions,projectMeeting,remembers,type PromiseMade} from './chime-guests.js';
 import {letterActions,letterHelp,postalHistory,deliverLetter,projectLetter,type PostState} from './chime-post.js';
 import {CROSSINGS,FIRST_ROAD,ORIGINS,PLEA,RECKONING,SITES} from './chime-story.js';
@@ -69,7 +70,6 @@ function checkFor(s:Save,site:ChimeSite):PublicCheck{
  if(h.backgroundId===background[site])parts.push({label:upper(h.backgroundId),value:2});
  return {attribute,parts,modifier:parts.reduce((n,p)=>n+p.value,0),dc:12+s.chime!.visits.length,...(s.chime!.current?.guide==='mira'?{advantage:'Mira'}:{})};
 }
-const able=(s:Save,id:string)=>s.party.some(a=>a.id===id&&a.hp>0&&!s.tactical?.actors[id]?.dead);
 const food=(s:Save)=>s.party.find(a=>a.rations>0&&!s.tactical?.actors[a.id]?.dead);
 const choice=(id:string,label:string,description:string,lost:string[]=[]):ActionOption=>({id:'chime:'+id,label,kind:'interact',description:closes(description,lost),...(lost.length?{dangerous:true}:{})});
 function vows(s:Save,c:ChimeState){
@@ -104,13 +104,13 @@ export function chimeActions(s:Save):ActionOption[]{
  const site=SITES[cur.site];
  if(cur.stage==='result')return [{...choice('return','Return to '+sceneTitle(s.sceneId),'Rejoin the party on the main road.'),kind:'talk'}];
  const actions:ActionOption[]=[],miss=cur.stage==='setback',guard=cur.guide==='oren',h=s.party[0];
- if(!miss&&able(s,'hero')){
+ if(!miss&&living(s,'hero')){
   const risk=guard?'On a miss, Oren can still secure the rescue.':food(s)?'On a miss, spend a ration to salvage one or leave empty-handed.':'On a miss, both are lost without help.';
   const move=choice('roll',site.move[h.classId as ClassId],'Try for both the rescue and the testimony. '+risk,['the chance to take one reward for certain']);
   actions.push({...move,actorId:h.id,check:checkFor(s,cur.site)});
   if(!cur.guide){
-   if(able(s,'mira'))actions.push(choice('ask:mira','Let Mira guide you','Roll with advantage. Keep the higher die.',['Oren’s help here']));
-   if(able(s,'oren'))actions.push(choice('ask:oren','Have Oren stand ready','After a miss, protect the people here without spending a ration.',['Mira’s help here']));
+   if(living(s,'mira'))actions.push(choice('ask:mira','Let Mira guide you','Roll with advantage. Keep the higher die.',living(s,'oren')?['Oren’s help here']:[]));
+   if(living(s,'oren'))actions.push(choice('ask:oren','Have Oren stand ready','After a miss, protect the people here without spending a ration.',living(s,'mira')?['Mira’s help here']:[]));
   }
  }
  for(const plan of ['people','proof'] as const){

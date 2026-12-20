@@ -1,5 +1,6 @@
 import type {Save} from './game.js';
 import {sealAtRelay} from './playstyle.js';
+import {living} from './room-company.js';
 
 /** NAU-487: the moment each tuning stone from II to V changes hands, whichever way its room was resolved. A living companion says it on a page of its own, so the room's recorded outcome still plays; the narrator says it when neither companion is standing. Each line's first sentence names the transfer, because the chapter recap repeats it. */
 export const STONE_HANDOFFS:Record<string,{mira:string;oren:string;narrator:string}>={
@@ -15,7 +16,6 @@ export function ferryAnswer(s:Save):{speaker:'mira'|'oren';text:string}|undefine
  const speaker=living(s,'mira')?'mira':living(s,'oren')?'oren':undefined;
  return speaker&&{speaker,text:FERRY_ANSWER[speaker]};
 }
-export const living=(s:Save,id:'mira'|'oren')=>{const m=s.party.find(p=>p.id===id);return !!m&&m.hp>0&&!s.tactical?.actors[id]?.dead;};
 /** Who says the handoff in this room: Mira, then Oren, then the narrator when neither companion is standing. */
 export function stoneHandoff(s:Save,room:string):{speaker:'mira'|'oren'|'dm';text:string}|undefined{
  const lines=STONE_HANDOFFS[room];if(!lines)return;

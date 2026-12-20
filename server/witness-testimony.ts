@@ -1,4 +1,5 @@
 import type {Save} from './game.js';
+import {absentAt,living} from './room-company.js';
 
 /** NAU-491: what the Witness Vault left travels on. Kept masks leave sealed testimony, copies of what the masks repeated; released masks leave only the recovered names and the party's own memory. Every line is its own page, so the recorded room pages and outcomes keep their narration. */
 type Left='kept'|'released';
@@ -19,6 +20,14 @@ const COUNCIL:Record<Left,[string,string]>={
 };
 /** After the Ferry of Names outcome: what went home or what the party carries. After the Council of Three outcome: where a carried packet goes. */
 export function testimonyAfter(s:Save,room:string,choice:0|1){
+ if(left(s)==='kept'){
+  const alone=absentAt(s,'archive-5','oren');
+  if(room==='archive-8'&&alone)return choice===0?'The sealed testimony rides up with the names. Each page is marked as a copy for the families.':'You carry the sealed testimony with the names, marked as copies and packed as evidence.';
+  if(room==='market-7'&&carried(s)){
+   if(choice===0&&!living(s,'oren'))return 'The sealed testimony becomes the first exhibit of the market’s inquiry. The clerk marks each page as a copy and takes down the families’ addresses.';
+   if(choice===1&&alone)return 'The council signs for the sealed testimony and sends it up to Briarwatch with the first restitution, one payment to each family it names.';
+  }
+ }
  if(room==='archive-8')return FERRY[left(s)][choice];
  if(room==='market-7'&&carried(s))return COUNCIL[left(s)][choice];
 }
