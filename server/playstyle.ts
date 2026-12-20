@@ -1,7 +1,7 @@
 import {EXPEDITION,expeditionRoom,type ExpeditionId,type ExpeditionRoom} from '../shared/campaign.js';
 import {CURATED_ENCOUNTERS} from './encounters.js';
 import {promisedTrust} from './chime-guests.js';
-import {chimeEpilogues} from './chime-endings.js';
+import {chimeEpilogues,silentRow} from './chime-endings.js';
 import type {Save} from './game.js';
 import type {CampaignRecap,EndingId} from '../shared/endings.js';
 import {COMPANION_STORIES} from '../shared/companion-stories.js';
@@ -196,11 +196,11 @@ export function selectEnding(s:Save):CampaignEnding{
 /** NAU-507: endings whose own text already says what the Heart Below settled. Every other ending tells it before the First Morning. */
 const HEART_SETTLED:ReadonlySet<EndingId>=new Set(['broken-chain','iron-watch','seventh-door']);
 const decided=(s:Save,id:string)=>s.facts.find(f=>f.id==='decision:'+id)?.text??playedRoom(s,id)!.outcomes[s.flags[`${id}:choice:0`]?0:1];
-export function endingText(s:Save){const ending=selectEnding(s),[heart,last]=EXPEDITION.slice(-2).map(r=>decided(s,r.id));return [`${ending.title}.`,ending.text,...HEART_SETTLED.has(ending.id)?[]:[heart],last].join(' ');}
+export function endingText(s:Save){const ending=selectEnding(s),[heart,last]=EXPEDITION.slice(-2).map(r=>decided(s,r.id));return [`${ending.title}.`,ending.text,...HEART_SETTLED.has(ending.id)?[]:[heart],last,...s.chime?[silentRow(s.chime)??[]]:[]].flat().join(' ');}
 /** #69: the ending page's recap. Only for a finished descent whose saved ending carries this title; a Release 1 run keeps the untitled ending it was shown and gets none. */
 export function campaignRecap(s:Save):CampaignRecap|undefined{
  if(s.mode!=='complete'||s.sceneId!==EXPEDITION.at(-1)!.id)return;
  const ending=selectEnding(s);if(!s.ending?.startsWith(`${ending.title}. `))return;
- const l=playstyleLedger(s);return {endingId:ending.id,title:ending.title,stance:l.stance,spared:l.mercy,fought:l.force,companion:l.companion,mira:l.mira,oren:l.oren,scrit:l.scrit,
-  ...(l.scrit==='stranger'&&s.flags.scritTalk?{heardScrit:true}:{}),...(lostBoat(s)?{boatLost:true}:{}),...(s.chime?.vow?{epilogues:chimeEpilogues(s,s.chime,l)}:{})};
+ const l=playstyleLedger(s),row=s.chime&&silentRow(s.chime);return {endingId:ending.id,title:ending.title,stance:l.stance,spared:l.mercy,fought:l.force,companion:l.companion,mira:l.mira,oren:l.oren,scrit:l.scrit,
+  ...(l.scrit==='stranger'&&s.flags.scritTalk?{heardScrit:true}:{}),...(lostBoat(s)?{boatLost:true}:{}),...(s.chime?.vow?{epilogues:chimeEpilogues(s,s.chime,l)}:{}),...(row&&s.ending.endsWith(' '+row)?{row}:{})};
 }

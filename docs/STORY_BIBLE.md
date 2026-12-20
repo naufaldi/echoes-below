@@ -320,7 +320,8 @@ The **Hand-off** column is the line or object that should carry the player into 
 **Seen:**
 - the ending title and text;
 - the Heart Below outcome, appended on endings that do not already settle it: both mercy endings and the four non-door vows (NAU-507). The Broken Chain, The Iron Watch and The Seventh Door already say it;
-- the First Morning outcome, appended last;
+- the First Morning outcome;
+- after "Leave the chime silent" only, one paragraph on Larkspur Row, appended last: the chime stays silent and no one decides for the Row, Nell's list of the people the party saw go free (or that nobody was), everyone else still looking for a way out, and uncounted ballots when the night post sent them (NAU-508). The ledger still picks the title. Classic and six-pass runs never reach it;
 - the recap;
 - epilogue letters (Chime only).
 
@@ -328,7 +329,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 - (a) Resolved (NAU-507): mercy and non-door vow endings now carry the Heart Below outcome as its own paragraph before the First Morning, independent of the recap and Oren's letter.
 - (b) Vark is absent from every ending.
 - (c) Classic has no hero epilogue.
-- (d) "Leave the chime silent" drops the Row's fate to one line in Nell's letter (`server/chime-endings.ts:23`).
+- (d) Resolved (NAU-508): "Leave the chime silent" ends the main page with the Row's own paragraph, which separates the people seen going free from those still looking, without calling the silence a success or a failure. Nell's letter keeps the door-to-door search.
 
 **Proposed:** one sentence in each ledger ending for the Heart Below choice, and Vark's fate in the recap or the Open Relay ending once O-2 is decided.
 
