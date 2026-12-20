@@ -14,7 +14,7 @@ const ASIDE:Record<string,Aside[]>={
  'roots-1':[['the gardener',/gardener/],['the prisoners',/prisoner/,true]],'roots-3':[['the healer',/tends the injured/],['her patients',/tends the injured/,true]],'roots-4':[['Tavin',/Tavin/]],
  'roots-6':[['Warden Ys',/\bYs\b/]],'roots-7':[['the captives',/captives/,true]],'roots-8':[['Tavin',/Tavin/],['the last captives',/captives/,true]],
  'choir-1':[['the novice',/novice/]],'choir-3':[['the singers',/singers/,true],['the child',/child/]],'choir-4':[['the conductor',/conductor/],['the novices',/Novices from/,true]],'choir-6':[['the two singers',/singers/,true]],
- 'choir-7':[['Conductor Aras',/Aras/]],'choir-8':[['the choir',/choir/]],'depth-4':[['Keeper Neris',/Neris/]],'depth-8':[['the people waiting along the road',/wait along the road/,true]],
+ 'choir-7':[['Conductor Aras',/Aras/]],'choir-8':[['the choir',/choir/]],'depth-2':[['Scrit’s runner',/runner/]],'depth-4':[['Keeper Neris',/Neris/]],'depth-8':[['the people waiting along the road',/wait along the road/,true]],
 };
 /** Named people who can lead a room's resistance, and how each comes out of a lost fight. */
 const LEADERS:Record<string,string>={

@@ -87,10 +87,11 @@ for(const campaign of ['classic','seventh-chime'] as const)for(const rules of ['
  test(`${campaign}, ${rules}, ${opening} relay: at the Abandoned Watch the goblins are named, warned about when they lowered their spears, and yield alive`,()=>{
   const s=room(campaign,rules,'depth-2',opening),offer=fightOption(s)!;
   assert.match(offer.label,/^Fight .*goblin/i,offer.label);
-  if(opening==='ally')assert.match(offer.description,/They lowered their spears before you spoke\. You would strike first\./);
-  else assert.doesNotMatch(offer.description,/strike first/);
+  if(opening==='ally'){assert.match(offer.description,/They lowered their spears before you spoke\. You would strike first\./);assert.match(offer.description,/Scrit’s runner is not part of the fight\./,'the allied runner is not one of the goblins you would fight');}
+  else assert.doesNotMatch(offer.description,/strike first|runner/);
   const won=fought(s);
   assert.ok(won.pages.some(p=>/ yields?, bruised but breathing\./.test(p)),won.fresh);
+  if(opening==='ally')assert.match(won.fresh,/Scrit’s runner is unhurt\./);
   assert.doesNotMatch(won.fresh,DEATH);
   assert.ok(legalActions(won.s).some(a=>a.id==='exp_choice:0')&&legalActions(won.s).some(a=>a.id==='exp_choice:1'));
  });
