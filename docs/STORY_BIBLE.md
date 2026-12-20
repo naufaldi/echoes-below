@@ -80,6 +80,7 @@ The relay becomes a road again. [Endings depend on the whole run. A run that avo
 | Some years ago | Larkspur Row disappears. A councillor trades "one street for another year of safety". The bell maker Ione hides the Row inside a held note when "the council came to collect a keeper". Maps and the census are scraped blank. | Canon, Chime only: `server/playstyle.ts:142` (Brass Verdict), `server/chime-story.ts:174` (Ione), `:7` (tax map) |
 | Eleven years ago | Nell starts trying to deliver Pip, a paper wren carrying the hero's handwriting. | Canon, Chime, `server/chime-guests.ts:17` |
 | Recently | The old relay keeper vanishes. Vark takes the night watch on the seal. The road "hums", drivers refuse the ridge, Vark takes supplies on credit and locks up a courier who mistook them for raid stores. Tavin goes into the Rootbound Prison deliberately. | Canon: `server/scrit-inquiry.ts`, `server/courier-inquiry.ts`, `server/vark-parley.ts` (Curated), `shared/campaign.ts:10` |
+| This week | Nell notices that her own street is missing from her round. The maps lost it long before she did. How long the Row has been gone stays uncertain: from Harl's side of the window it is one evening. | Canon, Chime only: `client/CastBook.tsx:36` (NAU-518) |
 | Now | The bell rings with no wind. The party arrives. | Canon, `server/game.ts:67` |
 
 ### 3.2 Rules of the world (keep these fixed)
