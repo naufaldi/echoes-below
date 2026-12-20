@@ -1,74 +1,94 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {applyAction,createSave,legalActions,type Save} from '../server/game.js';
+import {applyAction,createSave,legalActions,publicSave,type Save} from '../server/game.js';
 import {runProfile} from '../scripts/playstyle-profiles.js';
 import {EXPEDITION} from '../shared/campaign.js';
-import {CHAPTER_PAGES} from '../shared/chapter-pages.js';
+import {CHAPTER_PAGES,chapterPrologue} from '../shared/chapter-pages.js';
+import {storyPages,type StoryPage} from '../client/story-pages.js';
+import {passageTakes} from '../client/recording-cues.js';
 
-/** NAU-487: every way through the stone rooms shows the party taking that stone, so the count at the last door is earned. Expected stones follow STORY_BIBLE §3.2 rule 2. Where the first seal stays is NAU-470's, so the count never says what the pack holds. */
+/** NAU-487: every way through the stone rooms shows the party taking that stone (STORY_BIBLE §3.2 rule 2), the room's recorded outcome still plays, and the count at the last door only claims the pack when the save holds the seal (NAU-470 stays open). */
 const STONES:Record<string,string>={'archive-7':'second','market-7':'third','roots-5':'fourth','choir-4':'fifth'};
-type Campaign='classic'|'seventh-chime';
+type Campaign='classic'|'seventh-chime';type Seal='secure'|'entrust';
 const certain=(sides:number)=>sides;
-/** What the story pages show: each line's prose where it has one, else its text. \`after\` is the id of the last line already read (the log keeps only its newest lines). */
-const logText=(s:Save,after?:string)=>s.logs.slice(after?s.logs.findIndex(l=>l.id===after)+1:0).map(l=>l.prose??l.text).join('\n');
-const mark=(s:Save)=>s.logs.at(-1)?.id;
-/** Chapter I with the seal entrusted to Scrit, then every room resolved with `choice` (the other option only when it is not offered). Records what each room showed on entry and after its decision. */
-function walk(campaign:Campaign,choice:0|1){
+const voiced=async(p:StoryPage)=>(await passageTakes({text:p.text,role:p.name??''})).length>0;
+const names=(text:string,ordinal:string)=>new RegExp(`\\b${ordinal} stone\\b`,'i').test(text);
+interface Seen {pages:Record<string,StoryPage[]>;entry:Record<string,StoryPage[]>;clue:string;recaps:string[];s:Save}
+function walk(campaign:Campaign,choice:0|1,seal:Seal):Seen{
  let s=createSave({name:'Stone bearer',classId:'guardian',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'echo-v1',...(campaign==='seventh-chime'?{campaign}:{})});
  const ids=()=>legalActions(s).map(a=>a.id);
  const take=(id:string)=>{assert.ok(ids().includes(id),`${s.sceneId} cannot take ${id}`);s=JSON.parse(JSON.stringify(applyAction(s,id,certain)));};
  const pass=()=>{if(ids().includes('chime:pass'))take('chime:pass');};
- const entry:Record<string,string>={},outcome:Record<string,string>={},clue:Record<string,string>={};
+ const pages:Seen['pages']={},entry:Seen['entry']={};let clue='';
  pass();
- for(const id of ['enter','ledge','offer','prison','unlock','ledger','bell','negotiate','entrust','continue_campaign'])take(id);
+ for(const id of ['enter','ledge','offer','prison','unlock','ledger','bell','negotiate',seal,'continue_campaign'])take(id);
  for(const room of EXPEDITION){
   assert.equal(s.sceneId,room.id);pass();
   for(let n=0;n<12;n++){const a=ids().find(id=>id.startsWith('advance:'));if(!a)break;take(a);}
-  entry[room.id]=logText(s);
-  if(room.id==='choir-7'){const at=mark(s);take('exp_evidence');clue[room.id]=logText(s,at);}
-  const at=mark(s);
+  entry[room.id]=storyPages(publicSave(s));
+  if(room.id==='choir-7'){take('exp_evidence');clue=storyPages(publicSave(s)).map(p=>p.text).join(' ');}
   take(ids().includes(`exp_choice:${choice}`)?`exp_choice:${choice}`:`exp_choice:${1-choice}`);
   if(!s.flags[room.id+':resolved'])take(`exp_choice:${1-choice}`);
   assert.ok(s.flags[`${room.id}:choice:${choice}`],`${room.id} resolved with option ${choice}`);
-  outcome[room.id]=logText(s,at);
+  pages[room.id]=storyPages(publicSave(s));
   if(room.id!=='depth-8'||campaign==='classic')take('exp_next');
  }
- return {entry,outcome,clue};
+ return {pages,entry,clue,recaps:(publicSave(s).chapterRecaps??[]).flatMap(r=>r.changes),s};
 }
-/** The party is handed or takes that stone in the same sentence: surrendered, handed over, traded for, lifted or pulled free. */
-const taken=(text:string,ordinal:string)=>new RegExp(`\\b(surrender|hand|trade|lift|pull)\\w*\\b[^.]*\\b${ordinal} stone\\b`,'i').test(text);
-const runs=(['classic','seventh-chime'] as const).flatMap(campaign=>([0,1] as const).map(choice=>({campaign,choice,seen:walk(campaign,choice)})));
+const RUNS=[['classic',0,'entrust'],['classic',1,'secure'],['seventh-chime',0,'secure'],['seventh-chime',1,'entrust']] as const;
+const runs=RUNS.map(([campaign,choice,seal])=>({campaign,choice,seal,seen:walk(campaign,choice,seal)}));
 
-for(const {campaign,choice,seen} of runs)test(`NAU-487: ${campaign}, option ${choice} in every room, the party takes stones two to five and the door counts them without the pack`,()=>{
- for(const [room,ordinal] of Object.entries(STONES))assert.ok(taken(seen.outcome[room]!,ordinal),`${room} option ${choice} shows the ${ordinal} stone changing hands: ${seen.outcome[room]}`);
- // The Last Conductor: the fifth stone already left its circle at the Choir of Stone, so neither release still has to remove it.
- assert.doesNotMatch(seen.outcome['choir-7']!,/\bremov\w* the (tuning|fifth) stone\b/i);
- assert.match(seen.outcome['choir-7']!,/\bfifth stone\b/i,'the release says the fifth stone is already gone');
- assert.match(seen.outcome['choir-7']!,/\bAras\b[^.]*\bfree/i);
- // The later count names answers, not what the pack holds: in these runs the seal was entrusted to Scrit.
- const door=seen.entry['choir-8']!.split('\n').at(-1)!;
- assert.match(door,/\bFive stones answer\b/);
- assert.doesNotMatch(door,/\bpack\b/i);
+for(const {campaign,choice,seal,seen} of runs)test(`NAU-487: ${campaign}, option ${choice}, seal ${seal}: a companion takes each stone on a page of its own, after the room's recorded outcome`,async()=>{
+ for(const [room,ordinal] of Object.entries(STONES)){
+  const pages=seen.pages[room]!,handoff=pages.find(p=>names(p.text,ordinal));
+  assert.ok(handoff,`${room} option ${choice} shows the ${ordinal} stone changing hands: ${pages.map(p=>p.text).join(' | ')}`);
+  assert.equal(handoff.name,'Mira','Mira is standing, so she says it');
+  assert.ok(!await voiced(handoff),'no recording is borrowed for the new line');
+  const outcome=pages.filter(p=>p!==handoff&&p.text);
+  assert.ok(outcome.length>0&&await voiced(outcome.at(-1)!),`${room} option ${choice} keeps its recorded outcome: ${outcome.map(p=>p.text).join(' | ')}`);
+  assert.ok(seen.recaps.some(line=>names(line,ordinal)),`the chapter recap names the ${ordinal} stone`);
+ }
+ // The Last Conductor: the fifth stone has already left its circle when the party reads the cage.
+ assert.match(seen.clue,/\bfifth stone has already left its circle\b/);
+ assert.doesNotMatch(seen.clue,/\bRemoving the tuning stone will free him\b/);
+ // The last door counts the pack only when the save holds the seal.
+ const door=seen.entry['choir-8']!.map(p=>p.text).join(' ');
+ if(seal==='secure'){assert.match(door,/\bFive stones answer from your pack\b/);assert.ok(await voiced(seen.entry['choir-8']![0]!),'the carried-seal door keeps its recording');}
+ else{assert.match(door,/\bFive stones answer one another\b/);assert.doesNotMatch(door,/\bpack\b/i);}
 });
-test('NAU-487: a successful reading at the Last Conductor agrees the fifth stone is already out of its circle',()=>{
- const read=runs.find(r=>r.choice===0)!.seen.clue['choir-7']!;
- assert.match(read,/\bfifth stone\b/i);
- assert.doesNotMatch(read,/\bRemoving the tuning stone will free him\b/);
+test('NAU-487: the Chapter VI title page claims the pack only when the seal is carried, and keeps its recording then',async()=>{
+ const page=CHAPTER_PAGES.find(p=>p.chapter===6)!;
+ const carried=chapterPrologue(page,true),left=chapterPrologue(page,false);
+ assert.match(carried[0]!,/\bFive stones answer from your pack\b/);
+ assert.ok((await passageTakes({text:carried.join(' ')})).length>0,'the carried-seal title keeps its recording');
+ assert.match(left[0]!,/\bFive stones answer one another\b/);
+ assert.doesNotMatch(left.join(' '),/\bpack\b/i);
 });
-test('NAU-487: the Chapter VI title page counts five stones answering, not five in the pack',()=>{
- const line=CHAPTER_PAGES.find(p=>p.chapter===6)!.prologue[0];
- assert.match(line,/\bFive stones answer\b/);
- assert.doesNotMatch(line,/\bpack\b/i);
+test('NAU-487: with Mira down, Oren takes the stone; with both down, the narrator does',()=>{
+ const at=(down:string[])=>{
+  let s=createSave({name:'Stone bearer',classId:'guardian',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'echo-v1'});
+  const take=(id:string)=>{s=JSON.parse(JSON.stringify(applyAction(s,id,certain)));};
+  for(const id of ['enter','ledge','offer','prison','unlock','ledger','bell','negotiate','entrust','continue_campaign'])take(id);
+  while(s.sceneId!=='archive-7'){take('exp_choice:1');take('exp_next');}
+  for(const m of s.party)if(down.includes(m.id))m.hp=0;
+  take('exp_choice:1');
+  return storyPages(publicSave(s));
+ };
+ const oren=at(['mira']).find(p=>names(p.text,'second'));
+ assert.equal(oren?.name,'Oren');
+ const narrator=at(['mira','oren']).filter(p=>names(p.text,'second'));
+ assert.ok(narrator.length&&narrator.every(p=>p.voice==='narrator'),'the narrator names the stone when no companion is standing');
 });
-test('NAU-487: after fighting through the force choir, either option still hands the party the fifth stone',()=>{
+test('NAU-487: after fighting through the force choir, either option still hands the party the fifth stone and keeps the outcome recording',async()=>{
  let before:Save|undefined;
  runProfile('aggressive','echo-v1','guardian',s=>{if(s.sceneId==='choir-4'&&s.mode==='explore'&&s.flags['choir-4:defendersDefeated']&&!s.flags['choir-4:resolved'])before=JSON.parse(JSON.stringify(s));});
  assert.ok(before,'the aggressive run fought the choir guardians');
+ assert.match(publicSave(before).scene.description,/\bweapons raised\b/,'the force variant of the Choir of Stone was shown');
  for(const choice of [0,1] as const){
-  const at=mark(before),after=applyAction(JSON.parse(JSON.stringify(before)),`exp_choice:${choice}`,certain);
-  assert.ok(after.flags['choir-4:resolved']);
-  const shown=logText(after,at);
-  assert.match(logText(before),/\bweapons raised\b/,'the force variant of the Choir of Stone was shown');
-  assert.ok(taken(shown,'fifth'),`force option ${choice} takes the fifth stone: ${shown}`);
+  const pages=storyPages(publicSave(applyAction(JSON.parse(JSON.stringify(before)),`exp_choice:${choice}`,certain)));
+  const handoff=pages.find(p=>names(p.text,'fifth'));
+  assert.ok(handoff&&handoff.voice==='character',`force option ${choice}: a companion takes the fifth stone: ${pages.map(p=>p.text).join(' | ')}`);
+  const outcome=pages.filter(p=>p!==handoff&&p.text).at(-1);
+  assert.ok(outcome&&await voiced(outcome),`force option ${choice} keeps its recorded outcome: ${outcome?.text}`);
  }
 });
