@@ -22,6 +22,7 @@ import {makeCharacter,restoreClassResources,classResources} from'../shared/curat
 import {projectTactical,initializeTactical,startTacticalCombat,tacticalActions,applyTactical,tacticalProposal} from'./tactical.js';
 import {CAMPAIGN_CONSEQUENCES,availableConsequences,campaignEffects} from'./campaign-consequences.js';
 import {playedRoom,projectFork,relayEntryText,endingText,shownEnding,campaignRecap,companionTrust,lostBoat,CHOICE_TRUST} from'./playstyle.js';
+import {uncovered} from'./room-leads.js';
 import {evidenceX,projectObjective,roomHeading} from './room-objectives.js';
 import {meetingActions,placeGuest,roomGuest} from './chime-guests.js';
 import {offeredLetter} from './chime-post.js';
@@ -881,6 +882,8 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     f[`${prefix}:resolved`]=true;
     f[`${prefix}:choice:${choice}`]=true;
     fact(s,`decision:${prefix}`,choice===0&&inkPrepared(s)?INK_RESCUE:choice===0&&infirmaryPrepared(s)?PREPARED_RESCUE:room.outcomes[choice]);
+    // NAU-496: what the action uncovered when the party had not found it, after the recorded outcome so it keeps its narration.
+    const found=uncovered(s,prefix,choice);if(found)log(s,found,'dm',[],'authored');
     awardExperience(s,`room:${prefix}`);
     if(choice===0&&!f[`xp:encounter:${prefix}`]&&(!s.tactical||CURATED_ENCOUNTERS[prefix]))awardExperience(s,`resolution:${prefix}`);
     const won=CHOICE_TRUST[prefix]?.[choice];if(won)s.relationships[won]=Math.min(20,s.relationships[won]+1);
@@ -893,7 +896,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     // NAU-491: what the witnesses left, after the recorded outcome and any stone handoff.
     const testimony=testimonyAfter(s,prefix,choice);if(testimony)log(s,testimony,'dm',[],'authored');
     // NAU-495: the stones stay still whichever way the refectory's rule was set aside, after the recorded outcome.
-    const refectory=refectoryAfter(prefix,choice);if(refectory)log(s,refectory,'dm',[],'authored');
+    const refectory=refectoryAfter(s,prefix,choice);if(refectory)log(s,refectory,'dm',[],'authored');
    }else{
     const r=damageRoll(dice,6,0,'Setback');
     const before=roller.hp;roller.hp=Math.max(1,roller.hp-r.total);const lost=before-roller.hp;

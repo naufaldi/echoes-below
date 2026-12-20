@@ -243,7 +243,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 |---|---|---|---|
 | Hall of Breaths | Help the novice or expose the trial | Mira / Mira | None from this choice. The mercy-stance fork at the Choir of Stone brings the novices. |
 | Resonance Library | Teach the rest or keep the score | Mira / Oren | Singers hold the rest for Aras (option 0) |
-| Silent Refectory | The child's joke or ask the elders | Mira / Oren | The room page says the elders teach that speech feeds the machine; the narrator never states it as fact. After either outcome, whatever the slate's reading, a narrator page shows the stones in the pack lying still: the silence is the elders' caution, and the missing rest belongs to the song (NAU-495). |
+| Silent Refectory | The child's joke or ask the elders | Mira / Oren | The room page says the elders teach that speech feeds the machine; the narrator never states it as fact. After either outcome, whatever the slate's reading, a narrator page shows the stones in the pack lying still: the silence is the elders' caution, and, once the party has learned it at the Resonance Library, the missing rest belongs to the song (NAU-495, NAU-496). |
 | Choir of Stone (**fork: stance**) | Demonstrate the circuit or challenge the conductor | Mira / Oren | **Fifth stone**, taken on either option in both stances; a companion says so (NAU-487). Six sockets: no sacrifice needed. |
 | Pilgrim's Stair | Name the dead or carry the record | Oren / Oren | Oren's "When the watch is over" |
 | Unfinished Duet | Separate or cooperate | Mira / — | Final descent key |
@@ -274,7 +274,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 ## 7. Optional paths, failure, and what is shared
 
 - **Optional (all Canon):**
-  - the evidence check in each room (Insight; a failure shows only the first sentence, `server/game.ts:505`);
+  - the evidence check in each room (Insight; a failure shows only the first sentence, `server/game.ts:505`). Seven rooms hide a fact behind it: Keeper of Debts, Ember Theatre, Rootlift, Resonance Library, Pilgrim's Stair, Last Living Keeper and Sixth Stone. Until the party has read that fact or seen another lead to it, the choice is an intent drawn from what the party can see and the companion line leaves the fact out. When the action itself uncovers it, a narrator page after the recorded outcome says what was found. Reading first still gives the precise choice, the companion's own line and advantage (NAU-496, `server/room-leads.ts`);
   - "Hear your companions";
   - supplies and caches;
   - 6 companion stories (`shared/companion-stories.ts`, trust thresholds 1, 4 and 8);

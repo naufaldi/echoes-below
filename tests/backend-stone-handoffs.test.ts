@@ -48,7 +48,10 @@ for(const {campaign,choice,seal,seen} of runs)test(`NAU-487: ${campaign}, option
   assert.equal(handoff.name,'Mira','Mira is standing, so she says it');
   assert.ok(!await voiced(handoff),'no recording is borrowed for the new line');
   const outcome=pages.slice(0,pages.indexOf(handoff)).filter(p=>p.text);
-  assert.ok(outcome.length>0&&await voiced(outcome.at(-1)!),`${room} option ${choice} keeps its recorded outcome: ${outcome.map(p=>p.text).join(' | ')}`);
+  // NAU-496: a narrator page saying what the action uncovered may sit between the recorded outcome and the handoff.
+  const recorded=[];for(const p of outcome)recorded.push(await voiced(p));
+  const last=recorded.lastIndexOf(true);
+  assert.ok(last>=outcome.length-2&&outcome.slice(last+1).every(p=>!p.name),`${room} option ${choice} keeps its recorded outcome: ${outcome.map(p=>p.text).join(' | ')}`);
   assert.ok(seen.recaps.some(line=>held(line,ordinal)),`the chapter recap says the party took the ${ordinal} stone`);
  }
  // The Last Conductor: the fifth stone has already left its circle when the party reads the cage.
