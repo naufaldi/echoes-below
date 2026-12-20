@@ -18,7 +18,7 @@ export const readingDelay=(text:string,pause:ReadingPause='normal')=>readingPaus
 export type Voice='narrator'|'character';
 /** `xp` marks a tag that is only an XP amount, so two on one page sum (#64 U4). */
 export interface TagPart {text:string;mark?:'high'|'low'|'pass'|'miss';xp?:number}
-export interface StoryLine {key:string;voice:Voice;speakerId:string|null;name:string|null;text:string;tag:TagPart[]|null}
+export interface StoryLine {key:string;voice:Voice;speakerId:string|null;name:string|null;text:string;tag:TagPart[]|null;lead?:true}
 export interface StoryPage {key:string;voice:Voice;speakerId:string|null;name:string|null;text:string;tags:TagPart[][];readAloud?:true}
 type Cast=Pick<PublicSave,'party'|'enemies'>;
 
@@ -96,7 +96,7 @@ export function storyLines(logs:readonly GameLog[],cast:Cast,{rollTags=false,sho
   const voiced=l.speaker==='dm'&&l.source!=='rules'?cast.party.map(a=>({a,name:speakerLabel({speaker:a.id,source:'rules'},cast.party,cast.enemies)})).find(p=>unprefixed(text,p.name)!==null):undefined;
   if(voiced){lines.push({key:l.id,voice:'character',speakerId:voiced.a.id,name:voiced.name,text:unprefixed(text,voiced.name)!,tag});continue;}
   const character=l.speaker!=='dm'&&l.source!=='rules',name=character?speakerLabel(l,cast.party,cast.enemies):null;
-  lines.push({key:l.id,voice:character?'character':'narrator',speakerId:character?l.speaker:null,name,text:name?unprefixed(text,name)??text:text,tag});
+  lines.push({key:l.id,voice:character?'character':'narrator',speakerId:character?l.speaker:null,name,text:name?unprefixed(text,name)??text:text,tag,...(l.lead?{lead:true as const}:{})});
  }
  return lines;
 }
@@ -121,7 +121,7 @@ export function splitText(text:string,budget=PAGE_CHARS):string[]{
  * Lines as pages. Consecutive lines in the same voice and speaker share pages, except that a checked outcome ends its
  * passage, so the next line starts a page of its own. A tag sits on the page where its line ends, and a tag-only line joins the page before it.
  * Two XP-only tags on one page sum to one (`+125 XP`, #64 U4). `readAloud` keeps the first line (the room description) on its own
- * pages, marked for the boxed read-aloud treatment.
+ * pages, marked for the boxed read-aloud treatment. A lead line (a walk back into the room) is a passage of its own, so the room's recorded pages stay whole.
  */
 export function paginate(lines:readonly StoryLine[],{budget=PAGE_CHARS,readAloud=false}:{budget?:number;readAloud?:boolean}={}):StoryPage[]{
  type Passage={first:StoryLine;readAloud:boolean;closed:boolean;parts:{text:string;tag:TagPart[]|null}[]};
@@ -130,8 +130,8 @@ export function paginate(lines:readonly StoryLine[],{budget=PAGE_CHARS,readAloud
   const last=passages.at(-1);
   if(!line.text&&line.tag&&last){last.parts.push({text:'',tag:line.tag});return;}
   const boxed=readAloud&&i===0;
-  if(last&&!boxed&&!last.readAloud&&!last.closed&&last.first.voice===line.voice&&last.first.speakerId===line.speakerId){last.parts.push({text:line.text,tag:line.tag});last.closed=!!line.tag;}
-  else passages.push({first:line,readAloud:boxed,closed:!!line.tag,parts:[{text:line.text,tag:line.tag}]});
+  if(last&&!boxed&&!last.readAloud&&!last.closed&&!line.lead&&last.first.voice===line.voice&&last.first.speakerId===line.speakerId){last.parts.push({text:line.text,tag:line.tag});last.closed=!!line.tag;}
+  else passages.push({first:line,readAloud:boxed,closed:!!line.tag||!!line.lead,parts:[{text:line.text,tag:line.tag}]});
  });
  const pages:StoryPage[]=[];
  for(const p of passages){
