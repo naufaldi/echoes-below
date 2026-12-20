@@ -49,8 +49,8 @@ export function actionRows(actions:ActionOption[],party:Member[],{tend=false}:{t
 }
 /** A companion's reply waits until the question has been read (#96): the story box's last page, or a skip. */
 export const answersStory=(a:Pick<ActionOption,'id'>)=>a.id.startsWith('bond_reply:');
-/** NAU-477 (STORY_BIBLE A-7): arriving at the bell chamber (Vark's first warning) or past it to the freed seal (the page after the transfer or the brace handoff) holds every choice until that page is read or skipped. */
-export const guardsArrival=(before:Pick<PublicSave,'scene'>,after:Pick<PublicSave,'scene'|'mode'>)=>after.mode==='explore'&&after.scene.id!==before.scene.id&&(after.scene.id==='bell'||after.scene.id==='aftermath');
+/** Vark's warning, the seal handoff and the guards' missing order hold every choice until the arrival is read or skipped. */
+export const guardsArrival=(before:Pick<PublicSave,'scene'>,after:Pick<PublicSave,'scene'|'mode'>)=>after.mode==='explore'&&after.scene.id!==before.scene.id&&(after.scene.id==='bell'||after.scene.id==='aftermath'||after.scene.id==='depth-2');
 /** Whether a choice waits for the story box: everything on a guarded arrival, only replies on a companion's question. */
 export const waitsForPage=(a:Pick<ActionOption,'id'>,{reply,arrival}:{reply:boolean;arrival:boolean})=>arrival||reply&&answersStory(a);
 export type Verb='Look'|'Talk'|'Act'|'Move';
