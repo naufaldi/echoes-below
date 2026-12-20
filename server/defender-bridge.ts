@@ -18,9 +18,9 @@ const ASIDE:Record<string,Aside[]>={
 };
 /** Named people who can lead a room's resistance, and how each comes out of a lost fight. */
 const LEADERS:Record<string,string>={
- 'Archivist Sel':'Sel lowers his hands and sits back against the shelves, winded but awake. The contract still lies open, and he can still answer for it.',
- 'Council Marshal Rusk':'Rusk sets his blade down on the balcony stair, winded, and sends no one else forward.',
- 'Conductor Aras':'Aras sinks to his knees inside the cage of sound, spent but breathing. The song still holds him.',
+ 'Archivist Sel':'Sel stays down and lowers his hands, winded but awake. The contract still lies open, and he can still answer for it.',
+ 'Council Marshal Rusk':'Rusk stays down and lets his blade go, winded, and sends no one else forward.',
+ 'Conductor Aras':'Aras sinks down inside the cage of sound, spent but breathing. The song still holds him.',
 };
 /** Fork variants where the people you would fight have already lowered their weapons. */
 const LOWERED:Record<string,string>={'depth-2:ally':'They lowered their spears before you spoke. You would strike first.','choir-4:mercy':'Their weapons are already lowered. You would strike first.'};

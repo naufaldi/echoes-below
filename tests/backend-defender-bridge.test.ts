@@ -54,7 +54,7 @@ for(const campaign of ['classic','seventh-chime'] as const)for(const rules of ['
   assert.ok(won.s.flags['archive-7:defendersDefeated'],'the win still counts for the ledger');
   assert.doesNotMatch(won.fresh,/The defenders fall|defeated the defenders|consequential decision/);
   assert.doesNotMatch(won.fresh,DEATH);
-  if(sel)assert.ok(won.pages.some(p=>/Sel lowers his hands and sits back against the shelves, winded but awake\./.test(p)),won.fresh);
+  if(sel)assert.ok(won.pages.some(p=>/Sel stays down and lowers his hands, winded but awake\. The contract still lies open, and he can still answer for it\./.test(p)),won.fresh);
   else assert.ok(won.pages.some(p=>/^Three bound skeletons go still\. Archivist Sel is unhurt\./.test(p)),won.fresh);
   for(const choice of [0,1] as const){
    assert.ok(legalActions(won.s).some(a=>a.id===`exp_choice:${choice}`),`option ${choice} stays open after the win`);
@@ -70,7 +70,7 @@ for(const campaign of ['classic','seventh-chime'] as const)for(const rules of ['
   if(sel)assert.match(offer.label,/^Fight Conductor Aras\b/,offer.label);else assert.match(offer.description,/Conductor Aras is not part of the fight\./,offer.description);
   const won=fought(s);
   assert.doesNotMatch(won.fresh,DEATH);
-  if(sel)assert.ok(won.pages.some(p=>/Aras sinks to his knees inside the cage of sound, spent but breathing\. The song still holds him\./.test(p)),won.fresh);
+  if(sel)assert.ok(won.pages.some(p=>/Aras sinks down inside the cage of sound, spent but breathing\. The song still holds him\./.test(p)),won.fresh);
   else assert.ok(won.pages.some(p=>/Conductor Aras is unhurt\./.test(p)),won.fresh);
   const released=applyAction(won.s,'exp_choice:0',high);
   assert.ok(storyPages(publicSave(released)).some(p=>p.text.includes(OUTCOME['choir-7'][0])));
