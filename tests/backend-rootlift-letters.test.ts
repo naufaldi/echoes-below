@@ -46,6 +46,7 @@ test(`${campaign}, letters ${letters}, Tavin choice ${tavin}, departure ${depart
   assert.match(after,/refugees’ bundle/);
   assert.match(after,/envelope/);
   assert.match(after,/find no one/,'it is honest about letters with nobody to receive them');
+  assert.doesNotMatch(after,/each envelope|every envelope/,'it never claims every letter was handed over while some find no one');
   assert.match(after,/back up unopened|ride up unopened/);
  }else{
   assert.doesNotMatch(after,/bundle|untie/,'the party holds no bundle of letters');

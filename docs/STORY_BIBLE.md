@@ -231,7 +231,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Sap Reservoir | Valves in sequence or shatter | Mira / — | **Fourth stone**, taken whether the amber drains or breaks; a companion says so (NAU-487). Memories kept or lost. |
 | Warden's Table | Refuse in public or offer Ys a place | Oren / Mira | — |
 | Hanging Bridge | Relieve the guard or break the seal | Mira / Oren | — |
-| A Place Without Locks | Reunion meal or captives up first | Mira / Oren | Mira's "After finding him". After either departure a narrator page answers the Rootlift letters (NAU-492). Carried: each envelope reaches its captive, those for prisoners who went up earlier (the healer's patients or Tavin's column) follow them, and the ones that find no one go back unopened. Left above: the party sends up a list of every captive's name for the courier, and unclaimed letters go back to their writers. The courier stays unnamed and the Chime post plays no part. |
+| A Place Without Locks | Reunion meal or captives up first | Mira / Oren | Mira's "After finding him". After either departure a narrator page answers the Rootlift letters (NAU-492). Carried: captives claim the envelopes with their names, those for prisoners who went up earlier (the healer's patients or Tavin's column) follow them, and the ones that find no one go back unopened. Left above: the party sends up a list of every captive's name for the courier, and unclaimed letters go back to their writers. The courier stays unnamed and the Chime post plays no part. |
 
 **Hand-off:** "From deeper stone comes a choir with one voice missing." **Chime crossing IV:** Key Orchard (Jory, the surveyor's seal) or Switch House (Ren).
 

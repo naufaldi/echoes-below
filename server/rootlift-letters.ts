@@ -4,7 +4,7 @@ import type {Save} from './game.js';
 const LETTERS={
  carried:[
   'Before anyone eats, you untie the refugees’ bundle. Captives find their own names on the envelopes and read them at the table.',
-  'At the lift you untie the refugees’ bundle and press each envelope into the hands it was written for.',
+  'At the lift you untie the refugees’ bundle and call out the names. Captives step forward to take their letters.',
  ],
  carriedEarly:' Envelopes for the prisoners who already went up ride the lift after them.',
  unanswered:' A few envelopes find no one. They go back up unopened, so the people who wrote them hear the truth instead of nothing.',
