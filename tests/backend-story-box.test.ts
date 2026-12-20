@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {createSave,applyAction,publicSave,legalActions,type Save} from '../server/game.js';
 import {restoreCheckpoint} from '../server/restore-checkpoint.js';
 import {EXPEDITION} from '../shared/campaign.js';
+import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import type {GameLog,OutcomeCheck,PublicSave} from '../shared/types.js';
 import {PAGE_CHARS,checkTag,combatLines,paginate,splitText,storyLines,storyPages,tagText,type StoryLine} from '../client/story-pages.js';
 
@@ -153,6 +154,29 @@ test('NAU-466: the party hears Mira\'s search and Oren\'s promise once at the ca
  assert.deepEqual(arrived.logs.filter(l=>l.text.includes(brother)||l.text.includes(promise)).map(l=>[l.speaker,l.revision]),[['mira',1],['oren',1]],'the journal holds one pair');
  const played=applyAction(applyAction(make(),'checkin:mira',()=>10),'enter',()=>10),restored=view(restoreCheckpoint(JSON.stringify(played),{id:played.id}));
  assert.equal(said(restored,brother).length+said(restored,promise).length,0,'a restored checkpoint does not replay the opening');
+});
+test('NAU-489: before the Witness Vault names Tavin\'s mask, Mira has named him as her brother, without talks or the Ink Garden clue, in both campaigns',()=>{
+ const opening=['chime:pass','tracks:hero','enter','ledge','scrit-talk','scrit:supplies','scrit:captive','scrit:ward','persuade','prison','unlock','ledger','bell','negotiate','secure','continue_campaign'];
+ for(const campaign of ['classic','seventh-chime'] as const){
+  let s=createSave({name:'Wren',classId:'scout',raceId:'elf',appearanceId:'moss',backgroundId:'envoy',rulesVersion:CURATED_RULES_VERSION,...(campaign==='seventh-chime'?{campaign}:{})});
+  const read=[...storyPages(view(s),{readAloud:true})],go=(id:string,n=20)=>{s=applyAction(s,id,()=>n);read.push(...storyPages(view(s),{readAloud:true}));};
+  for(const id of opening)if(legalActions(s).some(a=>a.id===id))go(id);
+  while(s.sceneId!=='archive-5'){
+   const ids=legalActions(s).map(a=>a.id);
+   if(s.sceneId==='archive-2'&&ids.includes('exp_evidence'))go('exp_evidence',1);
+   else go(ids.find(id=>id.startsWith('exp_choice'))??ids.find(id=>id==='exp_next'||id==='chime:pass')!);
+  }
+  assert.ok(s.flags['archive-2:evidenceMissed']&&!Object.keys(s.flags).some(k=>k.endsWith(':talk')||k.startsWith('bond')),campaign);
+  const vault=read.findIndex(p=>p.text.includes('Tavin’s mask')),first=read.findIndex(p=>p.text.includes('Tavin'));
+  assert.ok(vault>0,campaign);
+  assert.ok(first<vault,`${campaign}: first named at the vault`);
+  assert.equal(read[first]!.name,'Mira',campaign);assert.match(read[first]!.text,/brother/,campaign);
+  assert.doesNotMatch(read[first]!.text,/alive|dead|lost|found|prison/i,campaign);
+ }
+ const chime=createSave({name:'Wren',classId:'scout',raceId:'elf',appearanceId:'moon',backgroundId:'delver',campaign:'seventh-chime'});
+ chime.logs.unshift({...make().logs[0]!,id:'old',text:'“My brother travelled with these caravans,” Mira says. “I would like to find more than his footprints.”'});
+ const arrived=applyAction(chime,'chime:pass',()=>20),said=arrived.logs.filter(l=>l.speaker==='mira'&&l.text.includes('My brother'));
+ assert.equal(said.length,1,'an older Chime save keeps one cart line');assert.match(said[0]!.text,/Tavin/);
 });
 test('attack tags name the AC, the damage and a critical; combat lines carry the prose',()=>{
  const cast=view(make()),check:OutcomeCheck={kind:'attack',actorId:'mira',targetId:'x',skill:'attack',sides:20,natural:20,modifier:5,total:25,dc:13,success:true,critical:true};
