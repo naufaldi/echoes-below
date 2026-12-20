@@ -9,6 +9,7 @@ import {reserve} from '../hosted/ai.js';
 import {buildApp} from '../server/app.js';
 import {narrationEntries} from '../client/session.js';
 import type {PublicSave} from '../shared/types.js';
+import {runProfile} from '../scripts/playstyle-profiles.js';
 class DB implements Database{
  sql=new DatabaseSync(':memory:');constructor(){for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())this.sql.exec(readFileSync('drizzle/'+file,'utf8'));}
  prepare(query:string):Statement{let values:unknown[]=[];const self=this;return {bind(...args){values=args;return this;},async first<T>(){return (self.sql.prepare(query).get(...values as never[])??null) as T|null;},async all<T>(){return{results:self.sql.prepare(query).all(...values as never[]) as T[]};},async run(){const result=self.sql.prepare(query).run(...values as never[]);return{meta:{changes:Number(result.changes)}};}};}
@@ -141,4 +142,18 @@ test('dialogue routes read the requesting owner once before reading or writing h
  for(const [path,body] of [[`/api/saves/${save.id}/dialogue/local`,{speaker:'mira',text:'Hello',reply:'Stay close.'}],[`/api/saves/${save.id}/dialogues`,undefined],[`/api/saves/${save.id}/dialogue?speaker=mira`,undefined]] as const){reads=0;assert.equal((await a.request(path,body)).status,200);assert.equal(reads,1);reads=0;const denied=await b.request(path,body);assert.equal(denied.status,404);assert.equal(denied.data.error,'NOT_FOUND');assert.equal(reads,1);}
  reads=0;assert.equal((await b.request(`/api/saves/${save.id}/dialogue`,{speaker:'mira',text:'Hello'})).status,404);assert.equal(reads,1);assert.equal(db.sql.prepare('SELECT count(*) AS n FROM dialogues').get()!.n,1);
  }finally{db.sql.close();}
+});
+test('hosted journal pages belong to their save and owner only (NAU-517)',async t=>{
+ const db=new DB();t.after(()=>db.sql.close());
+ const a=await client(db),b=await client(db);await a.request('/api/session');await b.request('/api/session');
+ const mine=(await a.request('/api/saves',input)).data as PublicSave,theirs=(await b.request('/api/saves',{...input,name:'Bryn'})).data as PublicSave;
+ const long=runProfile('diplomatic','echo-v1').save;long.id=mine.id;
+ db.sql.prepare('UPDATE saves SET body=?,revision=? WHERE id=?').run(JSON.stringify(long),long.revision,mine.id);
+ const journal=await a.request('/api/saves/'+mine.id+'/journal');
+ assert.equal(journal.status,200);assert.equal(journal.data.missing,false);
+ assert.equal(journal.data.pages[0].speaker,'mira');assert.match(journal.data.pages[0].text,/His name is Tavin/);
+ assert.ok(!('journal' in (await a.request('/api/saves/'+mine.id)).data),'the save itself still travels without its earlier pages');
+ assert.equal((await b.request('/api/saves/'+mine.id+'/journal')).status,404,'another owner cannot read these pages');
+ const other=await b.request('/api/saves/'+theirs.id+'/journal');
+ assert.equal(other.status,200);assert.deepEqual(other.data,{pages:[],missing:false,revision:theirs.revision},'a short adventure has no earlier pages of anyone else');
 });

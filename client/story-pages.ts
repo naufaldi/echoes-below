@@ -1,4 +1,4 @@
-import type {Actor,GameLog,OutcomeCheck,PublicSave,Roll} from '../shared/types.js';
+import type {Actor,GameLog,JournalPages,OutcomeCheck,PublicSave,Roll} from '../shared/types.js';
 import {speakerLabel} from '../shared/speaker-label.js';
 import {narrationEntries} from './session.js';
 import {readingPause,type ReadingPause} from './reading-settings.js';
@@ -99,6 +99,24 @@ export function storyLines(logs:readonly GameLog[],cast:Cast,{rollTags=false,sho
   lines.push({key:l.id,voice:character?'character':'narrator',speakerId:character?l.speaker:null,name,text:name?unprefixed(text,name)??text:text,tag,...(l.lead?{lead:true as const}:{})});
  }
  return lines;
+}
+
+export type BacklogLine=StoryLine&{battle?:true};
+/**
+ * The journal backlog (#60), oldest first: pages that left the save's live window (NAU-517), then its live lines, read as one story so a check
+ * and its consequence on either side of the window still make one entry. A fight kept in brief is its room and exchange count, never retold,
+ * and always stands alone; any other tag-only line (XP reported on its own) joins the line before it. Pages read for another revision of the
+ * save (another window moved on) are left out rather than mixed with this window's lines.
+ */
+export function backlogLines(save:PublicSave,earlier?:JournalPages|null):BacklogLine[]{
+ const pages=earlier&&earlier.revision===save.revision?earlier.pages:[];
+ const lines:BacklogLine[]=[];let run:GameLog[]=[];
+ const flush=()=>{lines.push(...storyLines(run,save,{rollTags:true}));run=[];};
+ pages.forEach((p,i)=>{const key='earlier-'+i;
+  if('battle' in p){flush();lines.push({key,voice:'narrator',speakerId:null,name:null,text:'',tag:[{text:'Battle'},{text:p.battle.title},{text:`${p.battle.exchanges} ${p.battle.exchanges===1?'exchange':'exchanges'}`}],battle:true});}
+  else run.push({...p,id:key,revision:0,rolls:p.rolls??[]});});
+ run.push(...save.logs);flush();
+ return lines.reduce<BacklogLine[]>((all,l)=>{const prev=all.at(-1);if(!l.text&&!l.battle&&prev&&!prev.battle){all[all.length-1]={...prev,tag:[...(prev.tag??[]),...(l.tag??[])]};return all;}all.push(l);return all;},[]);
 }
 
 /** Sentences, each kept whole when it fits; a sentence longer than a page breaks between words. */

@@ -72,6 +72,10 @@ export interface GameLog {
   source: "authored" | "rules" | "ai";
   rolls: Roll[];
 }
+/** NAU-517: a line that left the save's live window, kept for the journal as it was written. A fight's blow-by-blow is kept only as its room and number of exchanges. */
+export type JournalPage = (Omit<GameLog,"id"|"revision"|"rolls"|"animation"|"actionKind">&{rolls?:Roll[]})|{battle:{title:string;exchanges:number}};
+/** `missing`: the oldest pages of this journal were not kept (a save from before NAU-517, or past the page limit). `revision`: the save revision these pages belong with. */
+export interface JournalPages {pages:JournalPage[];missing:boolean;revision:number}
 export interface PresentationFrame {
   tactical?: import("./tactical-state.js").TacticalState;
   mode?: Mode;

@@ -3,7 +3,7 @@ import {creation} from '../shared/character-creation.js';
 import {commandSchema,speakerSchema} from '../shared/api-schemas.js';
 import {z} from 'zod';
 import {ADVENTURE_LIMIT,Store,hash,type Database} from './db.js';
-import {applyAction,createSave,GameError,legalActions,log,publicSave,adventureTitle,wantsCompanionPlans,type Save} from '../server/game.js';
+import {applyAction,createSave,GameError,journalPages,legalActions,log,publicSave,adventureTitle,wantsCompanionPlans,type Save} from '../server/game.js';
 import {cryptoDice} from '../server/rules.js';
 import {restoreCheckpoint} from '../server/restore-checkpoint.js';
 import {dialogue,plans,provider,structured,type AIEnv} from './ai.js';
@@ -42,6 +42,7 @@ export default {async fetch(request:Request,env:Env):Promise<Response>{
   const match=path.match(/^\/api\/saves\/([^/]+)(?:\/(.*))?$/);
   if(match){const id=uuid.parse(match[1]),suffix=match[2];if(suffix==='actions'&&request.method==='POST')return json(await execute(env,store,id,body));const save=await store.read(id);
    if(!suffix&&request.method==='GET')return json(publicSave(save));
+   if(suffix==='journal'&&request.method==='GET')return json(journalPages(save));
    if(suffix==='dialogue'&&request.method==='POST'){const b=say.parse(body);return json(await dialogue(env,store,save,b.speaker,b.text));}
    if(suffix==='dialogue/local'&&request.method==='POST'){const b=say.extend({reply:z.string().trim().min(1).max(1200)}).parse(body);return json(await store.dialogue(id,b.speaker,b.text,b.reply));}
    if((suffix==='dialogues'||suffix==='dialogue')&&request.method==='GET'){const history=await store.history(id);const speaker=url.searchParams.get('speaker');return json({history:suffix==='dialogue'&&speaker?history.filter(h=>h.speaker===speakerSchema.parse(speaker)):history});}

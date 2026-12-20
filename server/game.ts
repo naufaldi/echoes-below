@@ -41,7 +41,7 @@ import {refectoryAfter} from "./refectory-rule.js";
 import {EXPEDITION,expeditionRoom,expeditionScene} from"../shared/campaign.js";
 import {outcomeCheck,attackProse,trapProse,type Outcome} from'./outcome.js';
 import {randomUUID} from"node:crypto";
-import type {Actor,ActionOption,CreateSaveRequest,PublicCheck,GameLog,PublicSave,Scene,SceneId,Roll,} from"../shared/types.js";
+import type {Actor,ActionOption,CreateSaveRequest,PublicCheck,GameLog,JournalPage,JournalPages,PublicSave,Scene,SceneId,Roll,} from"../shared/types.js";
 import {attackRoll,damageRoll,distance,rollD20,type Dice,} from"./rules.js";
 export class GameError extends Error{
  constructor(public status:number,public code:string,message:string,){ super(message); }
@@ -55,6 +55,8 @@ export interface Save extends Omit<PublicSave,"scene"|"actions"|"checkpoints">{
  checkpointIds:{id:string;label:string}[];
  campaignId?:string;
  plans?:Record<string,string>;
+ /** NAU-517: lines past the live window, oldest first, and the fight lines (with their room) still inside it. Absent on saves made before pages were kept. */
+ journal?:{pages:JournalPage[];fight:[string,SceneId][];missing?:true};
 }
 function stamp(s:Save):Save{ s.revision++; s.updatedAt=new Date().toISOString(); return s; }
 export function resolveOffered(original:Save,id:string,offered:(s:Save)=>ActionOption[],code:string,message:string,apply:(s:Save)=>void):Save{ if(!offered(original).some(a=>a.id===id))throw new GameError(422,code,message); const s=structuredClone(original); s.presentation=[]; apply(s); return stamp(s); }
@@ -142,9 +144,21 @@ export function log(s:Save,text:string,speaker="dm",rolls:Roll[]=[],source:GameL
 }
 /** Writes a line to the history and story box without a playback step. A room's description establishes it once on arrival; it is never an action, whatever its wording (NAU-478). */
 function record(s:Save,text:string,speaker:string,rolls:Roll[],source:GameLog["source"],animation?:GameLog["animation"],actionKind?:GameLog["actionKind"],outcome?:Outcome,extra:Pick<GameLog,"levelUp"|"xp"|"questAward"|"lead">={},){
- s.logs.push({id:randomUUID(),revision:s.revision+1,speaker,...(animation?{animation}:{}),...(actionKind?{actionKind}:{}),speakerName:speakerLabel({speaker,source},s.party,s.enemies),text,source,rolls,...(outcome?.prose?{prose:outcome.prose}:{}),...(outcome?.check?{check:outcome.check}:{}),...extra,});
- if(s.logs.length>250)s.logs.shift();
+ const journal=s.journal??={pages:[],fight:[],...(s.logs.length>=LOG_WINDOW?{missing:true as const}:{})},id=randomUUID();
+ s.logs.push({id,revision:s.revision+1,speaker,...(animation?{animation}:{}),...(actionKind?{actionKind}:{}),speakerName:speakerLabel({speaker,source},s.party,s.enemies),text,source,rolls,...(outcome?.prose?{prose:outcome.prose}:{}),...(outcome?.check?{check:outcome.check}:{}),...extra,});
+ if(source!=="authored"&&!extra.xp&&!extra.levelUp&&!extra.lead&&!extra.questAward&&(s.mode==="combat"||outcome?.check?.kind==="attack"))journal.fight.push([id,s.sceneId]);
+ if(s.logs.length>LOG_WINDOW)keepPage(journal,s.logs.shift()!);
 }
+const LOG_WINDOW=250,JOURNAL_PAGES=1500;
+/** A line leaving the live window becomes a journal page. Consecutive fight lines from one room fold into a single battle record; nothing is rewritten. */
+function keepPage(journal:NonNullable<Save["journal"]>,line:GameLog){
+ const at=journal.fight.findIndex(([id])=>id===line.id);
+ if(at>=0){const title=sceneTitle(journal.fight.splice(at,1)[0]![1]),last=journal.pages.at(-1);if(last&&"battle" in last&&last.battle.title===title)last.battle.exchanges++;else journal.pages.push({battle:{title,exchanges:1}});}
+ else{const {id:_id,revision:_revision,rolls,animation:_animation,actionKind:_actionKind,...kept}=line;journal.pages.push(rolls.length?{...kept,rolls}:kept);}
+ if(journal.pages.length>JOURNAL_PAGES){journal.pages.splice(0,journal.pages.length-JOURNAL_PAGES);journal.missing=true;}
+}
+/** The journal's earlier pages for this save only. A save from before pages were kept, whose window is already full, says its oldest pages are gone. */
+export function journalPages(s:Save):JournalPages{return {pages:s.journal?.pages??[],missing:s.journal?!!s.journal.missing:s.logs.length>=LOG_WINDOW,revision:s.revision};}
 /** Plays the newest log line as a playback step. */
 function present(s:Save,speaker:string,anchor?:[number,number]){
  if(!s.presentation)return;
@@ -163,7 +177,7 @@ const promisedNow=(s:Save)=>s.revision>0&&s.logs.some(l=>l.revision===s.revision
 export function createSave(input:CreateSaveRequest):Save{
  const now=new Date().toISOString();
  const s:Save={id:randomUUID(),name:input.name,revision:0,xp:0,level:1,schemaVersion:1,rulesVersion:"echo-v1",contentVersion:"briarwatch-1",mode:"explore",sceneId:"approach",party:[actor("hero",input.name,input.classId,input.backgroundId,input.appearanceId,),actor("mira","Mira",input.companions?.mira.classId??"scout","survivor",input.companions?.mira.appearanceId??"moss"),actor("oren","Oren",
-  input.companions?.oren.classId??"guardian","envoy",input.companions?.oren.appearanceId??"ember"),],enemies:[],logs:[],facts:[],relationships:{mira:0,oren:0},ticks:0,turn:null,turnIndex:0,inventory:{guardKey:false,ledger:false,seal:false},ending:null,flags:{},attempts:[],checkpointIds:[],createdAt:now,updatedAt:now,};
+  input.companions?.oren.classId??"guardian","envoy",input.companions?.oren.appearanceId??"ember"),],enemies:[],logs:[],journal:{pages:[],fight:[]},facts:[],relationships:{mira:0,oren:0},ticks:0,turn:null,turnIndex:0,inventory:{guardKey:false,ledger:false,seal:false},ending:null,flags:{},attempts:[],checkpointIds:[],createdAt:now,updatedAt:now,};
  if(input.campaign!=='seventh-chime')partyPromises(s);
  s.party[0]!.raceId=input.raceId??"human";
  s.party[1]!.raceId=input.companions?.mira.raceId??"elf";
@@ -385,7 +399,7 @@ function movementAnchors(s:Save):[string,[number,number],string][]{
  return entries;
 }
 export function publicSave(s:Save):PublicSave{
- const{flags,attempts,sceneId,turnIndex,checkpointIds,plans,campaignId,chime,...visible}=s;
+ const{flags,attempts,sceneId,turnIndex,checkpointIds,plans,campaignId,chime,journal:_journal,...visible}=s;
  const scene=structuredClone(baseScenes[sceneId]);
  projectFork(s,scene);
  scene.description=rootliftArrival(s,sceneId)??scene.description;
