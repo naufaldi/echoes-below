@@ -16,6 +16,8 @@ const stops={
  junction:{at:'roots-4',chapter:4,title:'The three doors',entry:'Follow the post bird into the roots'},
  observatory:{at:'depth-4',chapter:6,title:'The night post',entry:'Climb to the postal observatory'}
 } as const;
+/** Back from the post, after the room's decision: never the room's first page again. */
+const back:Record<PostStop,string>={roost:'You come back down from the pigeon loft.',junction:'You leave the three doors and follow the roots back to the survey camp.',observatory:'You climb back down from the postal observatory.'};
 const stopAt=(s:Save):PostStop|undefined=>s.sceneId==='archive-5'?'roost':s.sceneId==='roots-4'?'junction':s.sceneId==='depth-4'?'observatory':undefined;
 const mark:Record<Recipient,PostalMark>={mira:'wing',oren:'hand',home:'key'};
 const origin={
@@ -141,12 +143,12 @@ export function projectLetter(s:Save,scene:Scene,j:Journey){
 }
 
 /** Only called with an offered action. Opening and backing out never consumes a chance. */
-export function deliverLetter(s:Save,action:ActionOption,readRoom:(s:Save)=>string){
+export function deliverLetter(s:Save,action:ActionOption){
  const key=action.id.split(':')[2],stop=stopAt(s)!,p=s.chime!.post??={};
  if(key==='open'){p.stage='mail';return;}
  if(key==='later'||key==='return'){
   delete p.stage;
-  if(key==='return')log(s,readRoom(s),'dm',[],'authored');
+  log(s,(key==='later'?'Nell tucks the post back into her satchel for now. ':'')+back[stop],'dm',[],'authored');
   return;
  }
  if(stop==='roost')p.recipient=key as Recipient;

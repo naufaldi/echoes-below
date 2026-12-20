@@ -187,13 +187,15 @@ export function resolveChime(original:Save,id:string,dice:Dice,readRoom:(s:Save)
  return resolveOffered(original,id,()=>offered,'CHIME_UNAVAILABLE','That road is no longer open.',s=>{
   const c=s.chime!,cur=c.current,[,verb,arg]=id.split(':');
   if(verb==='meet'){if(s.sceneId===CROSSINGS[0].at)c.camp=true;answerGuest(s,arg,readRoom);}
-  else if(verb==='mail')deliverLetter(s,action,readRoom);
+  else if(verb==='mail')deliverLetter(s,action);
   else if(verb==='go'){
    const site=arg as ChimeSite;c.current={site,stage:'site'};
    log(s,SITES[site].scene,'dm',[],'authored');log(s,SITES[site].quote,SITES[site].witness,[],'authored');
   }else if(verb==='return'||verb==='pass'){
    c.visits.push(cur?.stage==='result'?{site:cur.site,guide:cur.guide,result:cur.result}:null);
    delete c.current;
+   // Crossing I has its own departure (FIRST_ROAD). Later stops walk back before the room is read for the first time.
+   if(cur?.stage==='result'&&c.visits.length>1)log(s,'You leave '+SITES[cur.site].title.replace(/^The /,'the ')+' and walk back to the main road.','dm',[],'authored',undefined,undefined,undefined,{lead:true});
    const sent=c.visits.length===6&&c.visits.some(Boolean);if(sent)c.sent=s.revision+1;
    log(s,(sent?PLEA+' ':'')+readRoom(s),'dm',[],'authored');
    const furnace=furnaceArrival(s);if(furnace)log(s,furnace,'dm',[],'authored');

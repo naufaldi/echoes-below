@@ -150,7 +150,10 @@ export function answerGuest(s:Save,key:string,readRoom:(s:Save)=>string){
  if(key==='open'){c.meeting='question';return;}
  if(key==='leave'||key==='return'){
   delete c.meeting;
-  if(key==='return')log(s,readRoom(s),'dm',[],'authored');
+  // The camp has its own short page; elsewhere the room was read on arrival and its decision still waits.
+  if(s.sceneId==='approach'){if(key==='return')log(s,readRoom(s),'dm',[],'authored');return;}
+  const who=g.name.replace(/^The /,'the ');
+  log(s,(key==='return'?'You leave '+who+' with your answer.':'You step away from '+who+' for now.')+' The decision here still waits for you.','dm',[],'authored');
   return;
  }
  const p={at:s.sceneId,topic:key as Topic};(c.promises??=[]).push(p);c.meeting='reply';

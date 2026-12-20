@@ -7,6 +7,8 @@ export function narrationEntries(save:PublicSave) {
   const logs=save.logs.filter((l,i)=>!(i<2&&l.revision===1&&l.source==='authored'&&l.speaker===(i===0?'mira':'oren')));
   const current=logs.filter(l=>l.revision===save.revision&&l.source!=='ai');
   let entry=-1;current.forEach((l,i)=>{if(l.speaker==='dm'&&l.source==='authored'&&l.text===save.scene.description)entry=i;});
+  // A walk back from a detour leads into the room description, so it stays in front of it.
+  while(entry>0&&current[entry-1]!.lead)entry--;
   // Reward and level-up records must not push the action's narrative out.
   // The passage scrolls, so retain this committed revision in its original order.
   return entry>=0?current.slice(entry):current;
