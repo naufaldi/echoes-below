@@ -35,7 +35,8 @@ function walk(campaign:Campaign,choice:0|1){
  }
  return {entry,outcome,clue};
 }
-const taken=(text:string,ordinal:string)=>new RegExp(`\\b${ordinal} stone\\b`,'i').test(text);
+/** The party is handed or takes that stone in the same sentence: surrendered, handed over, traded for, lifted or pulled free. */
+const taken=(text:string,ordinal:string)=>new RegExp(`\\b(surrender|hand|trade|lift|pull)\\w*\\b[^.]*\\b${ordinal} stone\\b`,'i').test(text);
 const runs=(['classic','seventh-chime'] as const).flatMap(campaign=>([0,1] as const).map(choice=>({campaign,choice,seen:walk(campaign,choice)})));
 
 for(const {campaign,choice,seen} of runs)test(`NAU-487: ${campaign}, option ${choice} in every room, the party takes stones two to five and the door counts them without the pack`,()=>{
