@@ -16,7 +16,7 @@ const rooms:Record<string,[string,string]>={
  'archive-8':['Recovered names','Choose who should hear the names first.'],
  'market-1':['Water tally','Get the people in the queue through the market gate.'],
  'market-2':['Cracked lamp','Decide whose light the glassblower should mend first.'],
- 'market-3':['Old insignia','Find out who put a soldier’s service up for auction.'],
+ 'market-3':['Old insignia','Decide whether to break the soldier’s binding or buy his service record as proof.'],
  'market-4':['Well water','Give the market clean water before the guilds come to blows.'],
  'market-5':['Stage directions','Choose which version of Briarwatch the crowd will take home.'],
  'market-6':['Heat gauge','Stop the furnace from drawing strength from prisoners.'],
@@ -51,18 +51,22 @@ const rooms:Record<string,[string,string]>={
 export const evidenceX=-3.3;
 /** NAU-525: the seal stayed at the relay, so only people cross the black water. */
 const AT_RELAY:Record<string,string>={'archive-1':'Get three people across the black water.'};
-export function roomHeading(s:Save):[string,string]|undefined{const heading=s.chime?rooms[s.sceneId]:undefined,relay=heading&&sealAtRelay(s)?AT_RELAY[s.sceneId]:undefined;return heading&&relay?[heading[0],relay]:heading;}
+const aim=(s:Save):[string,string]|undefined=>{const heading=rooms[s.sceneId],relay=heading&&sealAtRelay(s)?AT_RELAY[s.sceneId]:undefined;return heading&&relay?[heading[0],relay]:heading;};
+/** The Chime names the evidence after what is seen; both campaigns share each room's question (NAU-516). */
+export function roomHeading(s:Save){return s.chime?aim(s):undefined;}
 export function projectObjective(s:Save,scene:Scene){
- const heading=roomHeading(s);if(!heading||s.mode!=='explore')return;
+ const heading=aim(s);if(!heading)return;
  const [object,question]=heading,here=s.sceneId,resolved=s.flags[here+':resolved'];
- const clue=scene.entities.find(e=>e.id==='evidence');
+ if(s.mode==='combat'&&!resolved){scene.objective=question;return;}
+ if(s.mode!=='explore')return;
+ const clue=s.chime?scene.entities.find(e=>e.id==='evidence'):undefined;
  if(clue){clue.position[0]=evidenceX;clue.name=s.flags[here+':evidence']?'Studied · '+object:object;}
- if(s.flags[here+':supplies']){
+ if(s.chime&&s.flags[here+':supplies']){
   const cache=scene.entities.find(e=>e.id==='supplies');if(cache)cache.name='Empty chest';
  }
  if(!resolved){scene.objective=question;return;}
  const i=EXPEDITION.findIndex(r=>r.id===here),next=EXPEDITION[i+1];
  if(offeredLetter(s))scene.objective='Nell has a letter here. Collect it before you leave.';
  else if(!next)scene.objective='Walk out into the morning.';
- else scene.objective=next.chapter===EXPEDITION[i].chapter?'Take the road to '+next.title.replace(/^The /,'the ')+'.':'Make camp or set out for the next chapter.';
+ else scene.objective=next.chapter===EXPEDITION[i].chapter?'Take the road to '+next.title.replace(/^The /,'the ')+'.':s.flags[here+':rest']?'Set out for the next chapter.':'Make camp or set out for the next chapter.';
 }
