@@ -33,6 +33,7 @@ import {stallTrail,lampHandoff,firstGroupUp,rootliftArrival,lastCageUp} from "./
 import {lettersPayoff} from "./rootlift-letters.js";
 import {furnaceArrival} from "./furnace-trail.js";
 import {testimonyAfter,theatreReading} from "./witness-testimony.js";
+import {refectoryAfter} from "./refectory-rule.js";
 import {EXPEDITION,expeditionRoom,expeditionScene} from"../shared/campaign.js";
 import {outcomeCheck,attackProse,trapProse,type Outcome} from'./outcome.js';
 import {randomUUID} from"node:crypto";
@@ -891,6 +892,8 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const up=firstGroupUp(s,prefix,choice)??lastCageUp(s,prefix,choice);if(up)log(s,up,'dm',[],'authored');
     // NAU-491: what the witnesses left, after the recorded outcome and any stone handoff.
     const testimony=testimonyAfter(s,prefix,choice);if(testimony)log(s,testimony,'dm',[],'authored');
+    // NAU-495: the stones stay still whichever way the refectory's rule was set aside, after the recorded outcome.
+    const refectory=refectoryAfter(prefix,choice);if(refectory)log(s,refectory,'dm',[],'authored');
    }else{
     const r=damageRoll(dice,6,0,'Setback');
     const before=roller.hp;roller.hp=Math.max(1,roller.hp-r.total);const lost=before-roller.hp;
