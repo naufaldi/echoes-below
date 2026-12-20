@@ -38,7 +38,7 @@ for(const [route,watch,chime] of [
  }
  if(!peace)assert.match(recap,/Vark.*breathing/);
  assert.match(testimony,watch==='ally'?/cookfire/:/shield wall/);
- assert.match(testimony,/Vark was alive when we left/);
+ assert.match(testimony,/We left Vark alive/);
  assert.match(testimony,peace?/helped us/:/fought/);
  assert.equal(testimony.includes('refused'),route==='refusal');
  assert.doesNotMatch(testimony,/Briarwatch|promise/);

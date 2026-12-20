@@ -102,6 +102,9 @@ export function companionTrust(s:Save):Record<Companion,number>{
  return {mira:Math.max(s.relationships.mira,l.mira+answered('mira')),oren:Math.max(s.relationships.oren,l.oren+answered('oren'))};
 }
 const scritAlly=(l:PlaystyleLedger)=>l.scrit==='guardian'||l.scrit==='friend';
+export const watchArrival=(s:Save)=>scritAlly(playstyleLedger(s,'depth-2'))
+ ?'“The runner brought news,” a guard says. “Our orders were to guard the seal. The order to go home never came.”'
+ :'A voice comes from behind a shield. “We were told to guard the seal. The order to go home never came. Who sent you?”';
 const axisVariant=(axis:Axis,l:PlaystyleLedger):ForkVariant=>axis==='stance'?l.stance:axis==='companion'?l.companion:scritAlly(l)?'ally':'wary';
 
 /** One ledger-driven room per chapter. Choice indices keep their original meaning, so CHOICE_TRUST, XP and cross-room consequences are unchanged. */
