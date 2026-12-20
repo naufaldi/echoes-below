@@ -33,6 +33,8 @@ test('NAU-508 a silent vow after only proof or losses names no one, and the whol
  }
  const one=silent(travel(input,{plan:'proof',side:0,stops:[{side:1,plan:'people'},'pass','pass','pass','pass','pass']}));
  assert.equal(one.paragraphs.at(-1),LEAD+' Nell keeps a list of everyone you saw go free: Corin. Everyone else on the Row is still looking for a way out.');
+ const cage=silent(travel(input,{plan:'proof',side:0,stops:['pass','pass','pass',{side:1,plan:'people'},'pass','pass']}));
+ assert.equal(cage.paragraphs.at(-1),LEAD+' Nell keeps a list of everyone you saw go free: Lieutenant Ren and the evacuees from the cage. Everyone else on the Row is still looking for a way out.','the Switch House rescue frees the whole cage, not only Ren');
 });
 
 test('NAU-508 sent ballots that the silence leaves uncounted are named; a run that never sent them is not',()=>{
