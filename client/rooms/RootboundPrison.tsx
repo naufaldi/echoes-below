@@ -505,8 +505,8 @@ function PrisonCompany({save}:RoomProps){
    <Player who="apprentice" at={[3.212,0,-2.884]} yaw={-2.328}/>
   </>;
   case 'roots-8':return <>
-   <Player who="tavin" at={[-.457,0,-2.764]} yaw={.462} talk/>
    {!settled&&<>
+    <Player who="tavin" at={[-.457,0,-2.764]} yaw={.462} talk/>
     <Player who="baker" at={[-2.745,0,-4.556]} yaw={1.188}/>
     <Player who="apprentice" at={[2.742,0,-4.374]} yaw={-.737}/>
     <Player who="child" at={[1.739,0,-5.295]} yaw={-.695}/>
