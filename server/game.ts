@@ -652,8 +652,7 @@ export function finishCheck(s:Save){
   });
   if(expeditionRoom(s.sceneId)){
    s.flags[`${s.sceneId}:defendersDefeated`]=true;
-   fact(s,`victory:${s.sceneId}`,`At ${baseScenes[s.sceneId].title}, the party defeated the defenders. The room’s consequential decision remains with the party.`);
-   log(s,fightAftermath(s,s.sceneId,s.enemies),'dm',[],'authored');
+   fact(s,`victory:${s.sceneId}`,fightAftermath(s,s.sceneId,s.enemies));
   }else if(s.sceneId==="cookfire"){
    s.flags.passage=true;
    s.flags.guardsDefeated=true;
