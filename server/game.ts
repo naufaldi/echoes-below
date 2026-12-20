@@ -21,7 +21,7 @@ import {logisticsFor,logisticsActions,applyLogistics,grantLogisticsLoot} from'./
 import {makeCharacter,restoreClassResources,classResources} from'../shared/curated-rules.js';
 import {projectTactical,initializeTactical,startTacticalCombat,tacticalActions,applyTactical,tacticalProposal} from'./tactical.js';
 import {CAMPAIGN_CONSEQUENCES,availableConsequences,campaignEffects} from'./campaign-consequences.js';
-import {playedRoom,projectFork,endingText,shownEnding,campaignRecap,companionTrust,lostBoat,CHOICE_TRUST} from'./playstyle.js';
+import {playedRoom,projectFork,relayEntryText,endingText,shownEnding,campaignRecap,companionTrust,lostBoat,CHOICE_TRUST} from'./playstyle.js';
 import {evidenceX,projectObjective,roomHeading} from './room-objectives.js';
 import {meetingActions,placeGuest,roomGuest} from './chime-guests.js';
 import {offeredLetter} from './chime-post.js';
@@ -452,7 +452,10 @@ export function publicSave(s:Save):PublicSave{
  if(sceneId==='archive-8'&&s.mode==='explore'&&!scene.entities.some(e=>e.id==='ally:ferry-return'||e.id==='side:ferry-return')){
   scene.entities.push({id:'archive-boatman',name:'The ferryman',kind:'npc',modelClassId:'scout',position:[-1.815,3.692],description:boatless?'He stands by the last post with an oar and no boat, listening to the stone.':'He holds the boat steady by the last post, listening to the stone.'});
  }
- return{...structuredClone(visible),ending:shownEnding(s),relationships:companionTrust(s),tacticalProposal:tacticalProposal(s),...(s.tactical?{logistics:structuredClone(logisticsFor(s)),quests:questProgress(s)}:{}),scene,...(journey?{journey}:{}),...(recap?{recap}:{}),...(chapters?.length?{chapterRecaps:chapters}:{}),actions:legalActions(s),checkpoints:checkpointIds,};
+ const view:PublicSave={...structuredClone(visible),ending:shownEnding(s),relationships:companionTrust(s),tacticalProposal:tacticalProposal(s),...(s.tactical?{logistics:structuredClone(logisticsFor(s)),quests:questProgress(s)}:{}),scene,...(journey?{journey}:{}),...(recap?{recap}:{}),...(chapters?.length?{chapterRecaps:chapters}:{}),actions:legalActions(s),checkpoints:checkpointIds,};
+ // NAU-525: a save that entered this room before NAU-470 was settled logged the old words; its current entry reads the relay text, so the story box still opens on the room. Earlier history keeps what was read.
+ for(const l of view.logs)if(l.revision===s.revision&&l.speaker==='dm'&&l.source==='authored'){const now=relayEntryText(s,sceneId,l.text);if(now)l.text=now;}
+ return view;
 }
 export function fact(s:Save,id:string,text:string){
  if(!s.facts.some((x)=>x.id===id)){

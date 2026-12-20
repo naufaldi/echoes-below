@@ -89,3 +89,28 @@ test('NAU-525 with NAU-488: when the ferryman lost his boat, the landing still p
  assert.ok(mira>boat,'Mira speaks after the landing and the lost boat');
  for(const page of pages.filter(p=>p.voice==='narrator'&&/sky painted on wet stone|warm air smells/.test(p.text)))assert.ok(await voiced(page),`the landing keeps its recording: ${page.text}`);
 });
+test('NAU-525: an Entrust save that entered the Sluice, the door or the Heart before this change still opens on the room, in the relay words',async()=>{
+ const {opensWithDescription}=await import('../client/story-pages.js');
+ /** The room entry as main logged it for an entrusted seal before NAU-525. */
+ const OLD:Record<string,string>={
+  'archive-1':'Black water laps at the steps below Briarwatch. Word has come down from the relay that your party chose talk over steel wherever it could. The ferryman has already loosened his chain and holds a lantern high for you. The seal still makes his boat list.',
+  'choir-8':'Five stones answer one another and the final key fits. The choir offers supplies for a descent none of them has dared to make.',
+  'depth-7':'All six stones surround a hollow where the hungry force pushes against the world. The refuge built to outlast one war still offers safety in exchange for a new keeper, though the complete circuit is ready.',
+ };
+ let s=createSave({name:'Seal keeper',classId:'guardian',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'echo-v1'});
+ const take=(id:string)=>{s=JSON.parse(JSON.stringify(applyAction(s,id,certain)));};
+ for(const id of ['enter','ledge','offer','prison','unlock','ledger','bell','negotiate','entrust','continue_campaign'])take(id);
+ for(const room of EXPEDITION){
+  if(OLD[room.id]){
+   const old:Save=JSON.parse(JSON.stringify(s)),entry=old.logs.find(l=>l.revision===old.revision&&l.speaker==='dm'&&l.source==='authored'&&l.text===publicSave(s).scene.description)!;
+   assert.ok(entry,`${room.id} logged its entry`);entry.text=OLD[room.id]!;
+   const view=publicSave(old),pages=storyPages(view);
+   assert.ok(opensWithDescription(view),`${room.id}: the story box opens on the room`);
+   assert.ok(pages[0]!.text.length>0,`${room.id}: the first page has words`);
+   assert.doesNotMatch(read(pages),/\bseal still makes\b|\bAll six stones\b|\banswer one another\b/,`${room.id}: ${read(pages)}`);
+   assert.equal(old.logs.find(l=>l.id===entry.id)!.text,OLD[room.id],'the save itself is not rewritten');
+  }
+  take(legalActions(s).some(a=>a.id==='exp_choice:0')?'exp_choice:0':'exp_choice:1');
+  if(room.id==='depth-7')break;take('exp_next');
+ }
+});

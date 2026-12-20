@@ -133,6 +133,14 @@ const AT_RELAY:Record<string,string>={
  'depth-7':'Five stones surround a hollow where the hungry force pushes against the world. The sixth answers from Briarwatch, and its note lights the last plinth. The refuge built to outlast one war still offers safety in exchange for a new keeper, though the complete circuit is ready.',
 };
 const atRelay=(s:Save,id:string,variant?:string)=>sealAtRelay(s)?AT_RELAY[variant?id+':'+variant:id]:undefined;
+/** The words these rooms used for an entrusted seal before NAU-525 (the carried-seal text, and NAU-487's interim door). */
+const BEFORE_RELAY:Record<string,string[]>={'choir-8':['Five stones answer one another and the final key fits. The choir offers supplies for a descent none of them has dared to make.']};
+/** An entry logged with an earlier description of this room, rewritten to what the room says now that the seal stays at the relay. */
+export function relayEntryText(s:Save,id:string,text:string):string|undefined{
+ if(!sealAtRelay(s))return;
+ const fork=roomFork(s,id),now=atRelay(s,id,fork?.key);if(!now)return;
+ for(const old of [fork?.variant.description,expeditionRoom(id)?.description,...BEFORE_RELAY[id]??[]])if(old&&old!==now&&text.startsWith(old))return now+text.slice(old.length);
+}
 const ARCHIVE_8_WITHOUT_SCRIT='The families above receive word. The ferryman and two Briarwatch lamplighters help carry the pages out of the flooded relay.';
 
 /** NAU-488: option 1 at the Sluice Stair costs the ferryman his boat in either variant. The landing and The Long Way Home remember it. */
