@@ -956,6 +956,10 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const reading=next.id==='market-5'?theatreReading(s):undefined;if(reading)record(s,reading,"dm",[],"authored");
     // NAU-493: the furnace still works at the gate, and the engineer's discovery follows the well. In the Chime the gate page waits until the crossing is left.
     const furnace=chimeStage(s)==='road'?furnaceArrival(s):undefined;if(furnace)record(s,furnace,"dm",[],"authored");
+    if(next.id==='depth-2'){
+     const brace=s.flags.negotiated?'He helped us take the weight.':s.flags['vark:negotiate']?'He refused our terms. We fought for the brace.':'We fought him for the brace.';
+     record(s,`You tell the guards, “The seal held. Vark was alive when we left. ${brace}”`,"dm",[],"authored",undefined,undefined,undefined,{lead:true});
+    }
    }else finishCampaign(s);
   }
   creditCheckXp(s,original);
