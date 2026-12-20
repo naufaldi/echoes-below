@@ -191,7 +191,7 @@ for(const rulesVersion of ['echo-v1',CURATED_RULES_VERSION] as const)test(rulesV
   assert.equal(view.recap?.epilogues?.[0].who,'Wren');
   assert.equal(view.chapterRecaps?.filter(c=>c.choices[0]?.room.startsWith('chime:')).length,6);
   assert.equal(view.chapterRecaps?.[5]?.trust[guide],playstyleLedger(finished)[guide]);
-  assert.equal(recapRows(view,view.recap!)[0].tag,'Choices · '+(EXPEDITION.length+6));
+  assert.equal(recapRows(view,view.recap!)[0].tag,'Choices · '+(4+6+EXPEDITION.length+1),'Chapter I, six crossings, every room and the vow (NAU-519)');
   assert.throws(()=>go(finished,'chime:vow:relay'));
   endings.add(view.recap!.endingId);
   const relay=publicSave(go(atEnd,'chime:vow:relay'));

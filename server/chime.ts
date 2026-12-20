@@ -72,15 +72,18 @@ function checkFor(s:Save,site:ChimeSite):PublicCheck{
 }
 const food=(s:Save)=>s.party.find(a=>a.rations>0&&!s.tactical?.actors[a.id]?.dead);
 const choice=(id:string,label:string,description:string,lost:string[]=[]):ActionOption=>({id:'chime:'+id,label,kind:'interact',description:closes(description,lost),...(lost.length?{dangerous:true}:{})});
+/** The six answers at the last bell, as the player chose them. The chapter recap retells the one given (NAU-519). */
+export const LAST_DELIVERY='The last delivery';
+export const VOW_LABELS:Record<Vow,string>={post:'Count the replies',door:'Turn the key together',lamps:'Light the way home',court:'Put the council on trial',house:'Give the key to Nell',relay:'Leave the chime silent'};
 function vows(s:Save,c:ChimeState){
  const {lanterns,proof}=tally(c),options:ActionOption[]=[];
- const add=(key:Vow,label:string,text:string)=>options.push(choice('vow:'+key,label,text,['every other answer to the final chime']));
- if(c.post?.dispatch==='ballot')add('post','Count the replies','The night post brought the votes. Let each household on the Row decide for itself.');
- if(lanterns>=3&&proof>=3&&s.flags['depth-7:choice:0'])add('door','Turn the key together','The circuit is closed. The witnesses and the street can choose where the doorway opens.');
- if(lanterns>=3)add('lamps','Light the way home','Ask the neighbours you helped to build a way back above. The council keeps its secrets.');
- if(proof>=3)add('court','Put the council on trial','Ring out the testimony in the public square. Everyone will hear it, including those who asked for privacy.');
- add('house','Give the key to Nell','Let the Row choose a new home beyond the council’s reach. Its old address will be lost.');
- add('relay','Leave the chime silent','Let your dealings at the relay and the heart decide what follows. The Row will be left to find its own way.');
+ const add=(key:Vow,text:string)=>options.push(choice('vow:'+key,VOW_LABELS[key],text,['every other answer to the final chime']));
+ if(c.post?.dispatch==='ballot')add('post','The night post brought the votes. Let each household on the Row decide for itself.');
+ if(lanterns>=3&&proof>=3&&s.flags['depth-7:choice:0'])add('door','The circuit is closed. The witnesses and the street can choose where the doorway opens.');
+ if(lanterns>=3)add('lamps','Ask the neighbours you helped to build a way back above. The council keeps its secrets.');
+ if(proof>=3)add('court','Ring out the testimony in the public square. Everyone will hear it, including those who asked for privacy.');
+ add('house','Let the Row choose a new home beyond the council’s reach. Its old address will be lost.');
+ add('relay','Let your dealings at the relay and the heart decide what follows. The Row will be left to find its own way.');
  return options;
 }
 /** Only places the party reached and people it heard. Seeing is not keeping: `kept` marks testimony the party chose to carry. */
@@ -155,7 +158,7 @@ export function projectChime(s:Save,scene:Scene):Journey|undefined{
  if(c.meeting){projectMeeting(s,scene,view);return view;}
  if(c.post?.stage){projectLetter(s,scene,view);return view;}
  if(stage==='vow'){
-  scene.title='The last delivery';scene.description=[callback(c),'At first light the brass key is still warm. In the square a bell begins to swing. Nell opens her satchel. “Where shall I send them?”'].filter(Boolean).join(' ');
+  scene.title=LAST_DELIVERY;scene.description=[callback(c),'At first light the brass key is still warm. In the square a bell begins to swing. Nell opens her satchel. “Where shall I send them?”'].filter(Boolean).join(' ');
   scene.objective='Choose what becomes of Larkspur Row.';view.reckoning=reckoning(s,c);return view;
  }
  if(!cur){

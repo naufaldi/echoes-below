@@ -31,7 +31,7 @@ test('#69 the four playstyle profiles reach the four endings, and each finished 
   assert.equal(ending,ENDINGS[recap.endingId].text);assert.ok(EXPEDITION.at(-1)!.outcomes.includes(last),'the final room closes the page');
   assert.equal(closing.length,recap.stance==='mercy'?2:1,'only a mercy ending adds the Heart Below before the morning (NAU-507)');
   const rows=Object.fromEntries(recapRows(view,recap).map(r=>[r.key,r]));
-  assert.equal(rows.rooms.tag,'Rooms cleared · 46 of 46');assert.equal(rows.choices.tag,`Choices · ${EXPEDITION.length}`);
+  assert.equal(rows.rooms.tag,'Rooms cleared · 46 of 46');assert.equal(rows.choices.tag,`Choices · ${4+EXPEDITION.length}`,'Chapter I’s four decisions and every room (NAU-519)');
  }
  assert.deepEqual(runs.map(r=>publicSave(r.save).recap!.scrit),['guardian','stranger','scattered','scattered']);
 });

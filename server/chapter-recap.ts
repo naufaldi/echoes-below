@@ -1,6 +1,7 @@
 import {EXPEDITION,expeditionRoom} from '../shared/campaign.js';
 import {remembers} from './chime-guests.js';
-import {postalHistory} from './chime-post.js';
+import {postalHistory,postRoom} from './chime-post.js';
+import {LAST_DELIVERY,VOW_LABELS} from './chime.js';
 import {SITES} from './chime-story.js';
 import {CHAPTER_PAGES,type ChapterRecap} from '../shared/chapter-pages.js';
 import type {SceneId} from '../shared/types.js';
@@ -53,8 +54,8 @@ function chapterOne(s:Save){
  return {choices,changes};
 }
 const firstSentence=(text:string)=>text.match(/^.*?[.!?](?=\s|$)/)?.[0]??text;
-/** A later chapter: each room's decision and its first sentence as the journal recorded it, with any returning ally's help before it. Nothing when a room's decision is missing. */
-function expeditionChapter(s:Save,chapter:number){
+/** A later chapter: each room's decision and its first sentence as the journal recorded it, with any returning ally's help before it and Nell's letter after the room it was answered in. Nothing when a room's decision is missing. */
+function expeditionChapter(s:Save,chapter:number,letter?:{room:string;title:string;choice:string;change:string}){
  const choices:ChapterRecap['choices']=[],changes:string[]=[];
  for(const room of EXPEDITION.filter(r=>r.chapter===chapter)){
   const i=s.flags[`${room.id}:choice:0`]?0:s.flags[`${room.id}:choice:1`]?1:undefined;if(i===undefined)return;
@@ -63,6 +64,7 @@ function expeditionChapter(s:Save,chapter:number){
   for(const help of CAMPAIGN_CONSEQUENCES.filter(c=>c.target===room.id)){const text=s.facts.find(x=>x.id===`consequence:${help.id}`)?.text;if(text)changes.push(firstSentence(heroNamed(s,text)));}
   if(decision)changes.push(firstSentence(heroNamed(s,decision)));
   const handoff=s.facts.find(x=>x.id===`handoff:${room.id}`)?.text;if(handoff)changes.push(firstSentence(heroNamed(s,handoff)));
+  if(letter&&postRoom(chapter)===room.id){choices.push({room:letter.room,title:letter.title,choice:letter.choice});changes.push(letter.change);}
  }
  return {choices,changes};
 }
@@ -71,7 +73,8 @@ export function chapterRecaps(s:Save):ChapterRecap[]|undefined{
  const xp=chapterXp(s);if(!xp)return;
  const recaps:ChapterRecap[]=[];let before={mira:0,oren:0,mercy:0,force:0};
  for(let chapter=1;chapter<=done;chapter++){
-  const l=ledgerAt(s,chapter),story=chapter===1?chapterOne(s):expeditionChapter(s,chapter);
+  const letter=postalHistory(s).letters?.find(r=>r.chapter===chapter);
+  const l=ledgerAt(s,chapter),story=chapter===1?chapterOne(s):expeditionChapter(s,chapter,letter&&{room:'chime:letter:'+chapter,title:letter.title,choice:letter.choice,change:firstSentence(letter.text)});
   const visit=s.chime?.visits[chapter-1];
   if(story&&visit){
    const site=SITES[visit.site],r=visit.result;
@@ -84,11 +87,8 @@ export function chapterRecaps(s:Save):ChapterRecap[]|undefined{
    const at=story.choices.findIndex(c=>c.room===p.at);
    story.choices.splice(at<0?story.choices.length:at,0,{room:'chime:meet:'+p.at,title:answer.title,choice:answer.choice});
   }
-  const letter=postalHistory(s).letters?.find(r=>r.chapter===chapter);
-  if(story&&letter){
-   story.choices.push({room:'chime:letter:'+chapter,title:letter.title,choice:letter.choice});
-   story.changes.push(firstSentence(letter.text));
-  }
+  const vow=chapter===6&&s.chime?.vow;
+  if(story&&vow)story.choices.push({room:'chime:vow',title:LAST_DELIVERY,choice:VOW_LABELS[vow]});
   if(story)recaps.push({chapter,title:CHAPTER_PAGES[chapter-1]!.name,choices:story.choices,trust:{mira:l.mira,oren:l.oren},trustDelta:{mira:l.mira-before.mira,oren:l.oren-before.oren},mercy:l.mercy-before.mercy,force:l.force-before.force,xp:xp[chapter]!,changes:story.changes});
   before=l;
  }
