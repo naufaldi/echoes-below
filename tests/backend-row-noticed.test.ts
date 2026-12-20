@@ -7,7 +7,8 @@ import type {BackgroundId,CompanionSetup} from '../shared/types.js';
 
 /** NAU-518: Nell noticed her street was gone this week; the maps had lost it long before. The cast book and the opening share that view without Pip, a year or a new cause. */
 register('data:text/javascript,'+encodeURIComponent("export async function load(u,c,n){return u.endsWith('.css')?{format:'module',source:'',shortCircuit:true}:n(u,c);}"));
-const {castPages}=await import('../client/CastBook.js');
+/** The cast book is a TSX module; the server typecheck has no JSX, so name only the shape the test reads. */
+const {castPages}=await import('../client/'+'CastBook.js') as {castPages:(name:string,hero:CompanionSetup,background:BackgroundId,others:{mira:CompanionSetup;oren:CompanionSetup})=>{title:string;text:string;quote:string}[]};
 const setup:CompanionSetup={classId:'scout',raceId:'human',appearanceId:'ember'};
 const nell=(background:BackgroundId)=>castPages('Alden',setup,background,{mira:setup,oren:setup}).find(p=>p.title==='Nell Vale')!;
 const NOTICED='Every morning Nell puts on her yellow coat and walks the same six streets in the same order. This week she noticed that her own street was missing. The maps had lost it long before she did. She has kept up the round.';
