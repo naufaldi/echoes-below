@@ -1,4 +1,4 @@
-import {resolveOffered,log,type Save} from './game.js';
+import {resolveOffered,log,closes,type Save} from './game.js';
 import type {ActionOption,Scene} from '../shared/types.js';
 export const PREPARED_RESCUE='The braced cot settles gently as you guide the medic out. His medicine remains dry in its secured case. He thanks you for making a place for him before opening the water, and keeps the medicine for his patients.';
 /** The rescue option's label once the cot is braced; the chapter recap repeats it. */
@@ -11,7 +11,7 @@ export function infirmaryActions(s:Save):ActionOption[]{
  if(!f['infirmary:inspect'])add('inspect','Inspect the infirmary release mechanism','Read the safety marks. Preparation consumes no resource and does not release the medic.');
  if(!f['infirmary:signal']&&!f['infirmary:drain'])add('signal','Signal to the trapped medic','Read his reply through the glassy water.','field-medic');
  if(f['infirmary:inspect']&&!f['infirmary:brace'])add('brace','Brace the floating cot','Secure the cot to its existing floor anchors before draining the pocket.','infirmary-cot');
- if(f['infirmary:brace']&&!f['infirmary:drain'])add('drain','Slowly drain the braced pocket','Lower the cot and its medicine safely. You still choose when to help the medic out.');
+ if(f['infirmary:brace']&&!f['infirmary:drain'])add('drain','Slowly drain the braced pocket',closes('Lower the cot and its medicine safely. This settles the dilemma: afterwards the only choice left is to help the medic out with his medicine dry, without a check.',[...(!f['archive-4:tried']||f['archive-4:defendersDefeated']?['breaking the pocket over his medicine']:[]),'opening the maintenance drain first']));
  return result;
 }
 export function resolveInfirmary(original:Save,id:string):Save{
@@ -32,6 +32,7 @@ export function projectInfirmary(s:Save,scene:Scene){
  scene.infirmary={braced:!!s.flags['infirmary:brace'],drained,rescued:resolved};
  if(resolved&&!prepared&&s.flags['archive-4:choice:0'])scene.infirmary.spilled=true;
  if(prepared)scene.description=resolved?PREPARED_RESCUE:'The pocket has drained into its channel. A braced cot and its dry medicine case rest beside the floor anchors. The medic waits at the cot’s edge for help out.';
+ if(prepared&&!resolved)scene.objective='Help the medic from the lowered cot.';
  scene.entities.push(
   {id:'field-medic',name:resolved?'Rescued field medic':drained?'Waiting field medic':'Trapped field medic',kind:'npc',modelClassId:'cleric',position:drained?[-1.136,.353]:[-3,2],elevation:drained?0:2.1,description:resolved?'The medic has escaped the inverted water.':drained?'The medic waits beside the lowered cot for help.':'A medic waits on the cot inside the inverted pocket.'}
  );
