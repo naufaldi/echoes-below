@@ -1,7 +1,7 @@
 import {living} from './room-company.js';
 import {answerGuest,lessonHelp,meetingActions,projectMeeting,remembers,type PromiseMade} from './chime-guests.js';
 import {letterActions,letterHelp,postalHistory,deliverLetter,projectLetter,type PostState} from './chime-post.js';
-import {CROSSINGS,FIRST_ROAD,ORIGINS,PLEA,RECKONING,SITES} from './chime-story.js';
+import {CROSSINGS,FIRST_ROAD,IONE_WATCH,ORIGINS,PLEA,RECKONING,SITES} from './chime-story.js';
 import {closes,GameError,log,partyPromises,rationLoss,resolveOffered,sceneTitle,type Save} from './game.js';
 import {rollD20,type Dice} from './rules.js';
 import {furnaceArrival} from './furnace-trail.js';
@@ -84,11 +84,13 @@ function vows(s:Save,c:ChimeState){
  return options;
 }
 /** Only places the party reached and people it heard. Seeing is not keeping: `kept` marks testimony the party chose to carry. */
-function reckoning(c:ChimeState):NonNullable<Journey['reckoning']>{
+function reckoning(s:Save,c:ChimeState):NonNullable<Journey['reckoning']>{
  const seen=[{text:RECKONING.always,kept:false}];
  for(const v of c.visits)if(v)seen.push({text:RECKONING.seen[v.site],kept:records(v.result)});
  if(c.promises?.some(p=>p.at==='depth-4'))seen.push({text:RECKONING.neris,kept:false});
- return {seen,inferred:RECKONING.inferred(c.visits.some(v=>v&&RECKONING.council.includes(v.site))?'the council':'someone in Briarwatch')};
+ const mould=c.visits.find(v=>v?.site==='foundry'),left=mould&&(mould.result==='proof'||mould.result==='lost')?mould.result:undefined;
+ return {seen,inferred:RECKONING.inferred(c.visits.some(v=>v&&RECKONING.council.includes(v.site))?'the council':'someone in Briarwatch'),
+  ...(left?{watch:[IONE_WATCH.known[left],IONE_WATCH.heart[s.flags['depth-7:choice:1']?1:0],IONE_WATCH.still].join(' ')}:{})};
 }
 /** Help is a commitment too. Mira improves the roll, Oren guarantees a rescue on a miss. */
 export function chimeActions(s:Save):ActionOption[]{
@@ -154,7 +156,7 @@ export function projectChime(s:Save,scene:Scene):Journey|undefined{
  if(c.post?.stage){projectLetter(s,scene,view);return view;}
  if(stage==='vow'){
   scene.title='The last delivery';scene.description=[callback(c),'At first light the brass key is still warm. In the square a bell begins to swing. Nell opens her satchel. “Where shall I send them?”'].filter(Boolean).join(' ');
-  scene.objective='Choose what becomes of Larkspur Row.';view.reckoning=reckoning(c);return view;
+  scene.objective='Choose what becomes of Larkspur Row.';view.reckoning=reckoning(s,c);return view;
  }
  if(!cur){
   scene.title=CROSSINGS[c.visits.length].title;scene.description=crossingText(s,c);
