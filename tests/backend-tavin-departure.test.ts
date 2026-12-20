@@ -11,8 +11,8 @@ import {passageTakes} from '../client/recording-cues.js';
 type Campaign='classic'|'seventh-chime';type Lead='mira'|'oren';
 const high=(sides:number)=>sides;
 const voiced=async(text:string)=>(await passageTakes({text})).length>0;
-function reach(campaign:Campaign,lead:Lead,plan:0|1){
- let s=createSave({name:'Map keeper',classId:'guardian',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'echo-v1',...(campaign==='seventh-chime'?{campaign}:{})});
+function reach(campaign:Campaign,lead:Lead,plan:0|1,rulesVersion:'echo-v1'|'curated-srd-5.2.1-v1'='echo-v1'){
+ let s=createSave({name:'Map keeper',classId:'guardian',backgroundId:'envoy',appearanceId:'moon',rulesVersion,...(campaign==='seventh-chime'?{campaign}:{})});
  const ids=()=>legalActions(s).map(a=>a.id);
  const take=(id:string)=>{assert.ok(ids().includes(id),`${s.sceneId} cannot take ${id}`);s=JSON.parse(JSON.stringify(applyAction(s,id,high)));};
  const pass=()=>{if(ids().includes('chime:pass'))take('chime:pass');};
@@ -28,7 +28,7 @@ function reach(campaign:Campaign,lead:Lead,plan:0|1){
  };
  pass();
  for(const id of ['enter','ledge','offer','prison','unlock','ledger','bell','negotiate','secure','continue_campaign'])take(id);
- return {s:()=>s,take,to};
+ return {s:()=>s,take,to,kill:(id:'mira')=>{s.party.find(a=>a.id===id)!.hp=0;s.tactical!.actors[id]!.hp=0;s.tactical!.actors[id]!.dead=true;}};
 }
 const pages=(s:Save)=>storyPages(publicSave(s),{}).map(p=>p.text);
 const LEADS={mira:'Mira reaches him first',oren:'Oren, who has stood beside your harder decisions, goes in first'} as const;
@@ -91,11 +91,36 @@ test('Chime: when Oren drew up the release schedule with Tavin, Mira’s letter 
  const run=reach('seventh-chime','oren',0);run.to('roots-4');run.take('exp_choice:0');
  const letter=miraLetter(run.s());
  assert.doesNotMatch(letter,/promise/);
- assert.match(letter,/schedule he and Oren drew up/);
- assert.match(letter,/old prison channel/);
+ assert.equal(letter,'Tavin keeps the schedule he and Oren drew up. A little launch takes families across the old prison channel on time, free of charge.');
 });
 test('Chime: Mira’s own correspondence still replaces the channel letter when she guided two crossings',()=>{
  const run=reach('seventh-chime','oren',0);run.to('roots-4');run.take('exp_choice:0');
  const s=run.s();s.chime!.visits=[{guide:'mira'},{guide:'mira'}] as unknown as ChimeState['visits'];
  assert.match(miraLetter(s),/cipher Mira taught you/);
+});
+
+/** Captain follow-up on NAU-494: in Curated a companion can die and stay dead. A dead Mira is never handed the map or promised a reunion; the party keeps the map and Tavin waits for the party. */
+const DEAD=[['classic','mira',1,0],['seventh-chime','oren',1,1],['classic','oren',0,1],['seventh-chime','mira',0,0]] as const;
+for(const [campaign,lead,plan,departure] of DEAD)
+test(`Curated ${campaign}, ${lead} leads, plan ${plan}, departure ${departure}, Mira died before the camp: the party keeps the map and Tavin waits for the party`,async()=>{
+ const run=reach(campaign,lead,plan,'curated-srd-5.2.1-v1');
+ run.to('roots-4');
+ assert.ok(publicSave(run.s()).scene.description.includes(LEADS[lead]));
+ run.kill('mira');
+ const before=run.s().logs.length;
+ run.take(`exp_choice:${plan}`);
+ const camp=pages(run.s()).join(' ');
+ if(plan===1){
+  assert.match(camp,lead==='mira'?/You keep the map\. Tavin rides up with the first group/:/At the lift Tavin leaves his map with you\. He rides up with the first group/);
+  assert.match(camp,/bring the cage back down/);
+ }
+ run.to('roots-8');
+ const rootlift=publicSave(run.s()).scene.description;
+ assert.match(rootlift,plan===1?/His map is still with you\./:/Tavin presses his map into your hands\./,'the party holds the map');
+ run.take(`exp_choice:${departure}`);
+ const up=pages(run.s()).find(p=>/Tavin rides up/.test(p))!;
+ assert.match(up,/The lift is marked on the map you carry, and he will be waiting at the top when you come back up\./);
+ for(const p of pages(run.s()).slice(-1))assert.ok(!(await voiced(p)));
+ const told=run.s().logs.slice(before).map(l=>l.text).join(' ')+' '+rootlift;
+ assert.doesNotMatch(told,/Mira’s hands|Mira’s coat|when she comes back up/,'nothing new is handed to Mira or promised to her');
 });

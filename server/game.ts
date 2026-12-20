@@ -887,7 +887,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const lamp=lampHandoff(prefix,choice);if(lamp)log(s,lamp,'dm',[],'authored');
     const letters=lettersPayoff(s,prefix,choice);if(letters)log(s,letters,'dm',[],'authored');
     // NAU-494: who goes up from the survey camp or the rootlift, after the recorded outcome and the letters.
-    const up=firstGroupUp(s,prefix,choice)??lastCageUp(prefix,choice);if(up)log(s,up,'dm',[],'authored');
+    const up=firstGroupUp(s,prefix,choice)??lastCageUp(s,prefix,choice);if(up)log(s,up,'dm',[],'authored');
     // NAU-491: what the witnesses left, after the recorded outcome and any stone handoff.
     const testimony=testimonyAfter(s,prefix,choice);if(testimony)log(s,testimony,'dm',[],'authored');
    }else{
