@@ -58,7 +58,7 @@ export interface GameLog {
   /** #64 U4: set on the level-up line. `maxHp`/`focus` are the per-member gains under Echo Rules; Curated gains vary by class, so they are absent. */
   levelUp?: {level: number; maxHp?: number; focus?: number};
   questAward?: {title:string;rations:number};
-  /** A short line that leads into the room description at the same revision (a walk back from a Chime stop). It stays on the page and never shares one with the description. */
+  /** A standalone story beat (a return from a Chime stop or the watch's alarm). It never shares a page with recorded prose. */
   lead?: true;
   /** #64: set on each "The party gains N XP." line, so the story box need not parse the text. Absent on older saves. */
   xp?: number;
@@ -129,6 +129,7 @@ export interface Scene {
   inkGarden?: {sleeved:boolean;ready:boolean;departed:boolean;lanternTaken:boolean};
   infirmary?: {braced:boolean;drained:boolean;rescued:boolean;spilled?:true};
   bellIndex?: {read:boolean;solved:boolean;sequence:import("./bell-index.js").IndexPlate[]};
+  bellReinforced?:true;
   counterweight?:{pawlReleased:boolean;weightSeated:boolean;locked:boolean};
   id: SceneId;
   title: string;

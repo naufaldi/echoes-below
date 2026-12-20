@@ -1,4 +1,4 @@
-import {resolveOffered,fact,log,type Save} from './game.js';
+import {resolveOffered,fact,log,alertWatch,type Save} from './game.js';
 import type {ActionOption} from '../shared/types.js';
 const controls=[['pawl','Release the pawl'],['weight','Seat the counterweight'],['pin','Lock the safety pin']] as const;
 function stage(s:Save){return s.flags['counterweight:weight']?2:s.flags['counterweight:pawl']?1:0;}
@@ -25,8 +25,9 @@ export function resolveCounterweight(original:Save,id:string):Save{
   log(s,'You ease the handle back. The pawl catches, the weight rises, and the safety pin is free. The controls are reset without ringing the chain.');
  }else if(choice!==controls[stage(s)][0]){
   s.flags['counterweight:pawl']=false;s.flags['counterweight:weight']=false;
-  const first=!s.flags['counterweight:mistake'];s.flags['counterweight:mistake']=true;s.flags.alarm=true;
+  const first=!s.flags.alarm;
   log(s,first?'The warning chain rings. The controls spring back to rest; someone below may have heard. The plate’s procedure is still in your journal.':'The controls spring back to rest. The alarm was already raised. Review the plate’s procedure or choose another route.');
+  alertWatch(s,'chain');
  }else if(choice==='pawl'){
   s.flags['counterweight:pawl']=true;log(s,'The pawl lifts clear of the teeth. The counterweight handle can now lower the weight. The safety pin remains loose.');
  }else if(choice==='weight'){
