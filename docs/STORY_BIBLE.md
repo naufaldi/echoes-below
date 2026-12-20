@@ -120,7 +120,7 @@ The relay becomes a road again. [Endings depend on the whole run. A run that avo
 | **Mira** | Find Tavin without being told her fear makes her useless | Tavin travelled with the caravans | That Tavin went in willingly; that his voice was copied | I cart line (names Tavin as her brother) → "The distance Mira keeps" → II Ink Garden (he was employed, not held) → II Witness Vault (the voice is not him) → III Rootlift (his warning) → IV Survey Camp (found) → IV A Place Without Locks ("It did not. But it is larger now") → VI Engine of Hunger ("I prefer mine") | Mira's epilogue (Chime). The roots-4 fork if Mira leads the trust ledger. |
 | **Oren** | Keep a promise that can be kept honestly | Soldiering, oaths, triage | That his company hid its dead | I "We bring back everyone we can" (log only) → "A promise Oren can keep" → III Bone Auction (a friend's shield) → V Pilgrim's Stair (re-chooses his oath) → "When the watch is over" → VI First Morning | "We brought back everyone we could" (`shared/campaign.ts:53`), Iron Watch rota, Oren's epilogue |
 | **Scrit** | Feed his people, stop being blamed | The seal holds a hungry force. Vark imprisoned the courier. | The six-stone answer | I Cookfire. Fed, he gives the key and the truth. Fought, he flees. | Ledger state: guardian, friend, scattered or stranger (`server/playstyle.ts:90`). As guardian he keeps the seal seated at the relay; the ending page lets him end the watch once the circuit holds it. Forks at III Ember Theatre and VI Abandoned Watch. Open Relay ending. |
-| **Vark** | Keep the seal seated, avoid panic in Briarwatch | How to support the brace. That locking the courier up was his own order. | That he never had to stand alone | I Bell Chamber: negotiation (DC 16, or 13 in Curated with evidence) or combat. In Curated parley he offers to "answer for the gate I locked". | **Open O-2:** his fate after Chapter I. Mentioned again only by the goblins at VI, who fear he is dead. |
+| **Vark** | Keep the seal seated, avoid panic in Briarwatch | How to support the brace. That locking the courier up was his own order. | That he never had to stand alone | I Bell Chamber: negotiation (DC 16, or 13 in Curated with evidence) or combat. In Curated parley he offers to "answer for the gate I locked". | He survives. The party gives the Watch his last sighting. In every ending he answers for the gate in Briarwatch. Only a successful transfer after the evidence challenge secures his promise. |
 | **The courier** | Freedom, and to be believed | Saw a brace handover and mistook stores for raid supplies | What lies below the seal | I Prison Alcove. Freed by key, pick or force. Testifies (`server/game.ts:553`). | Unlocks negotiation. Never named, never seen again (Open O-6). |
 | **Tavin** | Free the prisoners, not only himself | The release channel. The prison's lure. | That Mira is coming | Volunteered into the prison (II Witness Vault). Left a token (III), a survey mark and warning (III Rootlift). Found in IV. On the evacuation plan he rides up with the first group, leaves his map with Mira and comes back down in the cage for the last captives. On either plan he rides up with the last captives from A Place Without Locks and waits at the top of the lift (NAU-494). | Map in Mira's coat. His evacuation. Chime epilogue: Mira's own promise on her plan; on Oren's plan, the schedule he and Oren drew up. |
 | **Nell Vale** (Chime) | Find her street and her father | She lives on Larkspur Row. Pip is dated tomorrow. | Who wrote the letter. What the council did. | Each crossing (`server/chime-story.ts:6–12`): her father at the window (III), herself as a child (V), her own kitchen (VI) | Vow endings and her epilogue letter |
@@ -180,7 +180,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Counterweight Hall | The only way in | Inspect, disarm, ledge, study the chain, cross quickly or cautiously | Plate found or sprung. Maintenance diagram for Vark. Mira trust (trap, warning). | Smell of onions → cookfire |
 | Goblin Cookfire | Guards block the prison | Offer a ration, persuade, distract, fight, talk to Scrit | Fed: key, seal purpose, Oren trust. Fought: key, Scrit flees. Failure raises the alarm (one extra enemy at Vark). | "Get past the guards. How you treat Scrit matters." |
 | Prison Alcove | The courier and the ledger | Unlock, pick, force (alarm), read the ledger | Rescue plus seal knowledge make negotiation possible (`server/game.ts:337`). The ledger points to the Archive. | "Free the courier and learn what the bell guards." |
-| Bell Chamber | Vark holds the seal | Fight, negotiate (DC 16, or 13 in Curated with evidence), maintenance entrance | Negotiated: the transfer is played out. Victory: the handoff line is log only (**Gap**, NAU-460 #2). | "Resolve the standoff and secure the resonance seal." |
+| Bell Chamber | Vark holds the seal | Fight, negotiate (DC 16, or 13 in Curated with evidence), maintenance entrance | Vark helps transfer the weight or a standing party member takes it by force. After a fight the recap shows Vark breathing on one knee. | "Resolve the standoff and secure the resonance seal." |
 | After the Last Echo | The seal is free | Secure it, or entrust it to Scrit (needs fed) | Interim endings "The Keepers of the Bell" and "A Promise Shared" (`server/game.ts:1006`). Scrit becomes guardian or friend. Entrusted, the seal stays seated at the relay (NAU-470). | Deeper door to the Drowned Archive |
 
 **Chime crossing I** (`server/chime-story.ts:7`): Rain Belfry (Kes, bell numbers) or Dead Letter Office (Corin, council "Return all mail unopened"), or pass. Guest: Nell and Pip at camp.
@@ -298,7 +298,7 @@ The **Hand-off** column is the line or object that should carry the player into 
   - clues behind evidence checks, companion voices and companion stories;
   - one of each pair of Chime sites;
   - Curated-only Chapter I conversations;
-  - log-only lines (Mira and Oren's opening, Vark's handoff).
+  - log-only lines (Mira and Oren's opening).
 - **Rule (Proposed):** a reveal that an ending depends on must reach the player by a route they cannot skip (§9).
 
 ---
@@ -322,17 +322,16 @@ The **Hand-off** column is the line or object that should carry the player into 
 - the ending title and text;
 - the Heart Below outcome, appended on endings that do not already settle it: both mercy endings and the four non-door vows (NAU-507). The Broken Chain, The Iron Watch and The Seventh Door already say it;
 - the First Morning outcome;
+- Vark's account in Briarwatch. He owns the order to lock the gate on the courier. No rescue or pardon is implied;
 - after "Leave the chime silent" only, one paragraph on Larkspur Row, appended last: the chime stays silent and no one decides for the Row, Nell's list of the people the party saw go free (or that nobody was), everyone else still looking for a way out, and uncounted ballots when the night post sent them (NAU-508). The ledger still picks the title. Classic and six-pass runs never reach it;
 - the recap;
 - epilogue letters (Chime only).
 
 **Payoff gaps:**
 - (a) Resolved (NAU-507): mercy and non-door vow endings now carry the Heart Below outcome as its own paragraph before the First Morning, independent of the recap and Oren's letter.
-- (b) Vark is absent from every ending.
+- (b) Resolved (NAU-526): Vark answers in all nine endings, whether or not he made a promise.
 - (c) Classic has no hero epilogue.
 - (d) Resolved (NAU-508): "Leave the chime silent" ends the main page with the Row's own paragraph, which separates the people seen going free from those still looking, without calling the silence a success or a failure. Nell's letter keeps the door-to-door search.
-
-**Proposed:** one sentence in each ledger ending for the Heart Below choice, and Vark's fate in the recap or the Open Relay ending once O-2 is decided.
 
 ---
 
@@ -362,7 +361,7 @@ Using the Three Clue Rule (§12): every conclusion the plot needs should have at
 | ID | Problem | Evidence | Recommendation (Proposed) |
 |---|---|---|---|
 | **A-1 (NAU-460 #1)** | In the Chime, Nell's street mystery turns into the caravan trail with no link. The opening companion promises are log only. | ECHO-6 report. `server/game.ts:67,138–139`, `server/chime.ts:179–183` | At first camp entry, add one Chime clue tying the letter to the cart, for example the Row's address on the cart's tailboard (ECHO-6 wording, not canon). Show Mira and Oren's opening lines as a story page in both campaigns. Use a short return line after a detour, not a third establishing description. |
-| **A-2 (NAU-460 #2)** | After a combat win, Vark's handoff is not shown | `server/game.ts:610` (log only) | Add a victory-only transition beat in which the party takes the brace's weight. Use neutral wording if the hero is down or a sentry fell last. |
+| **A-2 (resolved, NAU-468)** | After a combat win, the party takes the brace's weight | `server/game.ts` (`sealHandoff`) | A standing party member takes the weight, whoever fell last. The Chapter I recap shows Vark alive. |
 | **O-3 (resolved)** | In Scrit-guardian runs the party does not carry the seal, but later rooms said it did | `server/playstyle.ts:90` (guardian = seal not carried). `shared/campaign.ts:6` "the seal makes his boat list" (also both fork variants). `:43` "Five stones answer from your pack" now shows only when the save holds the seal; otherwise the door and the Chapter VI title read "Five stones answer one another" (NAU-487 interim wording, replaced by NAU-525). | **Decided (NAU-470), Canon since NAU-525:** the seal stays seated at Briarwatch on Entrust. Its note reaches the party, its weight stays behind, and Scrit can leave his watch without breaking the circuit. The Sluice (both ferrymen), Ferry of Names, last door, Chapter VI title, Heart Below and the ending page's Scrit line say so; Secure keeps the carried-seal text and its recordings (`server/playstyle.ts` `AT_RELAY`, `server/stone-handoffs.ts` `ferryAnswer`). |
 | **A-3 (NAU-460 #4)** | Callbacks out of order: Mira's story cites a route warning that was not heard, and the gate testimony appears before the crash | `shared/companion-stories.ts:4`, `server/game.ts:981–985` | Give Mira a neutral opening unless the warning flag is set. Log the crash and alarm before the testimony. |
 
@@ -371,7 +370,7 @@ Using the Three Clue Rule (§12): every conclusion the plot needs should have at
 | ID | Problem | Recommendation (Proposed) |
 |---|---|---|
 | **A-4 (NAU-460 #3)** | Echo players have little reason to confront Vark | Move one sentence of the courier's account (Vark locked the gate to stop an accusation) into the shared prison scene. Let Vark tell the party to turn back before initiative. Make the ledger answer its own question ("where the supplies went") before pointing to the Archive. |
-| **O-2** | Vark's fate. Combat says he "goes down", the recap says he "yields", the parley says he will answer in Briarwatch, and the goblins fear he is dead. | **Owner picks.** Recommended: Vark **lives in every route**, because yielding fits the theme and makes the goblins' worry a misunderstanding the party can correct at VI. Add one Abandoned Watch line: "Tell them the truth we actually know". Mira's existing voice line already sets this up. |
+| **O-2 (resolved, NAU-483 / NAU-526)** | Vark lives on every route. | At either Watch the party knows the seal held and Vark was alive when they left. He helped, refused terms and fought, or fought without a refusal (including the maintenance flank). The runner brought news of food, not of Vark. Only the ending establishes that he reached Briarwatch. An offer followed by a fight is not a promise. |
 | **A-5** | The Chime and the main plot have one cause in code but not on screen | **Proposed canon** (one sentence, reused at the Seventh Mould, the Kitchen at Dusk and the vow): *the council paid for each new keeper with a street. When they came for the Row's keeper, Ione hid the whole street in a held note, and the council erased it rather than admit the bargain.* Keep it out of Classic text. |
 | **O-5** | "captives were marched alive into the relay" has no payoff. Only one courier is found. | **Owner picks.** (a) Change it to "a captive". (b) Recommended: the stranded cart drivers were walked down to the Ash Market by Vark's goblins. They are the refugees at the Cinder Gate ("after the upper caravans stopped arriving"), with one line of payoff there. |
 | **A-6** | The six-stone truth is skippable until the very end (§9) | Add "six" to the Chapter V title page or the Choir of Stone description. Keep the full logic behind the clue. |

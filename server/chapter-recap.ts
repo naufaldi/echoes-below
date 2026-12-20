@@ -50,7 +50,7 @@ const CHAPTER_ONE_CHOICES:[SceneId,(s:Save)=>string|undefined][]=[
 const SCRIT_LINE={guardian:'Scrit guards the relay.',friend:'Scrit shares his cookfire with you.',scattered:'Scrit has fled deeper into the relay.',stranger:undefined};
 function chapterOne(s:Save){
  const choices=CHAPTER_ONE_CHOICES.flatMap(([room,label])=>{const choice=label(s);return choice?[{room,title:sceneTitle(room),choice}]:[];});
- const changes=[s.flags.rescued&&'The courier is free.',s.flags['vark:negotiate']&&!s.flags.negotiated&&'Vark refuses your terms.',s.flags.negotiated?'Vark gives up the seal without a fight.':'Vark falls to one knee and yields the seal.',SCRIT_LINE[playstyleLedger(s,'archive-1').scrit],s.inventory.seal&&'You carry the resonance seal.'].filter((line):line is string=>!!line);
+ const changes=[s.flags.rescued&&'The courier is free.',s.flags['vark:negotiate']&&!s.flags.negotiated&&'Vark refuses your terms.',s.flags.negotiated?'Vark gives up the seal without a fight.':'Vark is on one knee, breathing hard. He yields the seal.',SCRIT_LINE[playstyleLedger(s,'archive-1').scrit],s.inventory.seal&&'You carry the resonance seal.'].filter((line):line is string=>!!line);
  return {choices,changes};
 }
 const firstSentence=(text:string)=>text.match(/^.*?[.!?](?=\s|$)/)?.[0]??text;

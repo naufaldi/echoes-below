@@ -205,5 +205,6 @@ export function campaignRecap(s:Save):CampaignRecap|undefined{
  if(s.mode!=='complete'||s.sceneId!==EXPEDITION.at(-1)!.id)return;
  const ending=selectEnding(s);if(!s.ending?.startsWith(`${ending.title}. `))return;
  const l=playstyleLedger(s),row=s.chime&&silentRow(s.chime);return {endingId:ending.id,title:ending.title,stance:l.stance,spared:l.mercy,fought:l.force,companion:l.companion,mira:l.mira,oren:l.oren,scrit:l.scrit,
+  vark:`In Briarwatch, Vark ${s.flags.negotiated&&s.flags['parley:evidence']?'keeps his promise and ':''}stands before the council. “I ordered the gate locked. The courier tried to warn you. I stopped them.”`,
   ...(l.scrit==='stranger'&&s.flags.scritTalk?{heardScrit:true}:{}),...(lostBoat(s)?{boatLost:true}:{}),...(s.chime?.vow?{epilogues:chimeEpilogues(s,s.chime,l)}:{}),...(row&&s.ending.endsWith(' '+row)?{row}:{})};
 }

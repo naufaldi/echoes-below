@@ -5,9 +5,10 @@ export interface RecapRow {key:string;tag:string;line:string;}
 interface EndingSave {ending:string|null;mode:string;scene:{id:string};actions:{id:string}[];facts:{id:string;text:string}[];party?:{id:string;hp:number}[];chapterRecaps?:readonly {choices:readonly unknown[]}[];}
 
 /** The ending itself, then what the Heart Below settled when the ending tells it (NAU-507), then how the final room closed it, each from its public `decision:` fact, then a silent chime's word on the Row (NAU-508). */
-export function endingParagraphs(save:EndingSave,title:string,row?:string):string[]{
+export function endingParagraphs(save:EndingSave,title:string,row?:string,vark?:string):string[]{
  let prose=(save.ending??'').replace(`${title}. `,'').trim();const closing:string[]=[];
  if(row&&prose.endsWith(' '+row)){closing.push(row);prose=prose.slice(0,-row.length).trim();}
+ if(vark)closing.unshift(vark);
  for(const room of [save.scene.id,'depth-7']){const text=save.facts.find(f=>f.id===`decision:${room}`)?.text;if(!text||!prose.endsWith(text)||prose.length<=text.length)break;closing.unshift(text);prose=prose.slice(0,-text.length).trim();}
  return [prose,...closing];
 }
