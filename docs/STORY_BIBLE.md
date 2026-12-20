@@ -264,7 +264,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Last Living Keeper (post stop) | Explain the sequence or secure her escape | Mira / Oren | Neris freed |
 | Fracture Gallery | Maintenance anchors or hold the bridge | Mira / Oren | Calls back the Counterweight Hall |
 | Sixth Stone | Speak the release command or dismantle the guardian | Mira / — | **Sixth stone** |
-| Heart Below | Close the circuit or a shared watch | Mira / Oren | Decides Broken Chain or Iron Watch, and the Seventh Door. Secure: all six stones surround the hollow. Entrust: five stand here and the sixth answers from Briarwatch, its note lighting the last plinth (NAU-525). Either way the circuit bears the weight. |
+| Heart Below | Close the circuit or a shared watch | Mira / Oren | Decides Broken Chain or Iron Watch, and the Seventh Door. Secure: all six stones surround the hollow. Entrust: five stand here and the sixth answers from Briarwatch, its note lighting the last plinth (NAU-525). Either way the circuit bears the weight. Only option 0 closes it: in the Chime, with three lanterns and three testimonies, both options say so before the choice, a missed check says the watch leaves the Row’s doorway shut and a won fight can still close the circuit, and a page after the watch says the doorway stays shut (NAU-506). |
 | First Morning | Return or stay below | — / Oren | The vow (Chime) |
 
 **Chime crossing VI:** Kitchen at Dusk (Harl, the bargain in the wall) or Seventh Mould (Ione). Then the Return Post and the letter.

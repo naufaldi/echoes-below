@@ -20,7 +20,7 @@ export function Ledger({journey:j}:{journey:Journey}){
 }
 export function ChimeJournal({journey:j}:{journey:Journey}){
  return <section className="chime-journal"><h3>The Seventh Chime</h3><Ledger journey={j}/>
-  <p>Each lantern brings a household closer to home. Each testimony gives them a voice at the hearing. Three of either will give you a new choice at the last bell.</p>
+  <p>Each lantern brings a household closer to home. Each testimony gives them a voice at the hearing. Three of either will give you a new choice at the last bell.{j.lanterns>=3&&j.proof>=3?' With three of both, the last bell can open one more doorway, but only once the circuit below is closed, with no one left to keep it.':''}</p>
   {(j.nextPost||j.letters)&&<section className="post-notes"><h4>Nell’s post</h4>
    {j.nextPost&&<p>{j.nextPost}</p>}
    {j.letters&&<ol>{j.letters.map(note=><li key={note.chapter}><small>{numeral[note.chapter-1]} · {note.choice}</small><strong>{note.title}</strong>{note.text}</li>)}</ol>}

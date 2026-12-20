@@ -29,7 +29,7 @@ function history(c:ChimeState):Journey['history']{
   return {chapter:i+1,site:v.site,title:site.title,result,summary:result==='both'||result==='lost'?site[result]:site[result][1]};
  });
 }
-function tally(c:ChimeState){
+export function tally(c:ChimeState){
  const past=history(c);
  return {history:past,lanterns:Number(c.post?.dispatch==='invitation')+past.filter(v=>v.result!=='passed'&&rescues(v.result)).length,proof:Number(c.post?.dispatch==='record')+past.filter(v=>v.result!=='passed'&&records(v.result)).length};
 }
