@@ -41,7 +41,7 @@ test('Mira’s natural 20 reads as story with a separate tag, shown once (ROADMA
  const s=make(),mira=s.party.find(a=>a.id==='mira')!,next=applyAction(s,'tracks:mira',n=>n===20?20:1);
  const pages=storyPages(view(next));
  assert.equal(pages.length,1);
- assert.equal(pages[0]!.text,'The tracks show captives were marched alive into the relay.');
+ assert.equal(pages[0]!.text,'One set of bootprints falters between two steady trails. It looks like the guards marched a prisoner into the relay.');
  assert.equal(pages[0]!.voice,'narrator');
  assert.deepEqual(pages[0]!.tags.map(tagText),[`Mira · Insight · ${20+mira.attributes.insight} vs DC 10 · Natural 20 · +35 XP`]);
  assert.equal(pages[0]!.tags[0]!.find(p=>p.mark)?.mark,'high');
@@ -63,7 +63,7 @@ test('the check prose and the clue line after it show once, and check.xp absorbs
 test('old saves without prose or check fall back to text, with nothing dropped',()=>{
  const next=applyAction(make(),'tracks:mira',()=>20),old=legacy(next);
  const pages=storyPages(old),text=pages.map(p=>p.text).join(' ');
- assert.match(text,/^Mira: Read the tracks succeeded \(\d+ vs DC 10\)\. The tracks show captives were marched alive into the relay\.$/);
+ assert.match(text,/^Mira: Read the tracks succeeded \(\d+ vs DC 10\)\. One set of bootprints falters between two steady trails\. It looks like the guards marched a prisoner into the relay\.$/);
  assert.deepEqual(pages.flatMap(p=>p.tags).map(tagText),['+35 XP']);
 });
 test('a failed check keeps its prose and marks a natural 1; authored companion lines get a plate',()=>{

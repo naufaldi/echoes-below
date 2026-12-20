@@ -22,7 +22,7 @@ test('a successful companion check records the consequence as prose and the numb
  const s=echo(),mira=s.party.find(a=>a.id==='mira')!;const next=applyAction(s,'tracks:mira',n=>n===20?15:1);
  const [entry]=rolled(s,next);
  assert.equal(entry.text,`Mira: Read the tracks succeeded (${15+mira.attributes.insight} vs DC 10).`);
- assert.equal(entry.prose,'The tracks show captives were marched alive into the relay.');
+ assert.equal(entry.prose,'One set of bootprints falters between two steady trails. It looks like the guards marched a prisoner into the relay.');
  assert.deepEqual(entry.check,{kind:'check',actorId:'mira',skill:'insight',sides:20,natural:15,modifier:mira.attributes.insight,total:15+mira.attributes.insight,dc:10,success:true,xp:35});
  storyOnly(entry);framed(next,entry);
  assert.equal(JSON.parse(JSON.stringify(next)).logs.find((l:GameLog)=>l.id===entry.id).check.xp,35);

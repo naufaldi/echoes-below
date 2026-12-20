@@ -602,7 +602,7 @@ function enterScene(s:Save,id:SceneId){
  }
 }
 const UNHURT_AFTERMATH="The bell settles. In the silence, a deeper door unlocks beneath the relay. Your companions gather around the seal, unhurt and watchful. The next decision belongs to you.";
-const CAPTIVES="The tracks show captives were marched alive into the relay.";
+const CAPTIVES="One set of bootprints falters between two steady trails. It looks like the guards marched a prisoner into the relay.";
 const PLATE="A pressure plate is connected to the wall slits. The side ledge avoids it.";
 const HALT="You halt at a hidden pressure plate. The side ledge avoids it.";
 const MAINTENANCE="A relay diagram marks a maintenance entrance into the bell chamber.";
@@ -1095,7 +1095,10 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
   }else if(kind==="scrit-talk"){
    f.scritTalk=true;
    log(s,f.fed?"“Caravans stopped. Everyone blames us,” Scrit says. “Thank you for sharing your food. Maybe you will hear our side before you meet Vark.”":"“Caravans stopped. Everyone blames us,” Scrit says. “I just want my people to eat. Can you spare a ration?”","scrit",[],"authored",);
-  }else if(kind==="fight")startCombat(s,dice);else enterScene(s,"prison");
+  }else if(kind==="fight")startCombat(s,dice);else{
+   enterScene(s,"prison");
+   record(s,"The drivers refused to cross the ridge once the road started humming. Vark took their flour and lamp oil for the watch. Nobody agreed to that.","courier",[],"authored");
+  }
   break;
   case"prison":
   if(kind==="unlock")rescue(s,"unlock");else if(kind==="pick"){
