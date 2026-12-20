@@ -408,7 +408,8 @@ function HollowLight({reduced}:{reduced:boolean}){
 }
 // The six plinths key into the cap. After the circuit closes, each stone
 // retains its own colour. Remove the live fractures and their violet light.
-const closedCircuit=Set3D.arrange(l=>{
+// NAU-525: when Scrit kept the seal at the relay, its plinth holds light, not a stone.
+const circuitCap=(relay:boolean)=>Set3D.arrange(l=>{
  l.stem('#101d2b',0,.039,0,3.584,.19);
  l.stem('#334051',0,.139,0,2.848,.081);
  for(const r of [.59,1.162,2.652,3.276])l.ring(Set3D.brass,0,.182,0,r,true);
@@ -421,25 +422,26 @@ const closedCircuit=Set3D.arrange(l=>{
   l.box('#c69051',x*1.928,.244,z*1.928,2.91,.157,.371,-a);
   l.glass(color,x*1.871,.325,z*1.871,2.846,.042,.092,-a);
   l.box('#f8d691',x*1.872,.337,z*1.872,.542,.152,.542,-a+.785);
-  l.put('stone',color,[x*1.872,.468,z*1.872,.267,.301,.267,-a],'glass');
+  if(!(relay&&i===0))l.put('stone',color,[x*1.872,.468,z*1.872,.267,.301,.267,-a],'glass');
  });
  l.stem('#955c33',0,.321,0,.519,.33);
  l.put('point','#fff0ba',[0,.775,0,.413,.596,.413],'glass');
 });
+const closedCircuit=circuitCap(false),closedCircuitAtRelay=circuitCap(true);
 function HeartBelow({room,reduced}:{room:RoomCtx;reduced:boolean}){
- const sealed=room.save&&roomState(room.save).settled;
+ const sealed=room.save&&roomState(room.save).settled,relay=!!room.save&&!room.save.inventory.seal;
  return <>
   <Floor parts={slabs(1.2,{gap:.07,jitter:.015,seed:(i,j)=>i*31+j*7})} color="#25212b" seam="#5a1a50" base="#09070c" jitter={.14} roughness={.6}/>
   <group>
    <Instances parts={hbCircuit} color="#ffe9a8" material={lit('#ffe6a0')} shadow={false}/>{!sealed&&<Instances parts={hbFractures} color="#c070ff" material={lit('#b45cff',.85)} shadow={false}/>}
-   {sealed?<group position={[HOLLOW[0],0,HOLLOW[1]]}><Set3D.SetPieces layout={closedCircuit}/><Set3D.Halo at={[0,.715,0]} size={3.654} color="#ffdb85"/></group>:<HollowLight reduced={reduced}/>}
+   {sealed?<group position={[HOLLOW[0],0,HOLLOW[1]]}><Set3D.SetPieces layout={relay?closedCircuitAtRelay:closedCircuit}/><Set3D.Halo at={[0,.715,0]} size={3.654} color="#ffdb85"/></group>:<HollowLight reduced={reduced}/>}
    {/* The hollow: black, rimmed in violet, with the force bulging up through it. */}
    <mesh position={[HOLLOW[0],-.2,HOLLOW[1]]} geometry={plane} rotation={[0,0,0]} scale={[7.4,1,7.4]} material={lit('#000000')} raycast={noRaycast}/>
    <mesh position={[HOLLOW[0],-.19,HOLLOW[1]]} rotation={[-Math.PI/2,0,0]} material={lit('#b05cff')} raycast={noRaycast}><ringGeometry args={[3.5,3.68,64]}/></mesh>
    <mesh position={[HOLLOW[0],-.19,HOLLOW[1]]} rotation={[-Math.PI/2,0,0]} material={lit('#5a1f8a',.8)} raycast={noRaycast}><ringGeometry args={[4.1,4.2,64]}/></mesh>
    <Instances parts={hbStalactites} geometry={geo.cone} color="#2a2430" flat jitter={.2} shadow={false}/>
    {hbPylonAt.map(([x,z],i)=><Spin key={i} position={[x,2.9,z]} speed={.33} axis="y" reduced={reduced}>
-    <mesh rotation-y={i} scale={[.42,.6,.42]} geometry={shard} material={glow(STONE_COLOURS[i],STONE_COLOURS[i],.58)} raycast={noRaycast}/>
+    {!(relay&&i===0)&&<mesh rotation-y={i} scale={[.42,.6,.42]} geometry={shard} material={glow(STONE_COLOURS[i],STONE_COLOURS[i],.58)} raycast={noRaycast}/>}
     <mesh rotation-x={1.24} material={beam(STONE_COLOURS[i],.58)} raycast={noRaycast}><torusGeometry args={[.56,.021,5,32]}/></mesh>
    </Spin>)}
   </group>

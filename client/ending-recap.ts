@@ -9,7 +9,7 @@ export function endingParagraphs(save:EndingSave,title:string):string[]{
  const prose=(save.ending??'').replace(`${title}. `,'').trim(),last=save.facts.find(f=>f.id===`decision:${save.scene.id}`)?.text;
  return last&&prose.endsWith(last)&&prose.length>last.length?[prose.slice(0,-last.length).trim(),last]:[prose];
 }
-const SCRIT:Record<CampaignRecap['scrit'],string>={guardian:'Scrit keeps the relay’s watch, and the cookfire burns for whoever comes up the stairs.',friend:'Scrit shared his fire with you, and remembers who shared theirs.',scattered:'Scrit fled when the guards fell, and no one below has seen him since.',stranger:'Scrit never learned your names, and you never learned his side.'};
+const SCRIT:Record<CampaignRecap['scrit'],string>={guardian:'The seal still answers from Briarwatch, but the circuit holds it now, so Scrit’s watch can end when he likes. His cookfire burns for whoever comes up the stairs.',friend:'Scrit shared his fire with you, and remembers who shared theirs.',scattered:'Scrit fled when the guards fell, and no one below has seen him since.',stranger:'Scrit never learned your names, and you never learned his side.'};
 const name=(who:'mira'|'oren')=>who==='mira'?'Mira':'Oren';
 /** The path the run took, from the descent map: every room behind the party, plus the final one once its choice is made. */
 export function pathTaken(save:EndingSave):{depths:MapDepth[];cleared:number;total:number}{

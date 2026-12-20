@@ -88,9 +88,11 @@ export function playstyleLedger(s:Save,before?:string):PlaystyleLedger{
  const guides=s.chime?.visits.slice(0,through)??[];
  const mira=promisedTrust(s,rooms,'mira')+guides.filter(v=>v?.guide==='mira').length+MIRA_TRUST.filter(k=>f[`trust:${k}`]).length+earned(f,rooms,'mira');
  const oren=promisedTrust(s,rooms,'oren')+guides.filter(v=>v?.guide==='oren').length+OREN_TRUST.filter(k=>f[`trust:${k}`]).length+earned(f,rooms,'oren');
- const scrit=f.guardsDefeated?'scattered':f.fed?(chapterOneDone(s)&&!s.inventory.seal?'guardian':'friend'):'stranger';
- return {mercy,force,stance:force>mercy?'force':'mercy',mira,oren,companion:oren>mira?'oren':'mira',scrit};
+ return {mercy,force,stance:force>mercy?'force':'mercy',mira,oren,companion:oren>mira?'oren':'mira',scrit:scritFate(s)};
 }
+const scritFate=(s:Save):PlaystyleLedger['scrit']=>s.flags.guardsDefeated?'scattered':s.flags.fed?(chapterOneDone(s)&&!s.inventory.seal?'guardian':'friend'):'stranger';
+/** NAU-470: when the party entrusted the seal, it stays seated at Briarwatch under Scrit's watch. Its note reaches the party; its weight stays behind. */
+export const sealAtRelay=(s:Save)=>scritFate(s)==='guardian';
 /** NAU-471: the trust a companion's private conversations open on. The whole run's ledger plus conversations already answered, never below what an older save recorded. */
 export function companionTrust(s:Save):Record<Companion,number>{
  const l=playstyleLedger(s),answered=(who:Companion)=>COMPANION_STORIES.filter(story=>story.speaker===who&&s.flags[`bond:${story.id}`]).length;
@@ -123,8 +125,14 @@ export const ROOM_FORKS:RoomFork[]=[
  }},
 ];
 /** Issue #15: Scrit's people only help at the ferry when Scrit was actually befriended. */
-/** NAU-487: the last door counts the stones by their answer when the save does not hold the seal. Where the seal stays is still open (NAU-470). */
-const DOOR_WITHOUT_SEAL='Five stones answer one another and the final key fits. The choir offers supplies for a descent none of them has dared to make.';
+/** NAU-525: what a room says when the seal stayed at the relay (NAU-470). Four stones travel in the pack, the fifth answers from Briarwatch, the core completes the circuit. Keyed by room, then by fork variant where the room forks. */
+const AT_RELAY:Record<string,string>={
+ 'archive-1:mercy':'Black water laps at the steps below Briarwatch. Word has come down from the relay that your party chose talk over steel wherever it could. The ferryman has already loosened his chain and holds a lantern high for you. The current still tips his boat, and the chain hums back toward the bell far above.',
+ 'archive-1:force':'Black water laps at the steps below Briarwatch. Word of the fighting at the relay has reached the water before you. The ferryman has chained his boat to the far post and keeps a gaff hook across his knees. The current tips his boat, the chain hums back toward the bell far above, and he does not intend to carry armed strangers.',
+ 'choir-8':'Four stones answer from your pack. The fifth note comes from Briarwatch. The final key fits. The choir offers supplies for a descent none of them has dared to make.',
+ 'depth-7':'Five stones surround a hollow where the hungry force pushes against the world. The sixth answers from Briarwatch, and its note lights the last plinth. The refuge built to outlast one war still offers safety in exchange for a new keeper, though the complete circuit is ready.',
+};
+const atRelay=(s:Save,id:string,variant?:string)=>sealAtRelay(s)?AT_RELAY[variant?id+':'+variant:id]:undefined;
 const ARCHIVE_8_WITHOUT_SCRIT='The families above receive word. The ferryman and two Briarwatch lamplighters help carry the pages out of the flooded relay.';
 
 export function roomFork(s:Save,id:string){const fork=ROOM_FORKS.find(f=>f.room===id);if(!fork)return;const key=axisVariant(fork.axis,playstyleLedger(s,id));return {fork,key,variant:fork.variants[key]!};}
@@ -132,15 +140,15 @@ export function roomFork(s:Save,id:string){const fork=ROOM_FORKS.find(f=>f.room=
 export function playedRoom(s:Save,id:string):ExpeditionRoom|undefined{
  const room=expeditionRoom(id);if(!room)return;
  const fork=roomFork(s,id);
- if(fork){const v=fork.variant;return {...room,description:v.description,choice:v.choice,outcomes:v.outcomes,dc:room.dc+v.dc};}
+ if(fork){const v=fork.variant;return {...room,description:atRelay(s,id,fork.key)??v.description,choice:v.choice,outcomes:v.outcomes,dc:room.dc+v.dc};}
  if(id==='archive-8'&&!scritAlly(playstyleLedger(s,id)))return {...room,outcomes:[ARCHIVE_8_WITHOUT_SCRIT,room.outcomes[1]]};
- if(id==='choir-8'&&!s.inventory.seal)return {...room,description:DOOR_WITHOUT_SEAL};
- return room;
+ const relay=atRelay(s,id);return relay?{...room,description:relay}:room;
 }
 export function projectFork(s:Save,scene:{id:string;description:string;entities:{id:string;name:string;kind:string;position:[number,number];description:string;modelClassId?:string}[]}){
- if(scene.id==='choir-8'&&!s.inventory.seal)scene.description=DOOR_WITHOUT_SEAL;
- const fork=roomFork(s,scene.id);if(!fork)return;const v=fork.variant;
- scene.description=v.description;
+ const fork=roomFork(s,scene.id);
+ if(!fork){scene.description=atRelay(s,scene.id)??scene.description;return;}
+ const v=fork.variant;
+ scene.description=atRelay(s,scene.id,fork.key)??v.description;
  const way=scene.entities.find(e=>e.id==='encounter');if(way)way.description=v.choice[0];
  if(v.ally&&s.mode==='explore'&&!s.flags[`${scene.id}:resolved`])scene.entities.push({id:'fork-ally',name:v.ally.name,kind:'npc',modelClassId:'scout',position:[4,2],description:v.ally.description});
 }

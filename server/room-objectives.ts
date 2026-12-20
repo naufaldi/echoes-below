@@ -2,6 +2,7 @@ import {EXPEDITION} from '../shared/campaign.js';
 import type {Scene} from '../shared/types.js';
 import {offeredLetter} from './chime-post.js';
 import type {Save} from './game.js';
+import {sealAtRelay} from './playstyle.js';
 
 // Name only what can be seen on entry. The clue and both outcomes wait for a decision.
 const rooms:Record<string,[string,string]>={
@@ -48,7 +49,9 @@ const rooms:Record<string,[string,string]>={
 };
 
 export const evidenceX=-3.3;
-export function roomHeading(s:Save){return s.chime?rooms[s.sceneId]:undefined;}
+/** NAU-525: the seal stayed at the relay, so only people cross the black water. */
+const AT_RELAY:Record<string,string>={'archive-1':'Get three people across the black water.'};
+export function roomHeading(s:Save):[string,string]|undefined{const heading=s.chime?rooms[s.sceneId]:undefined,relay=heading&&sealAtRelay(s)?AT_RELAY[s.sceneId]:undefined;return heading&&relay?[heading[0],relay]:heading;}
 export function projectObjective(s:Save,scene:Scene){
  const heading=roomHeading(s);if(!heading||s.mode!=='explore')return;
  const [object,question]=heading,here=s.sceneId,resolved=s.flags[here+':resolved'];

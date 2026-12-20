@@ -28,7 +28,7 @@ import {offeredLetter} from './chime-post.js';
 import {chimeActions,chimeStage,chimeHelp,projectChime,resolveChime,type ChimeState} from'./chime.js';
 import {chapterRecaps,experienceAward} from'./chapter-recap.js';
 import {COMPANION_STORIES} from'../shared/companion-stories.js';
-import {stoneHandoff} from "./stone-handoffs.js";
+import {stoneHandoff,ferryAnswer} from "./stone-handoffs.js";
 import {EXPEDITION,expeditionRoom,expeditionScene} from"../shared/campaign.js";
 import {outcomeCheck,attackProse,trapProse,type Outcome} from'./outcome.js';
 import {randomUUID} from"node:crypto";
@@ -884,7 +884,11 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
   }else if(kind==='exp_next'){
    if(s.chime&&offeredLetter(s))(s.chime.post??={}).closed=true;
    const next=EXPEDITION[EXPEDITION.findIndex(r=>r.id===s.sceneId)+1];
-   if(next)enterScene(s,next.id);else finishCampaign(s);
+   if(next){
+    enterScene(s,next.id);
+    // NAU-525: a companion's line after the room page, so the landing keeps its recorded narration.
+    const answer=ferryAnswer(s);if(answer)record(s,answer.text,answer.speaker,[],"authored");
+   }else finishCampaign(s);
   }
   creditCheckXp(s,original);
   return stamp(s);
