@@ -6,6 +6,7 @@ import type {Save} from './game.js';
 import type {CampaignRecap,EndingId} from '../shared/endings.js';
 import {COMPANION_STORIES} from '../shared/companion-stories.js';
 import {ferryChoices} from './witness-testimony.js';
+import {groundedRoom} from './room-leads.js';
 
 /** Derived from flags every Release 1 save already records; nothing here is persisted. */
 export interface PlaystyleLedger {mercy:number;force:number;stance:'mercy'|'force';mira:number;oren:number;companion:Companion;scrit:'guardian'|'friend'|'scattered'|'stranger';}
@@ -151,8 +152,9 @@ const withoutBoat=(text:string)=>text.replace('a ferryman with his boat','a ferr
 export function shownEnding(s:Save){return s.ending&&lostBoat(s)&&s.ending.startsWith(`${ENDINGS['long-way-home'].title}. `)?withoutBoat(s.ending):s.ending;}
 export function lostBoat(s:Save){if(s.flags['archive-1:choice:1'])return LOST_BOAT[roomFork(s,'archive-1')?.key==='force'?'force':'mercy'];}
 export function roomFork(s:Save,id:string){const fork=ROOM_FORKS.find(f=>f.room===id);if(!fork)return;const key=axisVariant(fork.axis,playstyleLedger(s,id));return {fork,key,variant:fork.variants[key]!};}
-/** The room as this run experiences it: the base template with any fork variant and continuity applied. */
-export function playedRoom(s:Save,id:string):ExpeditionRoom|undefined{
+/** The room as this run experiences it: the base template with any fork variant and continuity applied, naming only what the party knows (NAU-496). */
+export function playedRoom(s:Save,id:string):ExpeditionRoom|undefined{const room=forkedRoom(s,id);return room&&groundedRoom(s,room);}
+function forkedRoom(s:Save,id:string):ExpeditionRoom|undefined{
  const room=expeditionRoom(id);if(!room)return;
  const fork=roomFork(s,id);
  if(fork){const v=fork.variant;return {...room,description:atRelay(s,id,fork.key)??v.description,choice:v.choice,outcomes:v.outcomes,dc:room.dc+v.dc};}
@@ -160,11 +162,11 @@ export function playedRoom(s:Save,id:string):ExpeditionRoom|undefined{
  const relay=atRelay(s,id);return relay?{...room,description:relay}:room;
 }
 export function projectFork(s:Save,scene:{id:string;description:string;entities:{id:string;name:string;kind:string;position:[number,number];description:string;modelClassId?:string}[]}){
- const fork=roomFork(s,scene.id);
+ const fork=roomFork(s,scene.id),way=scene.entities.find(e=>e.id==='encounter'),played=playedRoom(s,scene.id);
+ if(way&&played)way.description=played.choice[0];
  if(!fork){scene.description=atRelay(s,scene.id)??scene.description;return;}
  const v=fork.variant;
  scene.description=atRelay(s,scene.id,fork.key)??v.description;
- const way=scene.entities.find(e=>e.id==='encounter');if(way)way.description=v.choice[0];
  if(v.ally&&s.mode==='explore'&&!s.flags[`${scene.id}:resolved`])scene.entities.push({id:'fork-ally',name:v.ally.name,kind:'npc',modelClassId:'scout',position:[4,2],description:v.ally.description});
 }
 

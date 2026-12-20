@@ -9,7 +9,7 @@ type Campaign='classic'|'seventh-chime';
 type Reading='skipped'|'failed'|'read';
 const high=(sides:number)=>sides,low=()=>1;
 const voiced=async(text:string)=>(await passageTakes({text})).length>0;
-function reach(campaign:Campaign){
+function reach(campaign:Campaign,taught=true){
  let s=createSave({name:'Refectory guest',classId:'guardian',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'echo-v1',...(campaign==='seventh-chime'?{campaign}:{})});
  const ids=()=>legalActions(s).map(a=>a.id);
  const take=(id:string,dice:(sides:number)=>number=high)=>{assert.ok(ids().includes(id),`${s.sceneId} cannot take ${id}`);s=JSON.parse(JSON.stringify(applyAction(s,id,dice)));};
@@ -17,7 +17,7 @@ function reach(campaign:Campaign){
  const advance=()=>{for(let n=0;n<12;n++){const a=ids().find(id=>id.startsWith('advance:'));if(!a)break;take(a);}};
  pass();
  for(const id of ['enter','ledge','offer','prison','unlock','ledger','bell','negotiate','secure','continue_campaign'])take(id);
- while(s.sceneId!=='choir-3'){pass();advance();if(!s.flags[s.sceneId+':resolved'])take(ids().includes('exp_choice:1')?'exp_choice:1':'exp_choice:0');take('exp_next');}
+ while(s.sceneId!=='choir-3'){pass();advance();if(!s.flags[s.sceneId+':resolved'])take(s.sceneId==='choir-2'?`exp_choice:${taught?0:1}`:ids().includes('exp_choice:1')?'exp_choice:1':'exp_choice:0');take('exp_next');}
  pass();advance();
  return {s:()=>s,take};
 }
@@ -34,9 +34,10 @@ test(`${campaign}: the Silent Refectory says the elders teach the silence rule, 
  assert.ok(!run.s().flags['choir-3:evidence'],'no inspection was needed to learn who holds the rule');
 });
 
-for(const campaign of ['classic','seventh-chime'] as const)for(const reading of ['skipped','failed','read'] as const)for(const choice of [0,1] as const)
-test(`${campaign}, slate ${reading}, ${choice?'the elders lift the rule':'the child’s joke'}: the stones stay still and the song’s rest stays its own silence`,async()=>{
- const run=reach(campaign);
+for(const campaign of ['classic','seventh-chime'] as const)for(const taught of [true,false])for(const reading of ['skipped','failed','read'] as const)for(const choice of [0,1] as const)
+test(`${campaign}, rest ${taught?'taught at the library':'never found'}, slate ${reading}, ${choice?'the elders lift the rule':'the child’s joke'}: the stones stay still and the song’s rest stays its own silence`,async()=>{
+ const run=reach(campaign,taught);
+ assert.ok(run.s().flags[`choir-2:choice:${taught?0:1}`]);
  if(reading!=='skipped')run.take('exp_evidence',reading==='read'?high:low);
  assert.equal(!!run.s().flags['choir-3:evidenceMissed'],reading==='failed');
  const before=run.s().logs.length;
@@ -51,7 +52,9 @@ test(`${campaign}, slate ${reading}, ${choice?'the elders lift the rule':'the ch
  assert.ok(page,`a page opens with what the party sees: ${after}`);
  assert.ok(!pages.some(p=>LEADS[1-choice].test(p)),'not the other route’s page');
  assert.match(page!,/This silence is the elders’ caution, not the machine’s law\./,'the rule belongs to the elders');
- assert.match(page!,/The missing rest belongs to the song, for the whole choir to hold\./,'the song’s rest is not table talk');
+ // NAU-496: the rest is the party's to name only once the Resonance Library showed it.
+ if(taught)assert.match(page!,/The missing rest belongs to the song, for the whole choir to hold\./,'the song’s rest is not table talk');
+ else assert.doesNotMatch(page!,/\brest\b/,'a party that never found the rest is not told about it');
  assert.ok(!(await voiced(page!)),'no recording claims the new page');
  assert.equal(run.s().logs.filter(l=>/stones in your pack lie still/.test(l.text)).length,1,'the party reads it once');
 });

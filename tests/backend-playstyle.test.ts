@@ -54,7 +54,8 @@ test('each chapter fork selects its variant from the ledger and keeps it while t
   const kindText=fork.room==='archive-1'?'Black water laps at the steps below Briarwatch. Word has come down from the relay that your party chose talk over steel wherever it could. The ferryman has already loosened his chain and holds a lantern high for you. The current still tips his boat, and the chain hums back toward the bell far above.':a.variant.description;
   assert.equal(viewA.scene.description,kindText);assert.equal(viewB.scene.description,b.variant.description);assert.notEqual(viewA.scene.description,viewB.scene.description);
   const labels=(s:Save)=>legalActions(s).filter(o=>o.id.startsWith('exp_choice')).map(o=>o.label);
-  assert.deepEqual(labels(kind),a.variant.choice);assert.notDeepEqual(labels(kind),labels(harsh));
+  // NAU-496: until the Ember Theatre's script is read, its secret-route option is offered as what the party can see.
+  assert.deepEqual(labels(kind),fork.room==='market-5'?[a.variant.choice[0],'Rewrite the ending from the council’s script']:a.variant.choice);assert.notDeepEqual(labels(kind),labels(harsh));
   assert.equal(legalActions(kind).find(o=>o.id==='exp_choice:0')!.check!.dc,expeditionRoom(fork.room)!.dc+a.variant.dc);
   if(a.variant.ally)assert.ok(viewA.scene.entities.some(e=>e.name===a.variant.ally!.name));
   // Winning a fight inside the fork room must not flip which version of the room the party is standing in.

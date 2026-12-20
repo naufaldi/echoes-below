@@ -22,13 +22,14 @@ import {makeCharacter,restoreClassResources,classResources} from'../shared/curat
 import {projectTactical,initializeTactical,startTacticalCombat,tacticalActions,applyTactical,tacticalProposal} from'./tactical.js';
 import {CAMPAIGN_CONSEQUENCES,availableConsequences,campaignEffects} from'./campaign-consequences.js';
 import {playedRoom,projectFork,relayEntryText,endingText,shownEnding,campaignRecap,companionTrust,lostBoat,CHOICE_TRUST} from'./playstyle.js';
+import {uncovered} from'./room-leads.js';
 import {evidenceX,projectObjective,roomHeading} from './room-objectives.js';
 import {meetingActions,placeGuest,roomGuest} from './chime-guests.js';
 import {offeredLetter} from './chime-post.js';
 import {chimeActions,chimeStage,chimeHelp,projectChime,resolveChime,type ChimeState} from'./chime.js';
 import {chapterRecaps,experienceAward} from'./chapter-recap.js';
 import {COMPANION_STORIES} from'../shared/companion-stories.js';
-import {stoneHandoff,ferryAnswer} from "./stone-handoffs.js";
+import {stoneHandoff,ferryAnswer,living} from "./stone-handoffs.js";
 import {stallTrail,lampHandoff,firstGroupUp,rootliftArrival,lastCageUp} from "./tavin-trail.js";
 import {lettersPayoff} from "./rootlift-letters.js";
 import {furnaceArrival} from "./furnace-trail.js";
@@ -297,7 +298,7 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
    o.check={...o.check!,modifier:terms.modifier,parts:terms.parts};
    a.push(o);
   }
-  if(!f[`${prefix}:talk`])a.push(opt('exp_talk',s.chime?'Listen to '+(expedition.voice.startsWith('Mira')?'Mira':'Oren'):'Hear your companions','Listen to the party’s personal response.','interact','encounter'));
+  if(!f[`${prefix}:talk`]&&living(s,expedition.voice.startsWith('Mira')?'mira':'oren'))a.push(opt('exp_talk',s.chime?'Listen to '+(expedition.voice.startsWith('Mira')?'Mira':'Oren'):'Hear your companions','Listen to the party’s personal response.','interact','encounter'));
   if(!f[`${prefix}:supplies`])a.push(opt('exp_supplies','Search the supplies',expeditionSupplyReward(s).description,'inspect','supplies'));
   if(!f[`${prefix}:resolved`]){
    const named=prefix==='archive-3'&&!!f['index:solved'],prepared=infirmaryPrepared(s),garden=inkPrepared(s),certain=defeated||named||prepared||garden;
@@ -878,9 +879,13 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
      check:outcomeCheck('check',roller.id,room.challenge,r,dc,success,{advantage:terms.advantage})});
    }
    if(success){
+    // NAU-496: judged before this choice is recorded, because a recorded choice that uncovers the fact also counts as knowing it.
+    const found=uncovered(s,prefix,choice);
     f[`${prefix}:resolved`]=true;
     f[`${prefix}:choice:${choice}`]=true;
     fact(s,`decision:${prefix}`,choice===0&&inkPrepared(s)?INK_RESCUE:choice===0&&infirmaryPrepared(s)?PREPARED_RESCUE:room.outcomes[choice]);
+    // NAU-496: what the action uncovered when the party had not found it, after the recorded outcome so it keeps its narration.
+    if(found)log(s,found,'dm',[],'authored');
     awardExperience(s,`room:${prefix}`);
     if(choice===0&&!f[`xp:encounter:${prefix}`]&&(!s.tactical||CURATED_ENCOUNTERS[prefix]))awardExperience(s,`resolution:${prefix}`);
     const won=CHOICE_TRUST[prefix]?.[choice];if(won)s.relationships[won]=Math.min(20,s.relationships[won]+1);
@@ -893,7 +898,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     // NAU-491: what the witnesses left, after the recorded outcome and any stone handoff.
     const testimony=testimonyAfter(s,prefix,choice);if(testimony)log(s,testimony,'dm',[],'authored');
     // NAU-495: the stones stay still whichever way the refectory's rule was set aside, after the recorded outcome.
-    const refectory=refectoryAfter(prefix,choice);if(refectory)log(s,refectory,'dm',[],'authored');
+    const refectory=refectoryAfter(s,prefix,choice);if(refectory)log(s,refectory,'dm',[],'authored');
    }else{
     const r=damageRoll(dice,6,0,'Setback');
     const before=roller.hp;roller.hp=Math.max(1,roller.hp-r.total);const lost=before-roller.hp;
