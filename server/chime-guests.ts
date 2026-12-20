@@ -24,7 +24,7 @@ const guests:Record<string,Meeting>={
   scene:'The ferryman will take three passengers. There are four benches in his boat. On the last one, in a neat hand, somebody has painted a single word. Reserved.',
   voice:'My wife comes home on the late ferry. I know. I run the late ferry. I can see how that might look.',
   companion:'oren',later:'archive-2',
-  bond:['Put Oren’s coat on the empty bench','Oren tucks the sleeves in. The ferryman rows out with his back straight for the first time in a year. At the landing Oren leaves his coat behind.'],
+  bond:['Put Oren’s coat on the empty bench','Oren folds his coat over the reserved bench and tucks the sleeves in. The ferryman looks at it for a long moment, then straightens the collar with his own hands. The coat stays on the bench.'],
   lesson:['Ask how she read the river','“Watch the black reeds. They bend towards the last person who read them.” The ferryman gives you a page folded into a little boat. Its prow turns towards the garden.']
  },
  'archive-7':{

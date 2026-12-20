@@ -122,6 +122,8 @@ export interface Scene {
   /** Only the outcome already recorded in the party's journal for this room. */
   resolution?:0|1;
   mealShared?:true;
+  /** NAU-488: the Ferry of Names after the ferryman lost his boat at the Sluice Stair. */
+  boatLost?:true;
   inkGarden?: {sleeved:boolean;ready:boolean;departed:boolean;lanternTaken:boolean};
   infirmary?: {braced:boolean;drained:boolean;rescued:boolean;spilled?:true};
   bellIndex?: {read:boolean;solved:boolean;sequence:import("./bell-index.js").IndexPlate[]};
