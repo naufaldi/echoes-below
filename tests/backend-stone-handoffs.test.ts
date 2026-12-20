@@ -13,6 +13,8 @@ type Campaign='classic'|'seventh-chime';type Seal='secure'|'entrust';
 const certain=(sides:number)=>sides;
 const voiced=async(p:StoryPage)=>(await passageTakes({text:p.text,role:p.name??''})).length>0;
 const names=(text:string,ordinal:string)=>new RegExp(`\\b${ordinal} stone\\b`,'i').test(text);
+/** The party holds that stone now, said in the same sentence: ours, handed to us, I have it, it comes with us, into your keeping, to your party, you lift it. */
+const held=(text:string,ordinal:string)=>text.split(/(?<=[.!?])\s+/).some(s=>names(s,ordinal)&&/\b(is ours|handed us|I have|comes with us|into your keeping|to your party|you lift)\b/i.test(s));
 interface Seen {pages:Record<string,StoryPage[]>;entry:Record<string,StoryPage[]>;clue:string;recaps:string[];s:Save}
 function walk(campaign:Campaign,choice:0|1,seal:Seal):Seen{
  let s=createSave({name:'Stone bearer',classId:'guardian',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'echo-v1',...(campaign==='seventh-chime'?{campaign}:{})});
@@ -41,12 +43,13 @@ const runs=RUNS.map(([campaign,choice,seal])=>({campaign,choice,seal,seen:walk(c
 for(const {campaign,choice,seal,seen} of runs)test(`NAU-487: ${campaign}, option ${choice}, seal ${seal}: a companion takes each stone on a page of its own, after the room's recorded outcome`,async()=>{
  for(const [room,ordinal] of Object.entries(STONES)){
   const pages=seen.pages[room]!,handoff=pages.find(p=>names(p.text,ordinal));
-  assert.ok(handoff,`${room} option ${choice} shows the ${ordinal} stone changing hands: ${pages.map(p=>p.text).join(' | ')}`);
+  assert.ok(handoff,`${room} option ${choice} names the ${ordinal} stone: ${pages.map(p=>p.text).join(' | ')}`);
+  assert.ok(held(handoff.text,ordinal),`${room} option ${choice}: the party takes the ${ordinal} stone: ${handoff.text}`);
   assert.equal(handoff.name,'Mira','Mira is standing, so she says it');
   assert.ok(!await voiced(handoff),'no recording is borrowed for the new line');
   const outcome=pages.filter(p=>p!==handoff&&p.text);
   assert.ok(outcome.length>0&&await voiced(outcome.at(-1)!),`${room} option ${choice} keeps its recorded outcome: ${outcome.map(p=>p.text).join(' | ')}`);
-  assert.ok(seen.recaps.some(line=>names(line,ordinal)),`the chapter recap names the ${ordinal} stone`);
+  assert.ok(seen.recaps.some(line=>held(line,ordinal)),`the chapter recap says the party took the ${ordinal} stone`);
  }
  // The Last Conductor: the fifth stone has already left its circle when the party reads the cage.
  assert.match(seen.clue,/\bfifth stone has already left its circle\b/);
@@ -77,7 +80,7 @@ test('NAU-487: with Mira down, Oren takes the stone; with both down, the narrato
  const oren=at(['mira']).find(p=>names(p.text,'second'));
  assert.equal(oren?.name,'Oren');
  const narrator=at(['mira','oren']).filter(p=>names(p.text,'second'));
- assert.ok(narrator.length&&narrator.every(p=>p.voice==='narrator'),'the narrator names the stone when no companion is standing');
+ assert.ok(narrator.length&&narrator.every(p=>p.voice==='narrator')&&narrator.some(p=>held(p.text,'second')),'the narrator says the party takes the stone when no companion is standing');
 });
 test('NAU-487: after fighting through the force choir, either option still hands the party the fifth stone and keeps the outcome recording',async()=>{
  let before:Save|undefined;
@@ -87,7 +90,7 @@ test('NAU-487: after fighting through the force choir, either option still hands
  for(const choice of [0,1] as const){
   const pages=storyPages(publicSave(applyAction(JSON.parse(JSON.stringify(before)),`exp_choice:${choice}`,certain)));
   const handoff=pages.find(p=>names(p.text,'fifth'));
-  assert.ok(handoff&&handoff.voice==='character',`force option ${choice}: a companion takes the fifth stone: ${pages.map(p=>p.text).join(' | ')}`);
+  assert.ok(handoff&&handoff.voice==='character'&&held(handoff.text,'fifth'),`force option ${choice}: a companion takes the fifth stone: ${pages.map(p=>p.text).join(' | ')}`);
   const outcome=pages.filter(p=>p!==handoff&&p.text).at(-1);
   assert.ok(outcome&&await voiced(outcome),`force option ${choice} keeps its recorded outcome: ${outcome?.text}`);
  }
