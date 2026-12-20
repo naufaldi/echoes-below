@@ -365,7 +365,7 @@ function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
   break;
   case"bell":{
    const parley=h.hp>0&&f.rescued&&f.sealKnowledge&&!varkTalksClosed(f)?["the negotiated seal transfer"]:[],missing=[...(f.rescued?[]:["the courier’s word"]),...(f.sealKnowledge?[]:["proof of what the seal holds"])];
-   a.push(opt("fight","Fight Vark",closes((h.hp>0&&missing.length&&!varkTalksClosed(f)?`Vark will not hear terms without ${missing.join(" and ")}. `:"")+"Begin combat. Alarm may have brought reinforcements.",parley),"attack","vark",undefined,undefined,undefined,true,),);
+   a.push(opt("fight","Fight Vark",closes((h.hp>0&&missing.length&&!varkTalksClosed(f)?`Vark will not hear terms without ${missing.join(" and ")}. `:"")+"Begin combat. "+(f.alarm?"The alarm brought a second sentry to Vark’s side.":"Vark has one sentry."),parley),"attack","vark",undefined,undefined,undefined,true,),);
    if(parley.length)a.push(opt("negotiate","Negotiate a seal transfer",`Present the courier’s testimony and the evidence about the seal. Presence DC${parleyDC(s)}; failure begins combat and ends the talks.`,"persuade","vark","hero",parleyDC(s),"presence",true,),);
    if(f.maintenance)a.push(opt("maintenance","Use the maintenance entrance",closes("The diagram shows a passage from the threshold along the west wall. Begin combat with advantage on party initiative. No surprise damage.",parley),"move","maintenance",undefined,undefined,undefined,true,),);
    break;
@@ -388,6 +388,7 @@ export function publicSave(s:Save):PublicSave{
  const scene=structuredClone(baseScenes[sceneId]);
  projectFork(s,scene);
  scene.description=rootliftArrival(s,sceneId)??scene.description;
+ if(sceneId==='bell'&&flags.alarm&&s.mode==='explore')scene.bellReinforced=true;
  projectObjective(s,scene);
  if(sceneId.startsWith('archive-')&&flags[sceneId+':resolved']&&s.facts.some(f=>f.id==='decision:'+sceneId)){
   if(flags[sceneId+':choice:0'])scene.resolution=0;
@@ -580,6 +581,7 @@ function enterScene(s:Save,id:SceneId){
  });
  if(s.tactical)placeExplorationParty(s,s.party[0],[0,-1.5]);
  record(s,publicSave(s).scene.description,"dm",[],"authored");
+ if(id==="bell"&&s.flags.alarm)record(s,"A second sentry steps up beside the first, still catching his breath. “Heard the alarm, Commander. Came as fast as I could.”","dm",[],"authored");
 }
 const UNHURT_AFTERMATH="The bell settles. In the silence, a deeper door unlocks beneath the relay. Your companions gather around the seal, unhurt and watchful. The next decision belongs to you.";
 const CAPTIVES="The tracks show captives were marched alive into the relay.";
@@ -590,12 +592,18 @@ const GUARDS_YIELD="The guards lower their spears and hand over the gate key.";
 const JAMMED="The lock jams. You can still break the gate.";
 const COURIER="The rescued courier testifies that Vark is containing a dangerous force, not ringing the bell to summon an army.";
 const SEAL_TRANSFER="Vark studies the courier’s testimony, then nods. Together, you transfer the seal without breaking its ward.";
-function trap(s:Save,a:Actor,dice:Dice){
+export function alertWatch(s:Save,cause:"chain"|"guard"){
+ if(s.flags.alarm)return;
+ s.flags.alarm=true;
+ record(s,cause==="chain"?"A whistle answers the clatter of the chain. “Alarm!” a voice calls. “To the bell!”":"A guard blows a shrill blast on his whistle. “Alarm! To the bell!”","dm",[],"rules",undefined,undefined,undefined,{lead:true});
+}
+function trap(s:Save,a:Actor,dice:Dice,cross=false){
  const r=damageRoll(dice,6,0,"Pressure plate");
  a.hp=Math.max(0,a.hp-r.total);
  s.flags.trapSpent=true;
- s.flags.alarm=true;
  log(s,`The plate drops. A dart strikes ${a.name} for ${r.total} damage. The chain crashes; the mechanism is spent.`,a.id,[r],);
+ if(cross&&s.party.some(x=>x.hp>0))enterScene(s,"cookfire");
+ alertWatch(s,"chain");
 }
 /** #66: `how` records which gate option freed the courier, for the chapter recap. Older saves lack it. */
 function rescue(s:Save,how:"unlock"|"pick"|"force"){
@@ -1022,12 +1030,15 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
    if(check(s,dice,leader,"insight",13,"inspect","Cautious crossing",{pass:HALT,fail:trapProse(leader)},)){
     f.plate=true;
     fact(s,"plate",HALT);
-   }else{ trap(s,leader,dice); if(s.party.some(x=>x.hp>0))enterScene(s,"cookfire"); }
+   }else trap(s,leader,dice,true);
   }else{
    s.ticks+=kind==="quick"?1:2;
    // Only an unobserved plate fires on a careful crossing; a marked one is stepped around.
-   if(kind==="cautious"&&f.plate&&!f.trapSpent)log(s,"You step around the marked pressure plate and cross the hall.");else if(!f.trapSpent)trap(s,leader,dice);
-   if(s.party.some(x=>x.hp>0))enterScene(s,"cookfire");
+   if(!f.trapSpent&&!(kind==="cautious"&&f.plate))trap(s,leader,dice,true);
+   else{
+    if(!f.trapSpent)log(s,"You step around the marked pressure plate and cross the hall.");
+    enterScene(s,"cookfire");
+   }
   }
   break;
   case"cookfire":
@@ -1046,7 +1057,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     f.passage=true;
     s.inventory.guardKey=true;
     log(s,GUARDS_YIELD);
-   }else{ f.persuadeFailed=true; f.alarm=true; }
+   }else{ f.persuadeFailed=true; alertWatch(s,"guard"); }
   }else if(kind==="distract"){
    f.distractTried=true;
    f.guardsDistracted=false;
@@ -1056,7 +1067,7 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     f.passage=true;
     f.guardsDistracted=true;
     log(s,pass,decoy.id,[],"authored");
-   }else f.alarm=true;
+   }else alertWatch(s,"guard");
   }else if(kind==="scrit-talk"){
    f.scritTalk=true;
    log(s,f.fed?"“Caravans stopped. Everyone blames us,” Scrit says. “Thank you for sharing your food. Maybe you will hear our side before you meet Vark.”":"“Caravans stopped. Everyone blames us,” Scrit says. “I just want my people to eat. Can you spare a ration?”","scrit",[],"authored",);

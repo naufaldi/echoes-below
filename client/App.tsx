@@ -97,7 +97,7 @@ export default function App(){
   cancelRecording();setNearScene('');
   // Same-room story choices deserve the full stage too. Keep the drawer for
   // routine actions, and only fold it after the server accepts the choice.
-  const passage=s.mode==='explore'&&narrationEntries(s).some(l=>l.source==='authored');
+  const passage=s.mode==='explore'&&narrationEntries(s).some(l=>l.source==='authored'||l.lead);
   if(passage||s.scene.id!==save?.scene.id||s.companionStoryId||save?.companionStoryId||s.journey&&s.journey.stage!=='road')setDrawer(false);
   stopVoice();setDialogue(null);setIntent('');setSave(s);localStorage.setItem('echoes-save',s.id);setSelected('');
  };

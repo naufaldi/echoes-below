@@ -107,6 +107,32 @@ test('breaking the gate shows the crash, then the alarm, then the courier and Or
  const loud=reach(['enter','inspect:hero','disarm:hero','quick','offer','prison']);assert.ok(loud.flags.alarm);
  assert.equal(told(applyAction(loud,'force',n=>n)),[crash,courier,oren].join(' '));
 });
+for(const campaign of [undefined,'seventh-chime'] as const)for(const rulesVersion of ['echo-v1',CURATED_RULES_VERSION] as const){
+ const go=(s:Save,...ids:string[])=>ids.reduce((state,id)=>applyAction(state,id,['persuade','distract','disarm:hero','cautious'].includes(id)?()=>1:n=>n),s);
+ const hall=()=>go(createSave({name:'Aria',classId:'scout',backgroundId:'envoy',appearanceId:'moon',campaign,rulesVersion}),...campaign?['chime:go:post','chime:people','chime:return']:[],'tracks:hero','enter');
+ const told=(s:Save)=>storyPages(view(s),{readAloud:true}).map(p=>p.text).join(' ');
+ const signal=(s:Save,count=1)=>assert.equal(told(s).match(/whistle/gi)?.length??0,count,told(s));
+ const chamber=(prison:Save,reinforced:boolean)=>{
+  const bell=go(prison,'bell');
+  assert.equal(/second .*alarm/i.test(told(bell)),reinforced,told(bell));
+  assert.equal(view(go(bell,'fight')).enemies.length,reinforced?3:2);
+  assert.equal(view(go(bell,'negotiate')).scene.id,'aftermath');
+ };
+ test(`${campaign??'classic'} ${rulesVersion}: the watch answers once, and only a live alarm brings another sentry`,()=>{
+  const start=hall(),quiet=go(start,'ledge');
+  chamber(go(quiet,'offer','prison','unlock'),false);
+  signal(go(quiet,'persuade'));signal(go(quiet,'distract'));
+  const refused=go(quiet,'persuade','distract');signal(refused,0);
+  chamber(go(refused,'offer','prison','force'),true);
+  for(const route of [['quick'],['cautious'],['inspect:hero','disarm:hero']])signal(go(start,...route));
+  const chain=go(start,'counterweight:read','counterweight:pin');signal(chain);signal(go(chain,'quick'),0);
+  if(rulesVersion===CURATED_RULES_VERSION){
+   const recalled=go(quiet,'distract','offer','scrit-talk','scrit:captive','scrit:standdown','prison');
+   chamber(go(recalled,'unlock'),false);
+   const forced=go(recalled,'force');assert.match(told(forced),/crash.*alerted.*courier.*Oren/);chamber(forced,true);
+  }
+ });
+}
 test('entering a room opens with its description, marked for the read-aloud page only when asked',()=>{
  const entered=view(applyAction(make(),'enter',()=>10));
  assert.equal(storyPages(entered,{readAloud:true})[0]!.text.length>0&&storyPages(entered,{readAloud:true})[0]!.readAloud,true);
