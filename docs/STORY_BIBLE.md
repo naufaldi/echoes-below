@@ -194,10 +194,10 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Ink Garden | The apprentice's light or the living pages | Mira / Oren | Apprentice testifies at Sel (option 0). Clue: Tavin was employed, not held. |
 | Bell Index | Restore Ilyra or take the drawer | Mira / — | **Key reveal: six tuning stones.** Ilyra's records reach the Council (III). |
 | Flooded Infirmary | The medic or the medicine | Oren / — | The medic heals the party at the Thorn Infirmary (IV) |
-| Witness Vault (post stop) | Release the copies or keep the testimony | Mira / Oren | Mira's "A voice is not a person" |
+| Witness Vault (post stop) | Release the copies or keep the testimony | Mira / Oren | Mira's "A voice is not a person". Released: only the names and the party's memory remain. Kept: sealed testimony, always called copies. Either can precede either ferry choice (NAU-491). |
 | Glass Causeway | Trust Mira or rope everyone | Mira / Oren | Mira reads the anchors at the Fracture Gallery (VI) |
 | Keeper of Debts | Challenge the contract or pay with false history | Mira / — | **Second stone**, handed over on either option; a standing companion says so after the outcome (NAU-487) |
-| Ferry of Names | Names home or testimony to the market | Mira / Oren | Ferry token with a split sun leads to the market. Scrit's people help only if allied (`server/playstyle.ts:120`). The recovered stone hums in answer to the seal; on Entrust a standing companion says the answer comes from Briarwatch (NAU-525). Neither choice moves the seal. |
+| Ferry of Names | Names home or testimony to the market | Mira / Oren | Ferry token with a split sun leads to the market. Scrit's people help only if allied (`server/playstyle.ts:120`). The recovered stone hums in answer to the seal; on Entrust a standing companion says the answer comes from Briarwatch (NAU-525). Neither choice moves the seal. The labels and a page after the outcome follow the vault: names alone, or names with the sealed testimony; home to the families, or carried to the council (NAU-491). |
 
 **Hand-off:** "Beyond the landing, warm air smells of coal and bread." **Chime crossing II:** Midnight Barge or Salt Press, both about the erased street map.
 
@@ -211,9 +211,9 @@ The **Hand-off** column is the line or object that should carry the player into 
 | Glassblower's Stall | Repair the lanterns or get the map now | Mira / — | Arrival: the ferry clue's split sun is painted over her stall; without it she picks Mira out by her brother's face. Both options hand over Tavin's lamp, token in its base, with his map to the Rootlift (mended on option 0, still cracked on option 1, where the refugee lamps stay broken) (NAU-490). |
 | Bone Auction | Free the soldier or buy the record | Oren / — | Oren's "The name behind the shield" |
 | Well Under the Forge | Close the council pipe or build a filter | Mira / Oren | Guild supplies at the Garden of Locks (option 1) |
-| Ember Theatre (**fork: Scrit**) | Public truth or the secret route | Mira / Oren | Scrit's cousin, or the party cast as villains |
+| Ember Theatre (**fork: Scrit**) | Public truth or the secret route | Mira / Oren | Scrit's cousin, or the party cast as villains. On arrival, in either troupe, a page says what the true testimony can be: the carried copies, the carried names, or (sent home) the party reading the names as living witnesses (NAU-491). |
 | Furnace Heart | Coal, or shut it down until the prisoners are free | — / Mira | The **third stone** is freed from powering the market |
-| Council of Three | Public accounting or restitution | Oren / Mira | Both options hand over the **third stone**; a companion says so after the outcome (NAU-487). Ilyra's records help. |
+| Council of Three | Public accounting or restitution | Oren / Mira | Both options hand over the **third stone**; a companion says so after the outcome (NAU-487). Ilyra's records help, as her own aid. A carried packet gets a destination: accounting makes it the inquiry's first exhibit, restitution sends it up to Briarwatch with a payment to each named family (NAU-491). |
 | Rootlift | Letters into the prison or left with a courier | Mira / Oren | Tavin's warning: "Never agree to stay." The letters are answered on leaving the prison (IV A Place Without Locks, NAU-492). |
 
 **Hand-off:** "A freight lift descends through roots wider than houses." **Chime crossing III:** Window Kiln (Harl) or Ash Mint (Bess).

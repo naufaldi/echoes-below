@@ -31,6 +31,7 @@ import {COMPANION_STORIES} from'../shared/companion-stories.js';
 import {stoneHandoff,ferryAnswer} from "./stone-handoffs.js";
 import {stallTrail,lampHandoff} from "./tavin-trail.js";
 import {lettersPayoff} from "./rootlift-letters.js";
+import {testimonyAfter,theatreReading} from "./witness-testimony.js";
 import {EXPEDITION,expeditionRoom,expeditionScene} from"../shared/campaign.js";
 import {outcomeCheck,attackProse,trapProse,type Outcome} from'./outcome.js';
 import {randomUUID} from"node:crypto";
@@ -884,6 +885,8 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const handoff=stoneHandoff(s,prefix);if(handoff){log(s,handoff.text,handoff.speaker,[],handoff.speaker==='dm'?'rules':'authored');if(!s.facts.some(x=>x.id===`handoff:${prefix}`))s.facts.push({id:`handoff:${prefix}`,text:handoff.text});}
     const lamp=lampHandoff(prefix,choice);if(lamp)log(s,lamp,'dm',[],'authored');
     const letters=lettersPayoff(s,prefix,choice);if(letters)log(s,letters,'dm',[],'authored');
+    // NAU-491: what the witnesses left, after the recorded outcome and any stone handoff.
+    const testimony=testimonyAfter(s,prefix,choice);if(testimony)log(s,testimony,'dm',[],'authored');
    }else{
     const r=damageRoll(dice,6,0,'Setback');
     const before=roller.hp;roller.hp=Math.max(1,roller.hp-r.total);const lost=before-roller.hp;
@@ -900,6 +903,8 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     const answer=ferryAnswer(s);if(answer)record(s,answer.text,answer.speaker,[],"authored");
     // NAU-490: what led the party to the glassblower, after the stall's recorded page.
     if(next.id==='market-2')record(s,stallTrail(s),"dm",[],"authored");
+    // NAU-491: what the troupe can read, after the theatre's recorded page. Forward entry only.
+    const reading=next.id==='market-5'?theatreReading(s):undefined;if(reading)record(s,reading,"dm",[],"authored");
    }else finishCampaign(s);
   }
   creditCheckXp(s,original);
