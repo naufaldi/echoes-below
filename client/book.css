@@ -34,6 +34,7 @@
 .chime-reckoning li,.chime-reckoning p {margin:0;padding-left:14px;border-left:1px solid var(--ui-border);text-wrap:pretty;font:400 16px/1.5 var(--font-body);color:var(--ui-foreground)}
 .chime-reckoning li small {display:block;margin-top:2px;color:#a9ebce;font:500 12px/1.4 var(--font-ui)}
 .chime-reckoning p {border-left-color:var(--ui-primary);color:#f7deb1;font-style:italic}
+.chime-reckoning p.chime-watch {border-left-color:var(--ui-border);color:var(--ui-foreground);font-style:normal}
 .chime-roll {color:#ffb096;margin-bottom:12px}.chime-earned,.chime-roll[data-passed=true]{color:#a9ebce}
 .chime-choices {display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
 .app .chime-choice {

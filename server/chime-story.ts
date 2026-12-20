@@ -53,6 +53,13 @@ export const RECKONING={
  inferred:(who:string)=>'Side by side, it looks like a trade. While a keeper had to stand in the gap below to keep Briarwatch safe, '+who+' made a whole street disappear: one street for another year of safety.',
 };
 
+/** NAU-505: Ione left on the treadle (the cast taken, or lost) hears at the last bell what the Heart choice settled. Her note holds the Row, not the core, so neither choice stops it. */
+export const IONE_WATCH={
+ known:{proof:'The bronze cast in your pack still shows whose hand signed the order.',lost:'You reached the heart on the time Ione bought you. The cast that showed whose hand signed the order is gone.'},
+ heart:['Below, the circuit closed and freed every keeper. Nobody is left for the council to collect.','Below, the core sits under a voluntary watch, with the circuit bearing its weight. Nobody can be collected for it now.'],
+ still:'But Ione’s note was never part of the circuit. She is still on the treadle, holding the Row between two notes until it no longer needs to hide.',
+};
+
 export const ORIGINS:Record<BackgroundId,string>={
  delver:'You once chalked a way out for a crew under Briarwatch. A door you marked still opens in your dreams.',
  envoy:'You witnessed the last census. There was a blank line where a street should have been. You signed it anyway.',

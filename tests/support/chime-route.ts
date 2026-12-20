@@ -3,16 +3,16 @@ import {EXPEDITION} from '../../shared/campaign.js';
 import {CURATED_RULES_VERSION} from '../../shared/curated-rules.js';
 import type {CreateSaveRequest} from '../../shared/types.js';
 
-type Plan='people'|'proof'|'roll'|'pass';
+type Plan='people'|'proof'|'roll'|'lost'|'pass';
 /** `stops` overrides `side` and `plan` per crossing (index 0 is Chapter I), so a route can visit one place and pass the rest. */
 type Path={side:0|1;plan:Plan;stops?:({side:0|1;plan:Plan}|'pass')[];guide?:'mira'|'oren';campAnswer?:'bond'|'lesson';watch?:boolean;beforeRoom?:(save:Save,take:(id:string)=>void)=>void;afterRoom?:(save:Save,take:(id:string)=>void)=>void;until?:Save['sceneId']};
 /** No flags or rolls are injected into a save. Every step comes from the live command handler. */
 export function travel(input:CreateSaveRequest,path:Path,onVisit?:(save:Save)=>void){
  let s=createSave({...input,campaign:'seventh-chime'});
  const options=()=>legalActions(s);
- const take=(id:string)=>{
+ const take=(id:string,dice=(n:number)=>n)=>{
   if(!options().some(o=>o.id===id))throw Error(s.sceneId+' cannot take '+id+' from '+options().map(o=>o.id).join(', '));
-  s=JSON.parse(JSON.stringify(applyAction(s,id,n=>n)));
+  s=JSON.parse(JSON.stringify(applyAction(s,id,dice)));
  };
  let index=0;
  function crossing(){
@@ -22,7 +22,8 @@ export function travel(input:CreateSaveRequest,path:Path,onVisit?:(save:Save)=>v
   if(stop==='pass'||stop.plan==='pass'){take('chime:pass');return;}
   take(roads[stop.side].id);if(path.guide)take('chime:ask:'+path.guide);
   onVisit?.(s);
-  take('chime:'+stop.plan);take('chime:return');
+  if(stop.plan==='lost'){take('chime:roll',()=>1);take('chime:lost');}else take('chime:'+stop.plan);
+  take('chime:return');
  }
  crossing();
  if(path.campAnswer){take('chime:meet:open');take('chime:meet:'+path.campAnswer);take('chime:meet:return');}
