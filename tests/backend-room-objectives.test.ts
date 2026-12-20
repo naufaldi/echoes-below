@@ -1,5 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
-import {createSave,applyAction,publicSave,type Save} from '../server/game.js';
+import {createSave,applyAction,legalActions,publicSave,type Save} from '../server/game.js';
+import {previewSave} from '../server/dev-preview.js';
 import {EXPEDITION} from '../shared/campaign.js';
 // NAU-516: a Classic room names its real decision, then where the road goes once it is made.
 const GENERIC='Investigate this place, hear your companions, and choose how to continue.';
@@ -38,6 +39,15 @@ test('Classic: after the choice, the objective names the next room, the next cha
  assert.equal(aim(applyAction(end,'exp_rest',noDice)),'Set out for the next chapter.');
  assert.equal(aim(done('depth-8')),'Walk out into the morning.');
  for(const r of EXPEDITION){const now=aim(done(r.id));assert.notEqual(now,GENERIC,r.id);assert.doesNotMatch(now,ROW,r.id);}
+});
+
+test('Curated: at a chapter’s end the objective offers camp only while a camp is still possible',()=>{
+ let s=applyAction(previewSave('archive-8','curated'),'exp_choice:1',noDice);
+ assert.equal(aim(s),'Make camp or set out for the next chapter.');
+ s=applyAction(s,'camp:short',()=>1);
+ if(legalActions(s).some(a=>a.id==='camp:long'))s=applyAction(s,'camp:long',()=>1);
+ assert.ok(!legalActions(s).some(a=>a.id.startsWith('camp:short')||a.id==='camp:long'));
+ assert.equal(aim(s),'Set out for the next chapter.');
 });
 
 test('Classic: a fight in a room keeps the room’s decision in view',()=>{

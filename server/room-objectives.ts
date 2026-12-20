@@ -3,6 +3,7 @@ import type {Scene} from '../shared/types.js';
 import {offeredLetter} from './chime-post.js';
 import type {Save} from './game.js';
 import {sealAtRelay} from './playstyle.js';
+import {logisticsActions} from './logistics.js';
 
 // Name only what can be seen on entry. The clue and both outcomes wait for a decision.
 const rooms:Record<string,[string,string]>={
@@ -54,6 +55,7 @@ const AT_RELAY:Record<string,string>={'archive-1':'Get three people across the b
 const aim=(s:Save):[string,string]|undefined=>{const heading=rooms[s.sceneId],relay=heading&&sealAtRelay(s)?AT_RELAY[s.sceneId]:undefined;return heading&&relay?[heading[0],relay]:heading;};
 /** The Chime names the evidence after what is seen; both campaigns share each room's question (NAU-516). */
 export function roomHeading(s:Save){return s.chime?aim(s):undefined;}
+const canCamp=(s:Save)=>s.tactical?logisticsActions(s).some(a=>a.id==='camp:short'||a.id==='camp:long'):!s.flags[s.sceneId+':rest'];
 export function projectObjective(s:Save,scene:Scene){
  const heading=aim(s);if(!heading)return;
  const [object,question]=heading,here=s.sceneId,resolved=s.flags[here+':resolved'];
@@ -68,5 +70,5 @@ export function projectObjective(s:Save,scene:Scene){
  const i=EXPEDITION.findIndex(r=>r.id===here),next=EXPEDITION[i+1];
  if(offeredLetter(s))scene.objective='Nell has a letter here. Collect it before you leave.';
  else if(!next)scene.objective='Walk out into the morning.';
- else scene.objective=next.chapter===EXPEDITION[i].chapter?'Take the road to '+next.title.replace(/^The /,'the ')+'.':s.flags[here+':rest']?'Set out for the next chapter.':'Make camp or set out for the next chapter.';
+ else scene.objective=next.chapter===EXPEDITION[i].chapter?'Take the road to '+next.title.replace(/^The /,'the ')+'.':canCamp(s)?'Make camp or set out for the next chapter.':'Set out for the next chapter.';
 }
