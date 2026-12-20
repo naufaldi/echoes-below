@@ -123,6 +123,8 @@ export const ROOM_FORKS:RoomFork[]=[
  }},
 ];
 /** Issue #15: Scrit's people only help at the ferry when Scrit was actually befriended. */
+/** NAU-487: the last door counts the stones by their answer when the save does not hold the seal. Where the seal stays is still open (NAU-470). */
+const DOOR_WITHOUT_SEAL='Five stones answer one another and the final key fits. The choir offers supplies for a descent none of them has dared to make.';
 const ARCHIVE_8_WITHOUT_SCRIT='The families above receive word. The ferryman and two Briarwatch lamplighters help carry the pages out of the flooded relay.';
 
 /** NAU-488: option 1 at the Sluice Stair costs the ferryman his boat in either variant. The landing and The Long Way Home remember it. */
@@ -135,9 +137,11 @@ export function playedRoom(s:Save,id:string):ExpeditionRoom|undefined{
  const fork=roomFork(s,id);
  if(fork){const v=fork.variant;return {...room,description:v.description,choice:v.choice,outcomes:v.outcomes,dc:room.dc+v.dc};}
  if(id==='archive-8'&&!scritAlly(playstyleLedger(s,id)))return {...room,outcomes:[ARCHIVE_8_WITHOUT_SCRIT,room.outcomes[1]]};
+ if(id==='choir-8'&&!s.inventory.seal)return {...room,description:DOOR_WITHOUT_SEAL};
  return room;
 }
 export function projectFork(s:Save,scene:{id:string;description:string;entities:{id:string;name:string;kind:string;position:[number,number];description:string;modelClassId?:string}[]}){
+ if(scene.id==='choir-8'&&!s.inventory.seal)scene.description=DOOR_WITHOUT_SEAL;
  const fork=roomFork(s,scene.id);if(!fork)return;const v=fork.variant;
  scene.description=v.description;
  const way=scene.entities.find(e=>e.id==='encounter');if(way)way.description=v.choice[0];

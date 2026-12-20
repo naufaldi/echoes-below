@@ -28,6 +28,7 @@ import {offeredLetter} from './chime-post.js';
 import {chimeActions,chimeStage,chimeHelp,projectChime,resolveChime,type ChimeState} from'./chime.js';
 import {chapterRecaps,experienceAward} from'./chapter-recap.js';
 import {COMPANION_STORIES} from'../shared/companion-stories.js';
+import {stoneHandoff} from "./stone-handoffs.js";
 import {EXPEDITION,expeditionRoom,expeditionScene} from"../shared/campaign.js";
 import {outcomeCheck,attackProse,trapProse,type Outcome} from'./outcome.js';
 import {randomUUID} from"node:crypto";
@@ -876,6 +877,8 @@ function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
     awardExperience(s,`room:${prefix}`);
     if(choice===0&&!f[`xp:encounter:${prefix}`]&&(!s.tactical||CURATED_ENCOUNTERS[prefix]))awardExperience(s,`resolution:${prefix}`);
     const won=CHOICE_TRUST[prefix]?.[choice];if(won)s.relationships[won]=Math.min(20,s.relationships[won]+1);
+    // The journal keeps the handoff for the chapter recap; the line itself is logged once, in the speaker's own voice.
+    const handoff=stoneHandoff(s,prefix);if(handoff){log(s,handoff.text,handoff.speaker,[],handoff.speaker==='dm'?'rules':'authored');if(!s.facts.some(x=>x.id===`handoff:${prefix}`))s.facts.push({id:`handoff:${prefix}`,text:handoff.text});}
    }else{
     const r=damageRoll(dice,6,0,'Setback');
     const before=roller.hp;roller.hp=Math.max(1,roller.hp-r.total);const lost=before-roller.hp;

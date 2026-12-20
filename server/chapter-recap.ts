@@ -62,6 +62,7 @@ function expeditionChapter(s:Save,chapter:number){
   choices.push({room:room.id,title:room.title,choice:i===0&&decision===INK_RESCUE?INK_RESCUE_LABEL:i===0&&decision===PREPARED_RESCUE?PREPARED_RESCUE_LABEL:playedRoom(s,room.id)!.choice[i]});
   for(const help of CAMPAIGN_CONSEQUENCES.filter(c=>c.target===room.id)){const text=s.facts.find(x=>x.id===`consequence:${help.id}`)?.text;if(text)changes.push(firstSentence(heroNamed(s,text)));}
   if(decision)changes.push(firstSentence(heroNamed(s,decision)));
+  const handoff=s.facts.find(x=>x.id===`handoff:${room.id}`)?.text;if(handoff)changes.push(firstSentence(heroNamed(s,handoff)));
  }
  return {choices,changes};
 }
