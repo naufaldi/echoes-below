@@ -48,10 +48,10 @@ for(const campaign of ['classic','seventh-chime'] as const){
  });
 
  for(const [masks,option,expect,never] of [
-  ['release',0,/Only the names go up.*living people/,/testimony rides|copied voices/],
-  ['keep',0,/sealed testimony rides up with the names.*copies/,/Only the names/],
+  ['release',0,/Only the names go up.*stays with you, the living people who heard it/,/testimony rides|copied voices|from living people/],
+  ['keep',0,/sealed testimony rides up with the names.*copies/,/Only the names|last words/],
   ['release',1,/masks are silent.*names.*living witnesses/,/sealed testimony|copied voices/],
-  ['keep',1,/sealed testimony.*copies.*Oren’s promise/,/masks are silent/],
+  ['keep',1,/sealed testimony.*copies.*Oren’s promise/,/masks are silent|last words/],
  ] as const)test(`${campaign}: after the masks are ${masks==='release'?'released':'kept'}, ${option===0?'sending the names home':'carrying them to the market'} says what travels`,()=>{
   let s=walk(start(campaign,'ally'),'archive-8',vault(masks));
   s=take(s,`exp_choice:${option}`);
