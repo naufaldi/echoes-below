@@ -14,11 +14,12 @@ export const COOLDOWN_BEATS=3;
 /** When one beat holds several moments, the first in this order speaks. */
 export const BARK_PRIORITY:readonly BarkMoment[]=['fork','victory','down','natural20','natural1','heal'];
 const BYPASS:ReadonlySet<BarkMoment>=new Set(['fork','victory']);
+const UNASKED_MIRA='Clean. I’d have told you to do it that way, if you’d asked.';
 
 /** Fork lines fit every room and every variant of it: they name no person and promise nothing the room may withhold. */
 export const BARKS:Record<Companion,Record<BarkMoment,readonly string[]>>={
  mira:{
-  natural20:['Clean. I’d have told you to do it that way, if you’d asked.','Well. Someone’s been practising when I wasn’t looking.','Remember that one. You’ll want to tell it later.'],
+  natural20:[UNASKED_MIRA,'Well. Someone’s been practising when I wasn’t looking.','Remember that one. You’ll want to tell it later.'],
   natural1:['I’ll pretend I didn’t see that. Mostly.','Not your finest moment. We’ll live.','Well. That could have gone worse. Not much worse.'],
   down:['Get up. I’m not mapping the rest of this alone.','Someone cover that gap before they notice it.','Hold on. I’ll make them pay for that.'],
   heal:['Better. Try not to spend it all at once.','There’s colour back in your face. Good.','Patched. Not pretty, but it’ll hold.'],
@@ -42,6 +43,7 @@ export interface BarkBeat {
  key:string;
  /** Playback step this beat belongs to, or null when the turn has no playback and the bark shows on the settled room. */
  step:number|null;
+ guide?:Companion;
  before:BarkMember[];
  after:BarkMember[];
  /** HP changes count only inside one room; an arrival that restores the party is not a heal. */
@@ -92,7 +94,9 @@ export function selectBarks(beats:readonly BarkBeat[],state:BarkState,trust:Trus
    if(moment==='fork'&&s.forks.includes(beat.fork!))continue;
    if(!BYPASS.has(moment)&&!cooled)continue;
    const seed=barkHash(`${beat.key}:${moment}`),speaker=barkSpeaker(beat,subject,trust,s.lastSpeaker,seed);if(!speaker)continue;
-   const lines=BARKS[speaker][moment];let index=seed%lines.length;if(lines[index]===s.lastLine[speaker])index=(index+1)%lines.length;
+   const lines=BARKS[speaker][moment],start=seed%lines.length;
+   const index=lines.map((_,i)=>(start+i)%lines.length).find(i=>lines[i]!==s.lastLine[speaker]&&!(beat.guide==='mira'&&lines[i]===UNASKED_MIRA));
+   if(index===undefined)continue;
    barks.push({key:beat.key,step:beat.step,speaker,moment,lineId:`${speaker}.${moment}.${index}`,text:lines[index]!});
    s={...s,lastBarkBeat:beatIndex,lastSpeaker:speaker,lastLine:{...s.lastLine,[speaker]:lines[index]},forks:moment==='fork'?[...s.forks,beat.fork!]:s.forks};
    break;
