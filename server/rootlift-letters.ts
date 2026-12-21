@@ -1,6 +1,6 @@
 import type {Save} from './game.js';
 
-/** NAU-492: what becomes of the refugees’ letters from the Rootlift, on a narrator page after the recorded departure from A Place Without Locks. Carried letters reach their people or go back unopened; letters left above get the list of names the party promised. Anyone who went up earlier with the healer or Tavin is accounted for. */
+/** NAU-492: what becomes of the refugees’ letters from the Rootlift, on a narrator page after the recorded departure from A Place Without Locks. Carried letters reach their people or go back unopened; letters left above get the list of names the party promised. */
 const LETTERS={
  carried:[
   'Before anyone eats, you untie the refugees’ bundle. Captives find their own names on the envelopes and read them at the table.',
@@ -17,7 +17,7 @@ const LETTERS={
 } as const;
 export function lettersPayoff(s:Save,room:string,choice:0|1){
  if(room!=='roots-8')return;
- const f=s.flags,early=!!(f['roots-3:choice:1']||f['roots-4:choice:1']);
+ const f=s.flags,early=!!(f['roots-3:choice:1']||f['roots-4:choice:1']||f['side:evacuation-list:choice:1']);
  if(f['market-8:choice:0'])return LETTERS.carried[choice]+(early?LETTERS.carriedEarly:'')+LETTERS.unanswered;
  if(f['market-8:choice:1'])return LETTERS.above[choice]+(early?LETTERS.aboveEarly:'')+LETTERS.unclaimed;
 }
