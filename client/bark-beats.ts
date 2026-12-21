@@ -13,7 +13,7 @@ export function barkBeats(before:PublicSave,after:PublicSave):BarkBeat[]{
  const frames=after.presentation??[];
  const beats:BarkBeat[]=playbackSteps(frames).map(([index,last],step)=>{
   const previous=index?frames[index-1]:null,room=previous?.sceneId??before.scene.id,group=frames.slice(index,last+1);
-  return {key:frames[index]!.log.id,step,before:members(previous?.party??before.party),after:members(frames[last]!.party),sameRoom:group.every(f=>f.sceneId===room),checks:group.flatMap(f=>f.log.check?[f.log.check]:[])};
+  return {key:frames[index]!.log.id,step,guide:before.journey?.guide,before:members(previous?.party??before.party),after:members(frames[last]!.party),sameRoom:group.every(f=>f.sceneId===room),checks:group.flatMap(f=>f.log.check?[f.log.check]:[])};
  });
  const won=before.mode==='combat'&&after.mode==='explore'&&before.scene.id===after.scene.id&&after.enemies.length>0&&after.enemies.every(e=>e.hp<=0);
  const fork=after.scene.id!==before.scene.id&&FORK_ROOMS.includes(after.scene.id)?after.scene.id:undefined;

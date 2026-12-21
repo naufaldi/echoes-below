@@ -6,6 +6,7 @@ import {createSave,applyAction,legalActions,publicSave} from '../server/game.js'
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import {barkBeats} from '../client/bark-beats.js';
 import {playbackSteps} from '../client/playback-steps.js';
+import {oddsFor} from '../shared/odds.js';
 
 const party=(hp:Partial<Record<'hero'|Companion,number>>={}):BarkMember[]=>(['hero','mira','oren'] as const).map(id=>({id,hp:hp[id]??10,maxHp:10}));
 const beat=(key:string,extra:Partial<BarkBeat>={}):BarkBeat=>({key,step:0,before:party(),after:party(),sameRoom:true,checks:[],...extra});
@@ -25,6 +26,28 @@ test('every companion has two to four short, in-voice lines for every moment',()
  for(const line of [...BARKS.mira.fork,...BARKS.oren.fork])assert.doesNotMatch(line,/Tavin|Scrit|ferryman|novice|goblin|brother/i);
 });
 test('the fork rooms match the server fork list',()=>{assert.deepEqual([...FORK_ROOMS].sort(),ROOM_FORKS.map(f=>f.room).sort());});
+
+test('Mira remembers being asked when Wren rolls a natural 20 rescuing Kes',()=>{
+ const start=createSave({name:'Wren',classId:'guardian',backgroundId:'delver',appearanceId:'moon',campaign:'seventh-chime'});
+ const belfry=applyAction(start,'chime:go:belfry',mid);
+ for(const guided of [false,true]){
+  const site=guided?applyAction(belfry,'chime:ask:mira',mid):belfry,before=publicSave(site);
+  if(guided)assert.match(before.journey!.voice!.text,/Work from the dry side/);
+  assert.equal(oddsFor(before.actions.find(a=>a.id==='chime:roll')!.check)?.percent,guided?91:70);
+  const dice=guided?[1,20]:[20],after=publicSave(applyAction(site,'chime:roll',()=>dice.shift()!));
+  const log=after.presentation![0]!.log;
+  assert.deepEqual(log.rolls[0]!.values,guided?[1,20]:[20]);
+  assert.equal(log.check!.natural,20);
+  assert.deepEqual(after.relationships,{mira:guided?1:0,oren:0});
+  assert.equal(after.journey!.history[0]!.result,'both');
+  assert.match(log.text,/Kes swings onto the roof with the bronze strip/);
+  log.id='00000000-0000-4000-8000-000000000000';
+  const [reaction]=run(barkBeats(before,after),after.relationships).barks;
+  assert.equal(reaction!.speaker,'mira');
+  if(guided)assert.doesNotMatch(reaction!.text,/if you’d asked/);
+  else assert.match(reaction!.text,/if you’d asked/);
+ }
+});
 
 test('a party natural 20 or 1 draws a bark; an enemy roll or a damage die does not',()=>{
  const [hit]=run([nat('l1','hero',20)]).barks;assert.equal(hit!.moment,'natural20');assert.ok(BARKS[hit!.speaker].natural20.includes(hit!.text));assert.equal(hit!.lineId,`${hit!.speaker}.natural20.${BARKS[hit!.speaker].natural20.indexOf(hit!.text)}`);
