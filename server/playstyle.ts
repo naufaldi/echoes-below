@@ -152,8 +152,12 @@ const ARCHIVE_8_WITHOUT_SCRIT='The families above receive word. The ferryman and
 /** NAU-488: option 1 at the Sluice Stair costs the ferryman his boat in either variant. The landing and The Long Way Home remember it. */
 const LOST_BOAT={mercy:'The ferryman has no boat now, only an oar across his shoulders. He walks the landing beside you.',force:'The ferryman has no boat now, only an oar across his shoulders. He keeps his distance from your weapons.'};
 const withoutBoat=(text:string)=>text.replace('a ferryman with his boat','a ferryman with an oar and no boat');
-/** A descent finished before NAU-488 stored the ending with his boat; show it as this run played it. */
-export function shownEnding(s:Save){return s.ending&&lostBoat(s)&&s.ending.startsWith(`${ENDINGS['long-way-home'].title}. `)?withoutBoat(s.ending):s.ending;}
+const STEEL_WATCH='The core is sealed, the stairs are guarded, and every threat between Briarwatch and the deep has met your steel.';
+const MIXED_WATCH='The core is sealed and the stairs are guarded. You remember the ring of steel on the way down. You remember the faces of those you spared.';
+export function shownEnding(s:Save){
+ if(s.ending?.startsWith(`${ENDINGS['iron-watch'].title}. ${STEEL_WATCH}`)&&playstyleLedger(s).mercy)return s.ending.replace(STEEL_WATCH,MIXED_WATCH);
+ return s.ending&&lostBoat(s)&&s.ending.startsWith(`${ENDINGS['long-way-home'].title}. `)?withoutBoat(s.ending):s.ending;
+}
 export function lostBoat(s:Save){if(s.flags['archive-1:choice:1'])return LOST_BOAT[roomFork(s,'archive-1')?.key==='force'?'force':'mercy'];}
 export function roomFork(s:Save,id:string){const fork=ROOM_FORKS.find(f=>f.room===id);if(!fork)return;const key=axisVariant(fork.axis,playstyleLedger(s,id));return {fork,key,variant:fork.variants[key]!};}
 /** The room as this run experiences it: the base template with any fork variant and continuity applied, naming only what the party knows (NAU-496). */
@@ -184,7 +188,7 @@ export const ENDINGS:Record<CampaignEnding['id'],CampaignEnding>={
  'open-relay':{id:'open-relay',title:'The Open Relay',text:'Scrit’s cookfire burns at the top of the stairs, and the relay is a crossroads again instead of a border. Market workers, freed prisoners and goblin cooks share the same road to Briarwatch. Every fight you could have started and did not is someone walking home. When the Bell rings now, it announces arrivals.'},
  'long-way-home':{id:'long-way-home',title:'The Long Way Home',text:'The people you spared walk ahead of you: prisoners, singers, a ferryman with his boat. The relay is quiet, and the goblins who kept it have gone somewhere no one thought to ask about. Briarwatch will learn a gentle story of the descent with one conversation still unfinished. The Bell stays silent until someone goes back down to finish it.'},
  'broken-chain':{id:'broken-chain',title:'The Broken Chain',text:'You fought your way to the heart of the machine, and at the end you broke the oldest bargain instead of another enemy. No keeper remains below. Briarwatch is safe, and wary of the party who made it so; the market tells your story with the weapons left in. Some below will remember the cost. Neris will remember the morning.'},
- 'iron-watch':{id:'iron-watch',title:'The Iron Watch',text:'The core is sealed, the stairs are guarded, and every threat between Briarwatch and the deep has met your steel. Oren draws up a rota that no one is bound to keep forever, and Mira signs it last. The town above sleeps soundly. The deep remembers you as the party that won, and keeps quiet when your watch passes.'},
+ 'iron-watch':{id:'iron-watch',title:'The Iron Watch',text:`${STEEL_WATCH} Oren draws up a rota that no one is bound to keep forever, and Mira signs it last. The town above sleeps soundly. The deep remembers you as the party that won, and keeps quiet when your watch passes.`},
 };
 /** The whole run decides the ending: the ledger's stance, Scrit's fate and the Heart Below decision. The final room's choice closes it. */
 export function selectEnding(s:Save):CampaignEnding{
@@ -193,8 +197,8 @@ export function selectEnding(s:Save):CampaignEnding{
  const l=playstyleLedger(s);
  if(l.stance==='mercy'){const home=ENDINGS[scritAlly(l)?'open-relay':'long-way-home'];return lostBoat(s)?{...home,text:withoutBoat(home.text)}:home;}
  if(s.flags['depth-7:choice:0'])return ENDINGS['broken-chain'];
- const watch=ENDINGS['iron-watch'];
- return living(s,'mira')&&living(s,'oren')?watch:{...watch,text:watch.text.replace('Oren draws up a rota that no one is bound to keep forever, and Mira signs it last.','The first watch ends at dawn. The next names are already on the rota.')};
+ const watch=ENDINGS['iron-watch'],text=l.mercy?watch.text.replace(STEEL_WATCH,MIXED_WATCH):watch.text;
+ return {...watch,text:living(s,'mira')&&living(s,'oren')?text:text.replace('Oren draws up a rota that no one is bound to keep forever, and Mira signs it last.','The first watch ends at dawn. The next names are already on the rota.')};
 }
 /** NAU-507: endings whose own text already says what the Heart Below settled. Every other ending tells it before the First Morning. */
 const HEART_SETTLED:ReadonlySet<EndingId>=new Set(['broken-chain','iron-watch','seventh-door']);
