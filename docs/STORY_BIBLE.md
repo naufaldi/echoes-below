@@ -116,7 +116,7 @@ The relay becomes a road again. [Endings depend on the whole run. A run that avo
 
 | Character | Wants | Knows | Doesn't know | Arc beats (room) | Payoff |
 |---|---|---|---|---|---|
-| **Hero** | Set by the player. Chime: their past (see right) | Classic: only the caravan premise. Chime: their origin line | Who wrote the letter (Chime) | Chime origins, `server/chime-story.ts:15–19`: **delver** chalked a door, **envoy** signed a census with a blank line, **survivor** woke with a door key. The Pigeon Loft can address the letter "home". | Chime epilogue by background and class (`server/chime-endings.ts`). Classic has no personal payoff (Open O-8). |
+| **Hero** | Set by the player. Chime: their past (see right) | Classic: only the caravan premise. Chime: their origin line | Who wrote the letter (Chime) | Chime origins, `server/chime-story.ts:15–19`: **delver** chalked a door, **envoy** signed a census with a blank line, **survivor** woke with a door key. The Pigeon Loft can address the letter "home". | Chime epilogue by background and class (`server/chime-endings.ts`). Classic: a First Morning detail by background and destination (§8). |
 | **Mira** | Find Tavin without being told her fear makes her useless | Tavin travelled with the caravans | That Tavin went in willingly; that his voice was copied | I cart line (names Tavin as her brother) → "The distance Mira keeps" → II Ink Garden (he was employed, not held) → II Witness Vault (the voice is not him) → III Rootlift (his warning) → IV Survey Camp (found) → IV A Place Without Locks ("It did not. But it is larger now") → VI Engine of Hunger ("I prefer mine") | Mira's epilogue (Chime). The roots-4 fork if Mira leads the trust ledger. |
 | **Oren** | Keep a promise that can be kept honestly | Soldiering, oaths, triage | That his company hid its dead | I "We bring back everyone we can" (log only) → "A promise Oren can keep" → III Bone Auction (a friend's shield) → V Pilgrim's Stair (re-chooses his oath) → "When the watch is over" → VI First Morning | "We brought back everyone we could" (`shared/campaign.ts:53`), Iron Watch rota, Oren's epilogue |
 | **Scrit** | Feed his people, stop being blamed | The seal holds a hungry force. Vark imprisoned the courier. | The six-stone answer | I Cookfire. Fed, he gives the key and the truth. Fought, he flees. | Ledger state: guardian, friend, scattered or stranger (`server/playstyle.ts:90`). As guardian he keeps the seal seated at the relay; the ending page lets him end the watch once the circuit holds it. Forks at III Ember Theatre and VI Abandoned Watch. Open Relay ending. |
@@ -321,7 +321,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 **Seen:**
 - the ending title and text;
 - the Heart Below outcome, appended on endings that do not already settle it: both mercy endings and the four non-door vows (NAU-507). The Broken Chain, The Iron Watch and The Seventh Door already say it;
-- the First Morning outcome;
+- the First Morning outcome. In Classic only, the Delver notices a chalk arrow, the Envoy hears how people speak and the Survivor picks out a faulty latch. The detail changes with the decision to return to Briarwatch or stay below, never with mercy or force;
 - Vark's account in Briarwatch. He owns the order to lock the gate on the courier. No rescue or pardon is implied;
 - after "Leave the chime silent" only, one paragraph on Larkspur Row, appended last: the chime stays silent and no one decides for the Row, Nell's list of the people the party saw go free (or that nobody was), everyone else still looking for a way out, and uncounted ballots when the night post sent them (NAU-508). The ledger still picks the title. Classic and six-pass runs never reach it;
 - the recap;
@@ -330,7 +330,7 @@ The **Hand-off** column is the line or object that should carry the player into 
 **Payoff gaps:**
 - (a) Resolved (NAU-507): mercy and non-door vow endings now carry the Heart Below outcome as its own paragraph before the First Morning, independent of the recap and Oren's letter.
 - (b) Resolved (NAU-526): Vark answers in all nine endings, whether or not he made a promise.
-- (c) Classic has no hero epilogue.
+- (c) Resolved (NAU-585): Classic acknowledges the hero’s background without giving them a letter or settling their past.
 - (d) Resolved (NAU-508): "Leave the chime silent" ends the main page with the Row's own paragraph, which separates the people seen going free from those still looking, without calling the silence a success or a failure. Nell's letter keeps the door-to-door search.
 
 ---
@@ -383,7 +383,7 @@ Using the Three Clue Rule (§12): every conclusion the plot needs should have at
 | **A-7 (NAU-460 #5)** | Key pages can be clicked past (first warning, first handoff) | Add a read-or-skip step for those two pages only. Use an explicit action kind instead of matching words such as "guards" (`server/game.ts:130`). |
 | **O-6 (resolved, NAU-485 / NAU-583)** | The unnamed witness at the relay | After any questions, the freed courier stops at the threshold and asks the party to tell Vark they spoke. Otherwise the party walks away from a locked gate. Neither route establishes what happens to the witness afterward or whether they are the courier at the Rootlift. Vark answers for his own order in either case. |
 | **O-7** | Does the surveyor's seal at the Key Orchard implicate Tavin? | **Resolved (NAU-504, NAU-584).** Tavin taught Mira a knot surveyors use. He has no personal connection to the erasure of Larkspur Row. The seal does not identify who bound Jory. Tavin volunteered to trace the resonance, and the reunion at Survey Camp stands on its own in both campaigns. |
-| **O-8** | Classic has no personal hero payoff | Optional: a single background-based line in the Classic ending page, reusing `server/chime-endings.ts` origins without the Row. |
+| **O-8** | What does the Classic hero notice? | **Resolved (NAU-509, NAU-585).** One observation after the First Morning, before Vark’s account. It stands alone without the cast book or the Row. |
 | **A-8** | Mercy endings ignore the Heart Below choice | **Done (NAU-507):** the ending page repeats the run's own Heart Below outcome (its recorded line) between the ending and the First Morning on both mercy endings and the four non-door vows (§8). |
 
 ---

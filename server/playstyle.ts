@@ -200,11 +200,17 @@ export function selectEnding(s:Save):CampaignEnding{
 const HEART_SETTLED:ReadonlySet<EndingId>=new Set(['broken-chain','iron-watch','seventh-door']);
 const decided=(s:Save,id:string)=>s.facts.find(f=>f.id==='decision:'+id)?.text??playedRoom(s,id)!.outcomes[s.flags[`${id}:choice:0`]?0:1];
 export function endingText(s:Save){const ending=selectEnding(s),[heart,last]=EXPEDITION.slice(-2).map(r=>decided(s,r.id));return [`${ending.title}.`,ending.text,...HEART_SETTLED.has(ending.id)?[]:[heart],last,...s.chime?[silentRow(s.chime)??[]]:[]].flat().join(' ');}
+const FIRST_MORNING={
+ delver:['On the last stair you spot a chalk arrow pointing to the market.','At the fork you spot a chalk arrow pointing back to the lift.'],
+ envoy:['At the town gate you hear the same greeting in different accents.','Below the relay you hear different names for the same stretch of road.'],
+ survivor:['At the town gate you hear the latch rattle before it holds.','You spot a loose spring in the latch of the lift gate.'],
+};
 /** #69: the ending page's recap. Only for a finished descent whose saved ending carries this title; a Release 1 run keeps the untitled ending it was shown and gets none. */
 export function campaignRecap(s:Save):CampaignRecap|undefined{
  if(s.mode!=='complete'||s.sceneId!==EXPEDITION.at(-1)!.id)return;
  const ending=selectEnding(s);if(!s.ending?.startsWith(`${ending.title}. `))return;
  const l=playstyleLedger(s),row=s.chime&&silentRow(s.chime);return {endingId:ending.id,title:ending.title,stance:l.stance,spared:l.mercy,fought:l.force,companion:l.companion,mira:l.mira,oren:l.oren,scrit:l.scrit,
+  ...(!s.chime&&{morning:FIRST_MORNING[s.party[0].backgroundId][s.flags['depth-8:choice:0']?0:1]}),
   vark:`In Briarwatch, Vark ${s.flags.negotiated&&s.flags['parley:evidence']?'keeps his promise and ':''}stands before the council. “I ordered the gate locked. The courier tried to warn you. I stopped them.”`,
   ...(l.scrit==='stranger'&&s.flags.scritTalk?{heardScrit:true}:{}),...(lostBoat(s)?{boatLost:true}:{}),...(s.chime?.vow?{epilogues:chimeEpilogues(s,s.chime,l)}:{}),...(row&&s.ending.endsWith(' '+row)?{row}:{})};
 }

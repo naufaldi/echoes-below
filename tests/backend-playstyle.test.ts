@@ -10,6 +10,8 @@ import {CHOICE_TRUST,ENDINGS,ROOM_FORKS,playstyleLedger,roomFork,selectEnding} f
 import {EXPEDITION,expeditionRoom} from '../shared/campaign.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import {runProfile,type ProfileRun} from '../scripts/playstyle-profiles.js';
+import {endingParagraphs} from '../client/ending-recap.js';
+import {travel} from './support/chime-route.js';
 const dice=(s:number)=>s===20?20:Math.ceil(s/2);
 const newSave=()=>createSave({name:'Aria',classId:'cleric',backgroundId:'envoy',appearanceId:'moon',raceId:'elf'});
 const at=(s:Save,id:string,flags:Record<string,boolean>)=>{Object.assign(s.flags,flags);s.sceneId=id as Save['sceneId'];s.mode='explore';return s;};
@@ -25,6 +27,24 @@ const DIPLOMATIC={fed:true,passage:true,sealKnowledge:true,rescued:true,negotiat
 const AGGRESSIVE={guardsDefeated:true,passage:true,rescued:true,alarm:true,'trust:rescue':true};
 /** Resolves every room before `until` the way a playstyle would, using only flags Release 1 already wrote. */
 const resolved=(until:string,style:'mercy'|'force',choice:0|1)=>Object.fromEntries(EXPEDITION.slice(0,EXPEDITION.findIndex(r=>r.id===until)).flatMap(r=>[[`${r.id}:resolved`,true],[`${r.id}:choice:${choice}`,true],...(style==='force'?[[`${r.id}:defendersDefeated`,true]]:[])]));
+
+test('Classic heroes notice their own detail on returning or staying, under either stance',()=>{
+ const details={delver:[/chalk arrow.*market/,/chalk arrow.*lift/],envoy:[/greeting.*accents/,/names.*road/],survivor:[/gate.*latch/,/spring.*latch/]};
+ const input={name:'Wren',classId:'scout',appearanceId:'moss',raceId:'elf'} as const;
+ const read=(s:Save)=>{const v=publicSave(s),r=v.recap!;return endingParagraphs(v,r.title,r.row,r.vark,r.morning);};
+ for(const backgroundId of ['delver','envoy','survivor'] as const)for(const stance of ['mercy','force'] as const)for(const choice of [0,1]){
+  const heart=at(createSave({...input,backgroundId}),'depth-7',{...(stance==='mercy'?DIPLOMATIC:AGGRESSIVE),...resolved('depth-7',stance,0)});
+  const morning=applyAction(applyAction(heart,`exp_choice:${stance==='mercy'?0:1}`,dice),'exp_next',dice);
+  const end=applyAction(applyAction(morning,`exp_choice:${choice}`,dice),'exp_next',dice),page=read(end);
+  assert.equal(publicSave(end).recap!.stance,stance);
+  assert.match(page.at(-2)!,details[backgroundId][choice]);
+  assert.match(page.at(-3)!,choice===0?/walks into morning/:/rebuild the routes below/);
+  assert.match(page.at(-1)!,/Vark/);
+  assert.equal(page.length,stance==='mercy'?5:4);
+ }
+ const chime=travel({...input,backgroundId:'envoy'},{plan:'pass',side:0});
+ assert.match(read(chime).at(-2)!,/walks into morning/);
+});
 
 test('ledger reads Chapter I and earlier rooms only, from flags Release 1 already records',()=>{
  const kind=at(newSave(),'archive-1',DIPLOMATIC);kind.inventory.seal=false;
