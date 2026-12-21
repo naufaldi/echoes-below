@@ -3,9 +3,33 @@ import assert from 'node:assert/strict';
 import {createSave,applyAction,publicSave} from '../server/game.js';
 import {crossingCompany} from '../client/crossing-company.js';
 import type {Journey} from '../shared/journey.js';
+import {travel} from './support/chime-route.js';
 
 const start=()=>createSave({campaign:'seventh-chime',name:'Mira',classId:'scout',raceId:'elf',backgroundId:'delver',appearanceId:'moss'});
 const wheel=[-2.521,0,-1.814] as const;
+test('At the Orchard either guide can step from their lookout to Jory without displacing the others',()=>{
+ const fork=travel({name:'Wren',classId:'scout',raceId:'elf',backgroundId:'delver',appearanceId:'moon'},{side:0,plan:'pass',until:'roots-1'});
+ const orchard=applyAction(fork,'chime:go:orchard',()=>4),jory=[.008,0,-2.56] as const;
+ const stage=(s:typeof orchard)=>{
+  const v=publicSave(s);
+  return crossingCompany(v.party,v.journey!,jory,false,v);
+ };
+ const before=stage(orchard);
+ assert.deepEqual(before.waiting.map(a=>a.id),['mira','oren']);
+ for(const ally of before.waiting){
+  const after=stage(applyAction(orchard,'chime:ask:'+ally.id,()=>4));
+  assert.equal(after.guide?.id,ally.id);
+  assert.deepEqual(after.enterFrom,ally.position);
+  assert.notDeepEqual(after.guide?.position,ally.position);
+  assert.deepEqual(after.guideFace,before.heroFace);
+  assert.deepEqual(after.waiting,before.waiting.filter(a=>a.id!==ally.id));
+  assert.deepEqual(after.hero.position,before.hero.position);
+  assert.deepEqual(after.host,before.host);
+ }
+ orchard.party[1].hp=0;
+ assert.deepEqual(stage(orchard).waiting.map(a=>a.id),['oren']);
+ assert.deepEqual(stage(applyAction(orchard,'chime:ask:oren',()=>4)).waiting,[]);
+});
 test('At the Belfry only companions who can help watch Kes, and each steps from their own place',()=>{
  const site=applyAction(start(),'chime:go:belfry',()=>4),kes=[.712,.98,-2.474] as const;
  const stage=(s:typeof site)=>{

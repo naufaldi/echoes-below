@@ -3,6 +3,7 @@ import {useReadingRole} from './ReadingVoice';
 import {creditedModel} from './character-preview';
 import CastBook,{castPages,firstPage,type Exhibit} from './CastBook';
 import ChimeEncounter from './ChimeEncounter';
+import {stagesGuides} from './crossing-company';
 import GameButton from './GameButton';
 import ConfirmCard from './ConfirmCard';
 import CreationScreen from './CreationScreen';
@@ -161,7 +162,7 @@ export default function App(){
  const [nearScene,setNearScene]=useState('');
  const crossing=save?.journey&&save.journey.stage!=='road'?save.journey:undefined;
  const [approach,setApproach]=useState({invitation:'',walking:false});
- const invitation=crossing?.location==='belfry'&&crossing.stage==='site'&&crossing.guide&&turnPair?.after===save&&!turnPair?.before.journey?.guide?save.id+':'+save.revision:'';
+ const invitation=crossing?.guide&&stagesGuides(crossing)&&turnPair?.after===save&&!turnPair?.before.journey?.guide?save.id+':'+save.revision:'';
  const approaching=invitation&&(approach.invitation!==invitation||approach.walking)&&!reduced;
  useEffect(()=>{
   if(!invitation)return;
@@ -199,7 +200,7 @@ export default function App(){
  </GameButton>}{save&&<button className="icon-btn" title="Map (M)" aria-label="Open map" onClick={()=>setMapOpen(true)}><MapIcon/></button>}{save&&<button className="icon-btn" title="Journal" aria-label="Open journal" onClick={()=>setJournal(!journal)}><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></svg></button>}<button className="icon-btn" title="Settings" aria-label="Open settings" onClick={()=>setSettings(!settings)}>⚙</button></div></header>
 
  {display&&<CastBook view={display.view} pages={pages} tripo={tripo} show={setBook} close={()=>setBook(undefined)}/>}
- {!save?<CreationScreen openBook={()=>{setModel('');setBook(firstPage);}} chime={chime} setChime={setChime} name={name} setName={setName} classId={classId} setClassId={setClassId} race={race} setRace={setRace} appearance={appearance} setAppearance={setAppearance} background={background} setBackground={setBackground} rulesVersion={rulesVersion} setRulesVersion={setRulesVersion} companions={companions} setCompanions={setCompanions} aiMode={aiMode} changeAIMode={mode=>{changeAIMode(mode);if(mode==='personal')setSettings(true);}} aiConfigured={aiConfigured} ownConnected={ownConnected} ready={ready} busy={busy} start={start} resume={resume} saves={saves}/>:epilogue?null:crossing?<ChimeEncounter waitingForGuide={approaching?turnPair?.before.journey?.voice:undefined} save={save} journey={crossing} busy={!!busy||!!playback} speaking={speaking} enabled={!busy&&!playback&&!pending&&!settings&&!journal&&!packOpen&&!mapOpen&&!chapterPage.page&&!guideOpen&&!story} onChoose={onChoose} onJournal={()=>setJournal(true)}/>:<>
+ {!save?<CreationScreen openBook={()=>{setModel('');setBook(firstPage);}} chime={chime} setChime={setChime} name={name} setName={setName} classId={classId} setClassId={setClassId} race={race} setRace={setRace} appearance={appearance} setAppearance={setAppearance} background={background} setBackground={setBackground} rulesVersion={rulesVersion} setRulesVersion={setRulesVersion} companions={companions} setCompanions={setCompanions} aiMode={aiMode} changeAIMode={mode=>{changeAIMode(mode);if(mode==='personal')setSettings(true);}} aiConfigured={aiConfigured} ownConnected={ownConnected} ready={ready} busy={busy} start={start} resume={resume} saves={saves}/>:epilogue?null:crossing?<ChimeEncounter waitingForGuide={approaching?turnPair?.before:undefined} save={save} journey={crossing} busy={!!busy||!!playback} speaking={speaking} enabled={!busy&&!playback&&!pending&&!settings&&!journal&&!packOpen&&!mapOpen&&!chapterPage.page&&!guideOpen&&!story} onChoose={onChoose} onJournal={()=>setJournal(true)}/>:<>
  <section className="scene-heading"><div className="scene-title"><h1>{save.scene.title}</h1>{mood&&<p>{mood}</p>}</div>{busy&&!playback&&!narrow&&<div className="busy"><span className="spinner"/>{busy}…</div>}</section>
 
  <PartyPanel save={save} selected={selected} setSelected={selectTarget} narrow={narrow}>{partyExtras}</PartyPanel>

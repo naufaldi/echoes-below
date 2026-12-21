@@ -9,7 +9,7 @@ import CrossingStage from './CrossingStage';
 import EndingStage from './EndingStage';
 import {CompanyPlayer} from './rooms/Company';
 import {StreetWitness,witnessAt} from './StreetWitness';
-import {crossingCompany} from './crossing-company';
+import {crossingCompany,stagesGuides} from './crossing-company';
 import StageLens from './StageLens';
 import {Grounding} from './rooms/SetPieces';
 import {Overlook} from './rooms/Briarwatch';
@@ -297,7 +297,6 @@ function Scene({onGuideMotion,conversation,epilogue,onAction,save:state,selected
  if(crossing){
   const witness=witnessAt(crossing);
   const {hero,guide,waiting,host,enterFrom,advising,heroFace,guideFace,hostFace}=crossingCompany(party,crossing,witness?.at??null,!!roll,save);
-  const belfry=crossing.location==='belfry'&&crossing.stage==='site';
   const nell={...demoActor('chime-nell','scout',host),name:'Nell Vale',appearanceId:'saffron'};
   const guest=crossing.guest;
   const tea=guest?.name==='The glassblower';
@@ -310,7 +309,7 @@ function Scene({onGuideMotion,conversation,epilogue,onAction,save:state,selected
    <group visible={!(closer&&witness&&!roll&&!chapterView)}>
    <group visible={!(tea&&closer&&!roll&&!chapterView)}>
     <Character key="hero" actor={hero} selected={false} onSelect={()=>{}} face={heroFace} reduced={reduced} labelMode="none" activity={crossing.stage==='setback'?'worried':!roll&&(advising||post==='letter')?'listen':undefined}/>
-    {belfry?(guide?[...waiting,guide]:waiting).map(member=>
+    {stagesGuides(crossing)?(guide?[...waiting,guide]:waiting).map(member=>
      <Character key={member.id} actor={member} selected={false} labelMode="none" onSelect={()=>{}} face={guideFace} reduced={reduced}
       enterFrom={member===guide&&onGuideMotion?enterFrom:undefined} onMotion={member===guide?onGuideMotion:undefined} talking={member===guide&&advising&&!onGuideMotion&&(!hasNarrator||voice===member.name)}/>
     ):<CrossingGuide key={save.id+':'+(crossing.location??guest?.name??'')} member={guide} enterFrom={enterFrom} face={guideFace} reduced={reduced} concerned={crossing.stage==='setback'} talking={advising&&(!hasNarrator||voice===guide?.name)}/>}
