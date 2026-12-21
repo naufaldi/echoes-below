@@ -99,6 +99,23 @@ test('ending comes from the whole run, while the final room still writes its clo
  assert.equal(new Set(Object.values(ENDINGS).map(e=>e.title)).size,ENDING_IDS.length);
 });
 
+test('NAU-616 the Iron Watch remembers those spared, including when reopening an older ending',()=>{
+ for(const together of [true,false]){
+  const s=at(newSave(),'depth-8',{...AGGRESSIVE,...resolved('depth-8','mercy',1),...resolved('choir-1','force',1),'depth-8:resolved':true,'depth-8:choice:0':true});
+  if(!together)s.party.find(a=>a.id==='oren')!.hp=0;
+  const end=applyAction(s,'exp_next',dice),view=publicSave(end);
+  assert.equal(view.recap?.title,'The Iron Watch');
+  assert.deepEqual([view.recap?.fought,view.recap?.spared],[26,16]);
+  assert.equal(end.ending,view.ending);
+  assert.doesNotMatch(view.ending!,/every threat/);
+  assert.match(view.ending!,/steel.*spared/);
+  assert.match(view.ending!,together?/Oren draws up a rota that no one is bound to keep forever, and Mira signs it last/:/The first watch ends at dawn/);
+  const old={...end,ending:view.ending!.replace(/^The Iron Watch\. .*?(?=Oren draws up|The first watch)/,'The Iron Watch. The core is sealed, the stairs are guarded, and every threat between Briarwatch and the deep has met your steel. ')};
+  assert.equal(publicSave(old).ending,view.ending);
+  assert.match(old.ending,/every threat/);
+ }
+});
+
 test('Release 1 saves load from storage, map into the ledger and continue to a computed ending',async()=>{
  const dir=await mkdtemp(join(tmpdir(),'echoes-trackb-'));const storage=new Storage(join(dir,'save.sqlite'));
  try{
