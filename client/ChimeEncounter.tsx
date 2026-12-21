@@ -33,17 +33,16 @@ export function ChimeJournal({journey:j}:{journey:Journey}){
 }
 
 /** One page per decision. Only actions in the current server response get shortcuts or odds. */
-export default function ChimeEncounter({save,journey:j,waitingForGuide,enabled,busy,speaking,onChoose,onJournal}:{save:PublicSave;journey:Journey;waitingForGuide?:Journey['voice'];enabled:boolean;busy:boolean;speaking:boolean;onChoose:Choose;onJournal:()=>void}){
+export default function ChimeEncounter({save,journey:j,waitingForGuide,enabled,busy,speaking,onChoose,onJournal}:{save:PublicSave;journey:Journey;waitingForGuide?:PublicSave;enabled:boolean;busy:boolean;speaking:boolean;onChoose:Choose;onJournal:()=>void}){
  const page=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null);
  const {scene,party,actions}=save,stage=j.stage,last=save.logs.at(-1),check=(stage==='result'||stage==='setback')?last?.check:undefined;
  const outcome=stage==='result'?j.history.at(-1)?.result:undefined;
- // Asking a companion changes just the line under the scene. Start on their answer.
  const player=useReadingVoice([
   ...(!j.guide||!j.voice?[{text:scene.description}]:[]),
   ...(j.reckoning?[...j.reckoning.seen.map(i=>({text:i.text})),{text:j.reckoning.inferred},...(j.reckoning.watch?[{text:j.reckoning.watch}]:[])]:[]),
   ...(j.voice?[{text:j.voice.text,role:j.voice.who}]:[]),
  ],enabled&&!busy&&!speaking&&!waitingForGuide);
- const line=waitingForGuide??j.voice;
+ const line=waitingForGuide?waitingForGuide.journey?.voice:j.voice;
  const rations=party.reduce((n,a)=>n+(!save.tactical?.actors[a.id]?.dead?a.rations:0),0);
  useEffect(()=>{page.current?.scrollTo(0,0);page.current?.closest('.app')?.scrollTo(0,0);heading.current?.focus({preventScroll:true});},[save.id,save.revision]);
  useEffect(()=>{
@@ -61,7 +60,7 @@ export default function ChimeEncounter({save,journey:j,waitingForGuide,enabled,b
    <div className="chime-kicker"><BellMark/>{j.guest?.name??label[stage]}{stage==='fork'?' '+numeral[j.chapter-1]:''}<Flourish/>{!waitingForGuide&&<ReadControl player={player}/>}</div>
    <h1 id="chime-title" tabIndex={-1}>{scene.title}</h1>
    {check&&<p className="chime-roll" data-passed={check.success}>{check.success?'Success':'Miss'} · {check.natural} {signed(check.modifier)} = {check.total} vs DC {check.dc}</p>}
-   <p className="chime-scene">{scene.description}</p>
+   <p className="chime-scene">{(waitingForGuide??save).scene.description}</p>
    {j.reckoning&&<section className="chime-reckoning" aria-label="Larkspur Row">
     <h2>What you saw</h2>
     <ul>{j.reckoning.seen.map(i=><li key={i.text}>{i.text}{i.kept&&<small>Testimony kept</small>}</li>)}</ul>
