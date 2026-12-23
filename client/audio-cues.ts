@@ -7,7 +7,7 @@ export type Effect='critical'|'lethal'|'toll'|'strike'|'evade'|'brace'|'release'
 export const effectFor:Record<Sfx,Effect>={'dice-shake':'cast','die-throw':'land',hit:'strike',miss:'evade',footstep:'step','door-open':'gate','ui-click':'coin'};
 
 /** The visible beat already knows the saved result. Visual frames decide when to play these two sounds. */
-export function beatSounds(cue:TimedCue & {lethal?:boolean;critical?:boolean},guarded=false):{launch?:Effect;contact?:Effect}{
+export function beatSounds(cue:TimedCue,guarded=false):{launch?:Effect;contact?:Effect}{
  const hurts=cue.changes.some(c=>c.delta<0),heals=cue.changes.some(c=>c.delta>0);
  const launch=cue.style==='arrow'?'release':cue.style?'arcane':undefined;
  const contact=hurts?cue.lethal?'lethal':cue.critical?'critical':'strike':cue.missTargetId?guarded?'brace':'evade':cue.kind==='guard'?'brace':cue.kind==='dodge'?'evade':
