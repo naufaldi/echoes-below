@@ -52,6 +52,9 @@ export function Prop({file,height=1,...props}:Omit<ModelProps,'url'|'scale'>&{fi
 
 function LoadedKitInstances({url,parts,shadow=true,material}:{url:string;parts:Part[];shadow?:boolean;material?:THREE.Material}){
  const {scene}=useGLTF(url);
+ return <SceneInstances scene={scene} parts={parts} shadow={shadow} material={material}/>;
+}
+export function SceneInstances({scene,parts,shadow=true,material}:{scene:THREE.Group;parts:Part[];shadow?:boolean;material?:THREE.Material}){
  const meshes=useMemo(()=>{scene.updateMatrixWorld(true);const list:THREE.InstancedMesh[]=[],o=new THREE.Object3D(),m=new THREE.Matrix4();
   scene.traverse(n=>{const mesh=n as THREE.Mesh;if(!mesh.isMesh)return;const inst=new THREE.InstancedMesh(mesh.geometry,material??mesh.material,parts.length);
    parts.forEach(([x,y,z,sx,sy,sz,ry=0,rx=0,rz=0],i)=>{o.position.set(x,y,z);o.rotation.set(rx,ry,rz);o.scale.set(sx,sy,sz);o.updateMatrix();inst.setMatrixAt(i,m.multiplyMatrices(o.matrix,mesh.matrixWorld));});
