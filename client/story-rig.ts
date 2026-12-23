@@ -69,9 +69,9 @@ export function swingLegs(body:Object3D){
  });
  const neck=body.getObjectByName('Neck'),head=body.getObjectByName('Head');
  const bow=neck&&head?pointJoint(neck,head):undefined;
- return (t:number,still:boolean,seat?:number)=>{
+ return (t:number,still:boolean,seat?:number,bowed=seat!==undefined)=>{
   body.getWorldQuaternion(axis);
   for(const f of feet)f?.(t,still,seat??1);
-  if(seat!==undefined)bow?.(direction.set(-.04,1,.433).applyQuaternion(axis),seat);
+  if(bowed)bow?.(direction.set(-.04,1,.433).applyQuaternion(axis),seat);
  };
 }

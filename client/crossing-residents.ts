@@ -1,9 +1,9 @@
 import type {Actor} from '../shared/types.js';
 import type {Journey} from '../shared/journey.js';
-import {aftermath,pilotMark,shoal,underSail} from './crossing-memories.js';
+import {aftermath,animalAt,pilotMark,shoal,underSail} from './crossing-memories.js';
 import {familyMoment} from './family-moments.js';
 
-type Vec3=[number,number,number];
+export type Vec3=[number,number,number];
 type Resident={name:string;at:Vec3;yaw:number;role:Actor['classId'];dye:string;height?:number};
 const residents:Record<string,Resident>={
  belfry:{name:'Kes',at:[.712,.98,-2.474],yaw:.47,role:'scout',dye:'harbour'},
@@ -28,18 +28,27 @@ export const freed:Vec3=[-1.56,0,-1.38];
 export function witnessAt(j:Journey){
  return familyMoment(j)?.nell?null:residentAt(j);
 }
+const residentFor=(j:Journey)=>{
+ const place=j.location??(j.chapter===3?'window':j.chapter===5?'audience':'');
+ return {place,person:residents[place] as Resident|undefined};
+};
+/** The mark a resident keeps from the first look until the choice is settled. */
+export function siteResident(j:Journey){
+ return j.location?residentFor(j).person:undefined;
+}
 /** A witness is part of the scene, never an extra combatant or a new selectable target. */
 export function residentAt(j:Journey){
  if(j.guest||j.stop||j.stage==='vow')return null;
- const place=j.location??(j.chapter===3?'window':j.chapter===5?'audience':'');
- const person=residents[place],done=j.stage==='result';
+ const {place,person}=residentFor(j),done=j.stage==='result';
  const family=familyMoment(j);
  if(family?.beat==='coat')return null;
- if(family)return {person,place,free:false,at:family.at};
+ if(!person)return null;
+ if(family)return {person,place,free:false,at:family.at,yaw:family.yaw};
  const stays=aftermath(j);
- if(!person||stays==='gone')return null;
- if(stays==='shore')return {person,place,free:false,at:shoal};
- if(typeof stays==='object')return {person,place,free:false,at:stays.at};
+ if(stays==='gone')return null;
+ if(stays==='shore')return {person,place,free:false,at:shoal,yaw:person.yaw};
+ if(typeof stays==='object')return {person,place,free:false,at:stays.at,yaw:stays.yaw};
  const free=done&&!stays;
- return {person,place,free,at:underSail(j)?pilotMark:free?freed:person.at};
+ const yaw=place==='orchard'&&animalAt(j)==='blackbird'?.096:free?.41:person.yaw;
+ return {person,place,free,at:underSail(j)?pilotMark:free?freed:person.at,yaw};
 }
