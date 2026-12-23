@@ -42,7 +42,7 @@ import {Suspense,lazy,memo,useEffect,useLayoutEffect,useMemo,useRef,useState,typ
 import {Canvas,useFrame,useThree} from '@react-three/fiber';
 import {OrbitControls,useGLTF,useAnimations,Billboard,Sparkles} from '@react-three/drei';
 import * as THREE from 'three';
-import {disposeOutfit,dressCharacter,raceBreadth,wardrobe,modelDimensions} from './character-dress';
+import {disposeOutfit,dressCharacter,fitHead,raceBreadth,wardrobe,modelDimensions} from './character-dress';
 import PortraitStudio from './PortraitStudio';
 import {requestPortrait} from './portrait-store';
 import {npcPortraitSubject} from './portrait-look';
@@ -91,14 +91,14 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
   const gltf=useGLTF(url);const [hovered,setHovered]=useState(false);
   useEffect(()=>onModel?.(url),[url,onModel]);
   const detail=stockDetail(actor);
-  const object=useMemo(()=>dressCharacter(gltf.scene,actor,customPreview||isRoguePreview(actor)),[gltf.scene,actor.appearanceId,actor.classId,customPreview,detail]);
+  const object=useMemo(()=>fitHead(dressCharacter(gltf.scene,actor,customPreview||isRoguePreview(actor)),url),[gltf.scene,url,actor.appearanceId,actor.classId,customPreview,detail]);
   useEffect(()=>()=>disposeOutfit(object),[object]);
   const {gl,camera,scene}=useThree();
   // Models resolve independently of the room's Suspense boundary.
   useLayoutEffect(()=>{gl.compile(object,camera,scene);},[gl,object,camera,scene]);
   const start=enterFrom??actor.position;
   const initialPosition=useRef<[number,number,number]>([start[0],0,-start[1]]);const motionSeen=useRef(actor.motion?.id);const waypoints=useRef<Point[]>([]);useEffect(()=>{if(actor.motion?.id&&actor.motion.id!==motionSeen.current){motionSeen.current=actor.motion.id;waypoints.current=actor.motion.points.map(p=>[...p]);}},[actor.motion?.id]);
-  const originalBounds=useMemo(()=>modelDimensions(gltf.scene,gltf.animations),[gltf.scene,gltf.animations]);
+  const originalBounds=useMemo(()=>modelDimensions(gltf.scene,gltf.animations,url),[gltf.scene,gltf.animations,url]);
   const group=useRef<THREE.Group>(null);const {actions,mixer}=useAnimations(originalBounds.animations,object);
   const impulse=useRef<THREE.Group>(null);
   const contactLayer=useRef<THREE.Group>(null),deathStarted=useRef<number|null>(null);const contactProbe=useMemo(()=>import.meta.env.DEV&&customPreview&&url===guardV3PrivateContactUrl?createGuardContactProbe(object):undefined,[customPreview,url,object]);

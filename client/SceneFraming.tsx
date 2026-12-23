@@ -1,9 +1,10 @@
-import {useEffect,useRef,type RefObject} from 'react';
+import {useEffect,useLayoutEffect,useRef,type RefObject} from 'react';
 import {useFrame,useThree} from '@react-three/fiber';
 import * as THREE from 'three';
 import type {PublicSave} from '../shared/types';
 import {raisedStage,type Shot} from './exploration-shot';
 import {freeRegion} from './free-region';
+import {easeLimits,type OrbitView} from './orbit-limits';
 
 const rect=(selector:string)=>{const e=document.querySelector(selector);const r=e?.getBoundingClientRect();return r&&r.width>0&&r.height>0?r:null;};
 
@@ -11,7 +12,7 @@ const rect=(selector:string)=>{const e=document.querySelector(selector);const r=
  * Centres the rendered scene in the space the HUD leaves open, and in combat eases the orbit target
  * toward the acting creature and its target. A player's own orbit drag always wins until the next turn.
  */
-export default function SceneFraming({save,orbit,reduced,userMoved,shot}:{shot?:Shot;save:PublicSave|null;orbit:RefObject<{target:THREE.Vector3;update:()=>void}|null>;reduced:boolean;userMoved:RefObject<boolean>}){
+export default function SceneFraming({save,orbit,reduced,userMoved,shot}:{shot?:Shot;save:PublicSave|null;orbit:RefObject<(OrbitView&{update:()=>void})|null>;reduced:boolean;userMoved:RefObject<boolean>}){
  const {camera,size}=useThree();const shift=useRef({x:0,y:0});const goal=useRef<THREE.Vector3|null>(null);
  useEffect(()=>{
   // In drawer mode the party portraits form a top strip. Treating them as
@@ -23,6 +24,12 @@ export default function SceneFraming({save,orbit,reduced,userMoved,shot}:{shot?:
    const cam=camera as THREE.PerspectiveCamera;cam.setViewOffset(size.width,size.height,-free.x,-free.y,size.width,size.height);};
   apply();const t=setInterval(apply,400);return()=>{clearInterval(t);(camera as THREE.PerspectiveCamera).clearViewOffset();};
  },[camera,size.width,size.height]);
+ // Before the next frame clamps the lens to the table's limits.
+ const limits=useRef<ReturnType<typeof easeLimits>|null>(null),close=!!shot,wasClose=useRef(close);
+ useLayoutEffect(()=>{
+  const leaving=wasClose.current&&!close;wasClose.current=close;
+  limits.current=leaving&&!reduced&&orbit.current?easeLimits(orbit.current):null;
+ },[close]);// eslint-disable-line react-hooks/exhaustive-deps
  const turnActor=save?.mode==='combat'?save.turn?.actorId:undefined;
  useEffect(()=>{
   if(!save){goal.current=null;return;}
@@ -40,6 +47,7 @@ export default function SceneFraming({save,orbit,reduced,userMoved,shot}:{shot?:
   userMoved.current=false;goal.current=new THREE.Vector3(focus[0],.4,-focus[1]);
  },[turnActor,save?.mode,save?.scene.id,shot]);// eslint-disable-line react-hooks/exhaustive-deps
  useFrame((_,delta)=>{
+  if(limits.current?.(reduced?Infinity:delta))limits.current=null;
   const controls=orbit.current;if(!controls||!goal.current||userMoved.current)return;
   if(reduced)controls.target.copy(goal.current);else controls.target.lerp(goal.current,Math.min(1,delta*2.5));
   controls.update();if(controls.target.distanceTo(goal.current)<.02)goal.current=null;

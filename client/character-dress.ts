@@ -22,7 +22,7 @@ function dye(material:THREE.Material,colour:string,region:'cloth'|'hood'|'cape'|
  };
  material.customProgramCacheKey=()=>key;
 }
-/** Clones a character model with the actor's props and palette. The world and the portrait studio share this, so a portrait always matches the in-game look. Geometry and textures stay shared with the loaded asset; only materials are cloned. */
+/** Clones a character model with the actor's props and palette. The world and the portrait studio share this, so a portrait always matches the in-game look. Only the world fits the head to the body (fitHead). Geometry and textures stay shared with the loaded asset; only materials are cloned. */
 export function dressCharacter(scene:THREE.Object3D,actor:Pick<Actor,'appearanceId'|'classId'>&Partial<Pick<Actor,'id'|'side'|'name'|'raceId'|'enemyRole'>>&{entityKind?:'npc'},preserveAsset=false){
  const resident=preserveAsset&&sideNpcSlot(actor)?actor.id:undefined;
  const o=clone(scene),{appearanceId:look,classId:role}=actor,cleric=role==='cleric',post=look==='saffron';
@@ -118,9 +118,20 @@ export function wardrobe(root:THREE.Object3D){
  };
 }
 
+// CHARACTERS.md §3 keeps a head within a third of the body. These three approved exports
+// measure .438, .447 and .378 from chin to crown, so their heads need fitting in the world.
+const HEADS:Readonly<Record<string,number>>={fighter:.642,rogue:.619,'mira-pathfinder':.823};
+/** Scale the head joint on a clone. The file, its clips and the portrait keep the sculpted head,
+ * and modelDimensions measures the same fit, so the race's height still holds. */
+export function fitHead<T extends THREE.Object3D>(root:T,url:string){
+ const slot=/^\/(?:assets\/cast-v1|__echoes_character_review)\/([a-z-]+)\.glb$/.exec(url)?.[1]??'';
+ if(Object.hasOwn(HEADS,slot))root.getObjectByName('Head')?.scale.setScalar(HEADS[slot]);
+ return root;
+}
+
 const dimensions=new WeakMap<THREE.Object3D,ReturnType<typeof measure>>();
-function measure(source:THREE.Object3D,clips:THREE.AnimationClip[]){
- const root=clone(source),mixer=new THREE.AnimationMixer(root);
+function measure(source:THREE.Object3D,clips:THREE.AnimationClip[],url:string){
+ const root=fitHead(clone(source),url),mixer=new THREE.AnimationMixer(root);
  const neutral=['Rest','Idle','Unarmed_Idle','Idle_Loop','Spider_Idle'].map(id=>clips.find(c=>c.name.split('|').includes(id))).find(Boolean);
  if(neutral){mixer.clipAction(neutral).play();mixer.update(0);}
  faceForward(root);
@@ -140,7 +151,7 @@ function measure(source:THREE.Object3D,clips:THREE.AnimationClip[]){
  mixer.stopAllAction();mixer.uncacheRoot(root);
  return {animations,height:size.y,size,min:box.min.y,center:box.getCenter(new THREE.Vector3())};
 }
-export function modelDimensions(source:THREE.Object3D,clips:THREE.AnimationClip[]){
- let result=dimensions.get(source);if(!result){result=measure(source,clips);dimensions.set(source,result);}
+export function modelDimensions(source:THREE.Object3D,clips:THREE.AnimationClip[],url=''){
+ let result=dimensions.get(source);if(!result){result=measure(source,clips,url);dimensions.set(source,result);}
  return result;
 }
