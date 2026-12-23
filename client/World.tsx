@@ -21,7 +21,7 @@ import InkGarden from './InkGarden';
 import InfirmaryMechanism from './InfirmaryMechanism';
 import BellIndexConsole from './BellIndexConsole';
 import {type Activity,type StoryPose,witnessActivity,movementFor,performance as actorPerformance,performanceClip,isPeaceful} from './character-performance';
-import {timeCue,type RunningCue} from './combat-cue';
+import {combatOffset,timeCue,type RunningCue} from './combat-cue';
 import TacticalTerrain from './TacticalTerrain';
 import TacticalOverlay from './TacticalOverlay';
 import {chapterMood} from './ChapterAtmosphere';
@@ -100,6 +100,7 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
   const initialPosition=useRef<[number,number,number]>([start[0],0,-start[1]]);const motionSeen=useRef(actor.motion?.id);const waypoints=useRef<Point[]>([]);useEffect(()=>{if(actor.motion?.id&&actor.motion.id!==motionSeen.current){motionSeen.current=actor.motion.id;waypoints.current=actor.motion.points.map(p=>[...p]);}},[actor.motion?.id]);
   const originalBounds=useMemo(()=>modelDimensions(gltf.scene,gltf.animations),[gltf.scene,gltf.animations]);
   const group=useRef<THREE.Group>(null);const {actions,mixer}=useAnimations(originalBounds.animations,object);
+  const impulse=useRef<THREE.Group>(null);
   const contactLayer=useRef<THREE.Group>(null),deathStarted=useRef<number|null>(null);const contactProbe=useMemo(()=>import.meta.env.DEV&&customPreview&&url===guardV3PrivateContactUrl?createGuardContactProbe(object):undefined,[customPreview,url,object]);
   useEffect(()=>registerRangedSocket(actor.id,object),[actor.id,object]);
   useEffect(()=>registerPreviewAnimation(actor.id,actions,mixer),[actor.id,actions,mixer]);
@@ -147,6 +148,10 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
       const elapsed=deathStarted.current===null?0:mixer.time-deathStarted.current;
       contactLayer.current.position.y=elapsed>0&&elapsed<guardV3PrivateContact.duration?guardPrivateDeathLift(elapsed,contactProbe()):0;
     }
+    if(impulse.current&&(beat||impulse.current.position.x||impulse.current.position.z)){
+      const offset=cue&&beat&&!reduced?combatOffset(cue,beat.kind,death):0;
+      impulse.current.position.set(beat?.kind==='dodge'?offset:0,0,beat?.kind==='dodge'?0:offset);
+    }
     const target=targetPosition.set(actor.position[0],0,-actor.position[1]);
     const here:Point=[body.position.x,-body.position.z],path=waypoints.current;
     const distance=body.position.distanceTo(target),walking=!reduced&&hp>0&&(path.length>0||distance>(moving?.02:.15));
@@ -172,7 +177,7 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
     {state==='tap'&&!reduced&&name==='Tap'&&actions[name]&&<TapRipple action={actions[name]!}/>}
     {handle&&<IsolatedAsset url={chaliceUrl} id={actor.id+'-cup'} name="Cup" position={[0,0,0]} loading={<></>} fallback={<></>}><HealingCup hand={handle} action={actions[name!]!}/></IsolatedAsset>}
     {!(state==='struggle'&&(actor.id==='local-belfry'||actor.id==='local-barge'))&&<Grounding size={modelHeight*(hp>0?.37:.5)*breadth}/>}
-    <group scale={[bounds.scale*breadth,bounds.scale,bounds.scale]} position={[-bounds.center.x*bounds.scale*breadth,-bounds.min*bounds.scale+(chairOffset?.129:0),-bounds.center.z*bounds.scale+(chairOffset?.329:0)]}>{contactProbe?<group ref={contactLayer}><primitive object={object}/></group>:<primitive object={object}/>}</group>
+    <group ref={impulse}><group scale={[bounds.scale*breadth,bounds.scale,bounds.scale]} position={[-bounds.center.x*bounds.scale*breadth,-bounds.min*bounds.scale+(chairOffset?.129:0),-bounds.center.z*bounds.scale+(chairOffset?.329:0)]}>{contactProbe?<group ref={contactLayer}><primitive object={object}/></group>:<primitive object={object}/>}</group></group>
     {labelMode!=='none'&&<WorldLabelSilhouette id={actor.id} radius={hp<=0?modelHeight*.55:Math.max(.55*breadth,Math.max(originalBounds.size.x*breadth,originalBounds.size.z)*bounds.scale/2)} height={hp<=0?.6:modelHeight}/>}
     {labelMode!=='none'&&<mesh rotation={[-Math.PI/2,0,0]} position={[0,.015,0]}><ringGeometry args={[actor.classId==='vark'?.65:.4,actor.classId==='vark'?.72:.46,40]}/><meshBasicMaterial color={selected?'#f0ce85':actor.side==='enemy'?'#b95642':'#6aada0'} transparent opacity={selected?.9:.35}/></mesh>}
     {showHp&&hp>0&&<HealthBar hp={hp} maxHp={actor.maxHp} enemy={actor.side==='enemy'} height={modelHeight+.3}/>}

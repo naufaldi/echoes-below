@@ -11,11 +11,16 @@ import type {Actor,PublicSave} from '../shared/types';
 import {tickCue,type RunningCue} from './combat-cue';
 export type {WorldCue} from './combat-cue';
 
-const lift=(a:Actor)=>actorHeight(a)+.35;
 const at=(a:Actor,y:number):[number,number,number]=>[a.position[0],y,-a.position[1]];
 
-function Floater({actor,text,tone,reduced}:{actor:Actor;text:string;tone:'damage'|'heal'|'miss';reduced:boolean}){
- return <TextSprite text={text} color={tone==='damage'?'#ff9a7f':tone==='heal'?'#9be0b8':'#e8ebf0'} italic={tone==='miss'} position={at(actor,lift(actor)+.35)} height={tone==='miss'?.8:.95} rise={.9} life={1.5} reduced={reduced}/>;
+function Floater({actor,delta,cue,reduced}:{actor:Actor;delta?:number;cue:RunningCue;reduced:boolean}){
+ const miss=delta===undefined,heal=!miss&&delta>0;
+ const lethal=!miss&&!heal&&cue.lethal&&actor.side==='enemy'&&actor.hp===0;
+ const critical=!miss&&!heal&&cue.critical&&cue.targetId===actor.id;
+ const text=miss?(actor.guard?'Block':'Miss'):heal?`+${delta}`:`\u2212${-delta}`;
+ const caption=critical?(lethal?'CRIT \u00b7 DOWN':'CRITICAL'):lethal?'DOWN':undefined;
+ const color=miss?(actor.guard?'#b6e3ff':'#f0f3ff'):heal?'#91ffcb':critical?'#ffda77':lethal?'#ff7764':'#ffac90';
+ return <TextSprite text={text} caption={caption} color={color} italic={miss&&!actor.guard} position={at(actor,actorHeight(actor)+(caption?1.15:.9))} height={caption?1.65:miss?.8:1.08} rise={.82} life={1.5} reduced={reduced}/>;
 }
 
 /** Drawn over bodies like the floaters: a shot in melee range starts and ends inside the two characters. */
@@ -63,8 +68,8 @@ export default function CombatCues({cue,save,reduced}:{cue:RunningCue;save:Publi
  if(!visible)return null;
  const showResult=!impact||contact;
  return <>
-  {attacker&&target&&style&&!reduced&&!contact&&<Projectile from={attacker} to={target} style={style} cue={cue} miss={cue.missTargetId===target.id}/>}
-  {cue.changes.map(c=>{const a=find(c.actorId);return a&&showResult&&<Floater key={c.actorId} actor={a} text={c.delta<0?`−${-c.delta}`:`+${c.delta}`} tone={c.delta<0?'damage':'heal'} reduced={reduced}/>;})}
-  {showResult&&cue.missTargetId&&find(cue.missTargetId)&&<Floater actor={find(cue.missTargetId)!} text="Miss" tone="miss" reduced={reduced}/>}
+  {attacker&&target&&style&&!reduced&&!contact&&<Projectile from={attacker} to={target} style={style} cue={cue} miss={!target.guard&&cue.missTargetId===target.id}/>}
+  {cue.changes.map(c=>{const a=find(c.actorId);return a&&showResult&&<Floater key={c.actorId} actor={a} delta={c.delta} cue={cue} reduced={reduced}/>;})}
+  {showResult&&cue.missTargetId&&find(cue.missTargetId)&&<Floater actor={find(cue.missTargetId)!} cue={cue} reduced={reduced}/>}
  </>;
 }

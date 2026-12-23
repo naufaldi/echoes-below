@@ -1,6 +1,6 @@
 import {playbackStartSave,playbackRevealSave} from './playback-save';
 import {rolledFaces,diceMath} from './die-pocket';
-import {playFrameCues} from './audio';
+import {cancelCombatAudio,playFrameCues} from './audio';
 import {initiativeRows,playbackSteps} from './playback-steps';
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {PublicSave} from '../shared/types';
@@ -22,7 +22,7 @@ export function TurnPlayback({before,after,reduced,autoAdvance,barks,onFrame,onR
  const [step,setStep]=useState(0),[revealed,setRevealed]=useState(false);const revealNow=useRef<(()=>void)|null>(null);
  const frames=after.presentation??[],steps=useMemo(()=>playbackSteps(frames),[frames]),[index,last]=steps[step]??[frames.length,frames.length],group=frames.slice(index,last+1),frame=frames[index],final=frames[last],done=useRef(onDone),show=useRef(onFrame),rolled=useRef(onRoll),cued=useRef(onCue);
  done.current=onDone;show.current=onFrame;rolled.current=onRoll;cued.current=onCue;
- useEffect(()=>()=>{rolled.current(null);cued.current(null);},[]);
+ useEffect(()=>()=>{cancelCombatAudio();rolled.current(null);cued.current(null);},[]);
  useEffect(()=>{
   if(!frame){done.current();return;}
   setRevealed(false);if(!panel.current?.contains(document.activeElement))panel.current?.focus({preventScroll:true});
@@ -46,7 +46,7 @@ export function TurnPlayback({before,after,reduced,autoAdvance,barks,onFrame,onR
  const typed=useReveal(text,reduced);
  const finished=revealed&&typed.done;
  const advance=()=>{if(!revealed){revealNow.current?.();return;}if(!typed.done){typed.complete();return;}gate.current?.request();};
- const skip=()=>{gate.current?.cancel();done.current();};
+ const skip=()=>{gate.current?.cancel();cancelCombatAudio();done.current();};
  const keys=useRef(advance);keys.current=advance;
  const {pause}=useReading();
  useEffect(()=>{if(!autoAdvance||!finished)return;const t=setTimeout(()=>keys.current(),order.length?2500*PAUSE_SCALE[pause]:readingDelay(text,pause));return()=>clearTimeout(t);},[autoAdvance,finished,text,order.length,pause]);
