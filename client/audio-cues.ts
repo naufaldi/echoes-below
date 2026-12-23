@@ -1,10 +1,9 @@
-import type {Actor,OutcomeCheck,PublicSave} from '../shared/types.js';
-import type {TimedCue} from './combat-cue.js';
+import type {PresentationFrame,OutcomeCheck,PublicSave} from '../shared/types.js';
+import {isInitiative} from './playback-steps.js';
+import type {TimedCue,WorldCue} from './combat-cue.js';
 
 /** Pure audio decisions, kept free of the DOM so they can be tested without a browser. */
-export type Sfx='dice-shake'|'die-throw'|'hit'|'miss'|'footstep'|'door-open'|'ui-click';
 export type Effect='critical'|'lethal'|'toll'|'strike'|'evade'|'brace'|'release'|'arcane'|'blessing'|'potion'|'cast'|'land'|'gate'|'step'|'wet'|'letter'|'coin';
-export const effectFor:Record<Sfx,Effect>={'dice-shake':'cast','die-throw':'land',hit:'strike',miss:'evade',footstep:'step','door-open':'gate','ui-click':'coin'};
 
 /** The visible beat already knows the saved result. Visual frames decide when to play these two sounds. */
 export function beatSounds(cue:TimedCue,guarded=false):{launch?:Effect;contact?:Effect}{
@@ -31,22 +30,24 @@ export function parseAudioSettings(raw:string|null):AudioSettings{
  let value:any={};try{value=raw?JSON.parse(raw):{};}catch{}
  const d=DEFAULT_AUDIO_SETTINGS;return{master:unit(value?.master,d.master),music:unit(value?.music,d.music),sfx:unit(value?.sfx,d.sfx),voice:unit(value?.voice,d.voice),muted:value?.muted===true};
 }
-/** A revealed frame is a hit when anyone lost health; otherwise a miss when the log says so ("dismiss" is not a miss). */
-export function outcomeCue(before:Pick<Actor,'id'|'hp'>[],after:Pick<Actor,'id'|'hp'>[],text:string):'hit'|'miss'|null{
- const hp=new Map(before.map(a=>[a.id,a.hp]));
- if(after.some(a=>a.hp<(hp.get(a.id)??a.hp)))return'hit';
- return /\bmiss(es|ed)?\b/i.test(text)?'miss':null;
+export function outcomeCue(frame:PresentationFrame,before:Pick<PublicSave,'party'|'enemies'>,cue:WorldCue|null):Effect|undefined{
+ if(cue?.missTargetId||cue?.changes.some(c=>c.delta<0))return;
+ if(!cue||isInitiative(frame)){
+  const hp=new Map([...before.party,...before.enemies].map(a=>[a.id,a.hp]));
+  if([...frame.party,...frame.enemies].some(a=>a.hp<(hp.get(a.id)??a.hp)))return 'strike';
+ }
+ if(/\bmiss(es|ed)?\b/i.test(frame.log.text))return 'evade';
 }
 export function musicModeFor(save:Pick<PublicSave,'mode'>|null):MusicMode{return !save?'silent':save.mode==='combat'?'combat':save.mode==='explore'?'explore':'calm';}
 type Room=Pick<PublicSave,'id'|'scene'|'party'|'enemies'>;
 /** Entering a room plays a door; within a room, an opened door or any actor that moved plays its cue. A different save plays nothing. */
-export function sceneCues(previous:Room|null,next:Room|null):Sfx[]{
+export function sceneCues(previous:Room|null,next:Room|null):Effect[]{
  if(!previous||!next||previous.id!==next.id)return[];
- if(previous.scene.id!==next.scene.id)return['door-open'];
- const cues:Sfx[]=[],doors=new Map(previous.scene.entities.map(e=>[e.id,e.open]));
- if(next.scene.entities.some(e=>e.kind==='door'&&e.open&&doors.has(e.id)&&!doors.get(e.id)))cues.push('door-open');
+ if(previous.scene.id!==next.scene.id)return['gate'];
+ const cues:Effect[]=[],doors=new Map(previous.scene.entities.map(e=>[e.id,e.open]));
+ if(next.scene.entities.some(e=>e.kind==='door'&&e.open&&doors.has(e.id)&&!doors.get(e.id)))cues.push('gate');
  const was=new Map([...previous.party,...previous.enemies].map(a=>[a.id,a]));
- if([...next.party,...next.enemies].some(a=>{const b=was.get(a.id);return !!b&&(b.position[0]!==a.position[0]||b.position[1]!==a.position[1]||(!!a.motion&&a.motion.id!==b.motion?.id));}))cues.push('footstep');
+ if([...next.party,...next.enemies].some(a=>{const b=was.get(a.id);return !!b&&(b.position[0]!==a.position[0]||b.position[1]!==a.position[1]||(!!a.motion&&a.motion.id!==b.motion?.id));}))cues.push('step');
  return cues;
 }
 /** A natural 20 or 1 on the d20 that decided an outcome is an event (#61): a burst or a crack on the world die, a sound and its own line. Initiative and damage dice carry no check, so they never count. */

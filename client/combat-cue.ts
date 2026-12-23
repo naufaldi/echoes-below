@@ -17,24 +17,25 @@ export function tickCue(cue:RunningCue,dt:number,reduced:boolean,contactVisible:
  if(!contactVisible)return;
  cue.contactAt??=cue.elapsed;
  const age=cue.elapsed-cue.contactAt;
- if(!cue.settled&&age>=(reduced?.15:cue.lethal?.85:cue.critical?.58:.4)){cue.settled=true;return 'settle';}
+ if(!cue.settled&&age>=(reduced?.15:cue.lethal?.85:cue.critical?.58:.4)){cue.settled=true;cue.onSettled?.();return;}
  if(age>1.6)return 'finish';
 }
 
-/** Coalesce Go on, Enter and automatic advance until the renderer has shown contact.
- * Skip and unmount discard the pending request. */
-export function advanceGate(next:()=>void){
- let pending=false,ready=false,closed=false;
- let fallback:ReturnType<typeof setTimeout>|undefined;
- function settle(){clearTimeout(fallback);ready=true;flush();}
- function flush(){if(!closed&&ready&&pending){closed=true;next();}}
- return {request(){
-  if(closed||pending)return;
-  pending=true;
-  // A suspended or unavailable canvas must never strand the reader.
-  if(!ready)fallback=setTimeout(settle,3000);
-  flush();
- },settle,cancel(){clearTimeout(fallback);closed=true;}};
+/** A press lands the die once. Further presses wait for visible contact.
+ * Cleanup after normal advance leaves the impact ringing. */
+export function startBeat(delay:number,reveal:(settle:()=>void)=>void,next:()=>void,silence:()=>void){
+ let phase:'rolling'|'waiting'|'pending'|'ready'|'closed'='rolling';
+ let timer=setTimeout(land,delay);
+ function land(){if(phase!=='rolling')return;phase='waiting';clearTimeout(timer);reveal(settle);}
+ function finish(){phase='closed';clearTimeout(timer);next();}
+ function settle(){if(phase==='pending')finish();else if(phase==='waiting')phase='ready';}
+ function advance(){
+  if(phase==='ready')return finish();
+  // A suspended canvas must never strand the reader.
+  if(phase==='waiting'){phase='pending';timer=setTimeout(settle,3000);}
+ }
+ function cancel(){if(phase==='closed')return;phase='closed';clearTimeout(timer);silence();}
+ return {land,advance,cancel};
 }
 export type Reaction='hit'|'dodge'|'guard';
 

@@ -54,7 +54,7 @@ function Projectile({from,to,style,cue,miss}:{from:Actor;to:Actor;style:'arrow'|
 export default function CombatCues({cue,save,reduced}:{cue:RunningCue;save:PublicSave;reduced:boolean}){
  const actors=[...save.party,...save.enemies],find=(id?:string)=>actors.find(a=>a.id===id);
  const attacker=find(cue.actorId),[visible,setVisible]=useState(true),[contact,setContact]=useState(false);
- const target=find(cue.targetId),{style,impact}=cue;
+ const target=find(cue.targetId),miss=find(cue.missTargetId),{style,impact}=cue;
  const sounds=beatSounds(cue,!!target?.guard);
  // Tick before every character and projectile, including frames that cross both thresholds.
  useFrame((_,dt)=>{
@@ -62,7 +62,6 @@ export default function CombatCues({cue,save,reduced}:{cue:RunningCue;save:Publi
   const event=tickCue(cue,dt,reduced,contact);
   if((event==='launch'||event==='both')&&sounds.launch)playEffect(sounds.launch);
   if(event==='contact'||event==='both'){setContact(true);if(sounds.contact)playEffect(sounds.contact);}
-  if(event==='settle')cue.onSettled?.();
   if(event==='finish')setVisible(false);
  },-1);
  if(!visible)return null;
@@ -70,6 +69,6 @@ export default function CombatCues({cue,save,reduced}:{cue:RunningCue;save:Publi
  return <>
   {attacker&&target&&style&&!reduced&&!contact&&<Projectile from={attacker} to={target} style={style} cue={cue} miss={!target.guard&&cue.missTargetId===target.id}/>}
   {cue.changes.map(c=>{const a=find(c.actorId);return a&&showResult&&<Floater key={c.actorId} actor={a} delta={c.delta} cue={cue} reduced={reduced}/>;})}
-  {showResult&&cue.missTargetId&&find(cue.missTargetId)&&<Floater actor={find(cue.missTargetId)!} cue={cue} reduced={reduced}/>}
+  {showResult&&miss&&<Floater actor={miss} cue={cue} reduced={reduced}/>}
  </>;
 }

@@ -1,12 +1,12 @@
 import {useEffect,useRef,useSyncExternalStore} from 'react';
-import {effectFor,travelEffect,type Effect,musicModeFor,outcomeCue,parseAudioSettings,sceneCues,type AudioSettings,type MusicMode,type NaturalEvent,type Sfx} from './audio-cues.js';
+import {travelEffect,type Effect,musicModeFor,outcomeCue,parseAudioSettings,sceneCues,type AudioSettings,type MusicMode,type NaturalEvent} from './audio-cues.js';
 import {hasEffect,RECORDING_ROOT} from './recording-cues.js';
 import type {WorldCue} from './combat-cue.js';
 import type {PublicSave,PresentationFrame} from '../shared/types.js';
 
 /** Music, ambience and SFX. Nothing is created or fetched until the first pointer/key gesture; voice stays an HTMLAudioElement owned by App. */
 const KEY='echoes-audio',BASE='/assets/audio/',DUCK=.3;
-const SFX:Record<Sfx,{files:string[];level:number}>={'dice-shake':{files:['sfx/dice-shake.m4a'],level:.7},'die-throw':{files:['sfx/die-throw.m4a'],level:.9},hit:{files:['sfx/hit-1.m4a','sfx/hit-2.m4a'],level:.9},miss:{files:['sfx/miss.m4a'],level:.8},footstep:{files:[1,2,3,4].map(i=>`sfx/footstep-${i}.m4a`),level:.35},'door-open':{files:['sfx/door-open.m4a'],level:.7},'ui-click':{files:['sfx/ui-click.m4a'],level:.5}};
+const SFX={cast:{files:['sfx/dice-shake.m4a'],level:.7},land:{files:['sfx/die-throw.m4a'],level:.9},strike:{files:['sfx/hit-1.m4a','sfx/hit-2.m4a'],level:.9},evade:{files:['sfx/miss.m4a'],level:.8},step:{files:[1,2,3,4].map(i=>`sfx/footstep-${i}.m4a`),level:.35},gate:{files:['sfx/door-open.m4a'],level:.7},coin:{files:['sfx/ui-click.m4a'],level:.5}};
 type Loop='explore'|'combat'|'ambience';
 const LOOPS:Record<Loop,string>={explore:'music/exploration-in-darkness.m4a',combat:'music/combat-determined-pursuit.m4a',ambience:'ambience/dungeon-ambience.m4a'};
 const MIX:Record<MusicMode,Record<Loop,number>>={silent:{explore:0,combat:0,ambience:0},explore:{explore:.55,combat:0,ambience:.8},combat:{explore:0,combat:.6,ambience:.35},calm:{explore:0,combat:0,ambience:.6}};
@@ -46,19 +46,19 @@ function unlock(){
 }
 if(typeof window!=='undefined'){addEventListener('pointerdown',unlock,true);addEventListener('keydown',unlock,true);
  // Primary buttons click, whether pressed by pointer or keyboard.
- document.addEventListener('click',e=>{const b=(e.target as Element|null)?.closest?.('button.primary,button.action');if(b&&!(b as HTMLButtonElement).disabled)playSfx('ui-click');},true);}
+ document.addEventListener('click',e=>{const b=(e.target as Element|null)?.closest?.('button.primary,button.action');if(b&&!(b as HTMLButtonElement).disabled)playEffect('coin');},true);}
 
 type Sample=Exclude<Effect,'critical'|'lethal'>;
-const effects:Record<Sample,[number,Sfx?]>={
- toll:[.48],strike:[.84,'hit'],evade:[.65,'miss'],brace:[1,'hit'],release:[.64],arcane:[.63],blessing:[.65],potion:[.66],
- cast:[.58,'dice-shake'],land:[.84,'die-throw'],gate:[.62,'door-open'],step:[.35,'footstep'],wet:[.31,'footstep'],letter:[.56],coin:[.35,'ui-click']
+const effects:Record<Sample,[number,(keyof typeof SFX)?]>={
+ toll:[.48],strike:[.84,'strike'],evade:[.65,'evade'],brace:[1,'strike'],release:[.64],arcane:[.63],blessing:[.65],potion:[.66],
+ cast:[.58,'cast'],land:[.84,'land'],gate:[.62,'gate'],step:[.35,'step'],wet:[.31,'step'],letter:[.56],coin:[.35,'coin']
 };
 const recorded=(id:Sample)=>RECORDING_ROOT+'fx-'+id+'.mp3';
 function primeEffects(){
  for(const key of Object.keys(effects) as Sample[]){
   const [,fallback]=effects[key];
   if(hasEffect(key))void buffer(recorded(key));
-  else if(fallback&&effectFor[fallback]===key)SFX[fallback].files.forEach(buffer);
+  else if(fallback&&key===fallback)SFX[fallback].files.forEach(buffer);
  }
 }
 // A skipped beat can still be decoding, scheduled in the future or already sounding.
@@ -79,7 +79,6 @@ function duckImpact(depth:number,length:number){
  ramp(impact.gain,depth,.024);
  impact.gain.linearRampToValueAtTime(1,ctx.currentTime+length);
 }
-export function playSfx(cue:Sfx,delay=0){playEffect(effectFor[cue],delay);}
 export function playEffect(key:Effect,delay=0){
  if(!graph||settings.muted||!settings.master||!settings.sfx)return;
  // Keep the transient at contact. A bright metal snap follows a critical,
@@ -162,13 +161,11 @@ export function playNatural(event:NaturalEvent){
  const grit=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.12),ctx.sampleRate),data=grit.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length)**3;
  const noise=ctx.createBufferSource(),band=ctx.createBiquadFilter(),g=ctx.createGain();noise.buffer=grit;band.type='bandpass';band.frequency.value=1800;band.Q.value=.9;g.gain.value=.35;noise.connect(band).connect(g).connect(sfx);track(noise);noise.start(now+.02);
 }
-/** Dice and outcome sounds for one committed playback frame; the baseline is the state shown before this frame. */
-export function playFrameCues(stage:'start'|'reveal',frame:PresentationFrame,baseline:Pick<PublicSave,'party'|'enemies'>,cue?:WorldCue|null){
- if(stage==='start'){if(frame.log.rolls.length)playSfx('dice-shake');return;}
- if(frame.log.rolls.length)playSfx('die-throw');
- // CombatCues owns the contact frame. Keep a text fallback for older logs with no target or reaction.
- if(cue?.missTargetId||cue?.changes.some(c=>c.delta<0))return;
- const outcome=outcomeCue([...baseline.party,...baseline.enemies],[...frame.party,...frame.enemies],frame.log.text);if(outcome)playSfx(outcome,frame.log.rolls.length?.18:0);
+export function playReveal(frame:PresentationFrame,baseline:Pick<PublicSave,'party'|'enemies'>,cue:WorldCue|null){
+ if(frame.log.rolls.length)playEffect('land');
+ // Contact belongs to CombatCues. Only initiative can have a different HP baseline.
+ const fallback=outcomeCue(frame,baseline,cue);
+ if(fallback)playEffect(fallback,frame.log.rolls.length?.18:0);
 }
 export function voiceVolume(){return settings.muted?0:settings.voice*settings.master;}
 /** Keeps a voice under its own level, master volume and mute, including changes made while it plays. */
@@ -191,8 +188,8 @@ export function useGameAudio(save:PublicSave|null,speaking:boolean){
  useEffect(()=>{
   const note=travelEffect(previous.current,save);if(note)playEffect(note);
   for(const cue of sceneCues(previous.current,save)){
-   if(cue==='footstep'&&save?.scene.id.startsWith('archive-'))playEffect('wet');
-   else if(cue!=='door-open'||!note||!hasEffect(note))playSfx(cue);
+   if(cue==='step'&&save?.scene.id.startsWith('archive-'))playEffect('wet');
+   else if(cue!=='gate'||!note||!hasEffect(note))playEffect(cue);
   }
   previous.current=save;
  },[save]);

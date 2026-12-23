@@ -2,17 +2,19 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {outcomeCue,parseAudioSettings,musicModeFor,sceneCues,naturalEvent,DEFAULT_AUDIO_SETTINGS} from '../client/audio-cues.js';
-import type {PublicSave} from '../shared/types.js';
+import type {PresentationFrame,PublicSave} from '../shared/types.js';
 
 const actor=(id:string,hp:number,position:[number,number]=[0,0])=>({id,hp,position}) as any;
 const room=(sceneId:string,party:any[],entities:any[]=[],id='save-1')=>({id,scene:{id:sceneId,entities},party,enemies:[]}) as unknown as PublicSave;
-test('a revealed frame sounds a hit on any health loss, else a miss only for the word miss',()=>{
- assert.equal(outcomeCue([actor('goblin',7)],[actor('goblin',3)],'The blade lands.'),'hit');
- assert.equal(outcomeCue([actor('hero',10)],[actor('hero',10)],'The goblin misses Alden.'),'miss');
- assert.equal(outcomeCue([actor('hero',10)],[actor('hero',10)],'Your swing missed.'),'miss');
- assert.equal(outcomeCue([actor('hero',10)],[actor('hero',10)],'You dismiss the warning.'),null);
- assert.equal(outcomeCue([actor('hero',10)],[actor('hero',12)],'Mira drinks a potion.'),null);
- assert.equal(outcomeCue([],[actor('goblin',7)],'A goblin appears.'),null);
+test('only unmarked misses and initiative losses need fallback audio',()=>{
+ const before=room('hall',[actor('hero',10)]),cue={key:'one',actorId:'hero',changes:[]};
+ const frame=(text:string,hp=10)=>({party:[actor('hero',hp)],enemies:[],log:{text,rolls:[]}} as unknown as PresentationFrame);
+ assert.equal(outcomeCue(frame('The goblin misses Alden.'),before,cue),'evade');
+ assert.equal(outcomeCue(frame('Your swing missed.'),before,null),'evade');
+ assert.equal(outcomeCue(frame('You dismiss the warning.'),before,cue),undefined);
+ assert.equal(outcomeCue(frame('miss'),before,{...cue,missTargetId:'hero'}),undefined);
+ assert.equal(outcomeCue(frame('hit',7),before,{...cue,changes:[{actorId:'hero',delta:-3}]}),undefined);
+ assert.equal(outcomeCue(frame('hit',7),before,null),'strike');
 });
 test('audio settings are clamped, defaulted and survive corrupt storage',()=>{
  assert.deepEqual(parseAudioSettings(null),DEFAULT_AUDIO_SETTINGS);
@@ -24,9 +26,9 @@ test('music follows mode and room cues stay within one save and room',()=>{
  assert.equal(musicModeFor(null),'silent');assert.equal(musicModeFor({mode:'combat'}),'combat');assert.equal(musicModeFor({mode:'explore'}),'explore');assert.equal(musicModeFor({mode:'defeat'}),'calm');
  const a=room('approach',[actor('hero',10,[0,0])],[{id:'gate',kind:'door',open:false}]);
  assert.deepEqual(sceneCues(null,a),[]);
- assert.deepEqual(sceneCues(a,room('hall',[actor('hero',10,[5,5])])),['door-open']);
+ assert.deepEqual(sceneCues(a,room('hall',[actor('hero',10,[5,5])])),['gate']);
  assert.deepEqual(sceneCues(a,room('hall',[actor('hero',10,[5,5])],[],'save-2')),[]);
- assert.deepEqual(sceneCues(a,room('approach',[actor('hero',10,[1,0])],[{id:'gate',kind:'door',open:true}])),['door-open','footstep']);
+ assert.deepEqual(sceneCues(a,room('approach',[actor('hero',10,[1,0])],[{id:'gate',kind:'door',open:true}])),['gate','step']);
  assert.deepEqual(sceneCues(a,room('approach',[actor('hero',9,[0,0])],[{id:'gate',kind:'door',open:false}])),[]);
 });
 test('every audio author is credited in game and in the README',()=>{
