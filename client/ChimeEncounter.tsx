@@ -1,13 +1,13 @@
-import {useEffect,useRef} from 'react';
+import {useEffect,useLayoutEffect,useMemo,useRef} from 'react';
 import type {PublicSave} from '../shared/types';
 import type {Journey} from '../shared/journey';
-import {checkBreakdown,oddsFor,signed} from '../shared/odds';
-import {splitCloses} from './confirmation';
-import {OddsBand,type Choose} from './ActionPanel';
+import {signed} from '../shared/odds';
+import type {Choose} from './ActionPanel';
 import {BellMark,Flourish} from './BookArt';
-import GameButton from './GameButton';
+import ChimeChoices from './ChimeChoices';
+import MoreBelow from './MoreBelow';
+import {choiceSlots,helperJustChosen,keyedChoice} from './chime-choices';
 import {ReadControl,useReadingVoice} from './ReadingVoice';
-import {PortraitImage} from './Portrait';
 
 const numeral=['I','II','III','IV','V','VI'];
 const label={question:'A word in private',reply:'On the record',mail:'A letter for the Row',mislaid:'A wrong turn',sent:'Postmarked',fork:'Crossing',site:'At the crossroads',result:'After the chime',setback:'A second choice',vow:'The seventh chime',road:'The road'};
@@ -35,7 +35,7 @@ export function ChimeJournal({journey:j}:{journey:Journey}){
 /** One page per decision. Only actions in the current server response get shortcuts or odds. */
 export default function ChimeEncounter({save,journey:j,waitingForGuide,enabled,busy,speaking,onChoose,onJournal}:{save:PublicSave;journey:Journey;waitingForGuide?:PublicSave;enabled:boolean;busy:boolean;speaking:boolean;onChoose:Choose;onJournal:()=>void}){
  const page=useRef<HTMLElement>(null),heading=useRef<HTMLHeadingElement>(null);
- const {scene,party,actions}=save,stage=j.stage,last=save.logs.at(-1),check=(stage==='result'||stage==='setback')?last?.check:undefined;
+ const {scene,party}=save,slots=useMemo(()=>choiceSlots(save,j),[save,j]),stage=j.stage,last=save.logs.at(-1),check=(stage==='result'||stage==='setback')?last?.check:undefined;
  const outcome=stage==='result'?j.history.at(-1)?.result:undefined;
  const player=useReadingVoice([
   ...(!j.guide||!j.voice?[{text:scene.description}]:[]),
@@ -44,21 +44,31 @@ export default function ChimeEncounter({save,journey:j,waitingForGuide,enabled,b
  ],enabled&&!busy&&!speaking&&!waitingForGuide);
  const line=waitingForGuide?waitingForGuide.journey?.voice:j.voice;
  const rations=party.reduce((n,a)=>n+(!save.tactical?.actors[a.id]?.dead?a.rations:0),0);
- useEffect(()=>{page.current?.scrollTo(0,0);page.current?.closest('.app')?.scrollTo(0,0);heading.current?.focus({preventScroll:true});},[save.id,save.revision]);
+ // The page empties while a turn plays, so its place is noted as the choice is made (narrow windows scroll the whole app).
+ const read=useRef<PublicSave>(undefined),place=useRef({page:0,app:0}),stay=useRef(false);
+ const pick:Choose=(a,from,keyboard)=>{const el=page.current;place.current={page:el?.scrollTop??0,app:el?.closest('.app')?.scrollTop??0};onChoose(a,from,keyboard);};
+ const picked=useRef(pick);picked.current=pick;
+ useLayoutEffect(()=>{
+  stay.current=helperJustChosen(read.current,save);read.current=save;
+  const el=page.current,at=stay.current?place.current:{page:0,app:0};
+  el?.scrollTo(0,at.page);el?.closest('.app')?.scrollTo(0,at.app);
+ },[save.id,save.revision]);
+ // Focus waits for the closing confirmation to release the page. The chosen helper takes it from the button they replaced.
+ useEffect(()=>{((stay.current?page.current?.querySelector<HTMLElement>('.helper[data-chosen]'):null)??heading.current)?.focus({preventScroll:true});},[save.id,save.revision]);
  useEffect(()=>{
   if(!enabled)return;
   const key=(e:KeyboardEvent)=>{
    if(e.defaultPrevented||e.repeat||e.altKey||e.ctrlKey||e.metaKey||e.shiftKey||!/^\d$/.test(e.key)||(e.target as HTMLElement)?.closest?.('input,select,textarea,[contenteditable]'))return;
-   const index=Number(e.key)-1,action=actions[index],button=page.current?.querySelectorAll<HTMLButtonElement>('.chime-choice')[index];
+   const action=keyedChoice(slots,e.key),button=action&&page.current?.querySelector<HTMLButtonElement>(`[data-choice="${action.id}"]`);
    if(!action||!button||button.closest('[inert]'))return;
-   e.preventDefault();button.focus();onChoose(action,button,true);
+   e.preventDefault();button.focus();picked.current(action,button,true);
   };
   window.addEventListener('keydown',key);return()=>window.removeEventListener('keydown',key);
- },[actions,enabled,onChoose]);
- return <section ref={page} className="chime-page" aria-labelledby="chime-title" data-stage={stage} aria-busy={busy}>
+ },[slots,enabled]);
+ return <section ref={page} className="chime-page" aria-labelledby="chime-title" data-stage={stage} data-location={j.location} aria-busy={busy}>
   <article>
    <div className="chime-kicker"><BellMark/>{j.guest?.name??label[stage]}{stage==='fork'?' '+numeral[j.chapter-1]:''}<Flourish/>{!waitingForGuide&&<ReadControl player={player}/>}</div>
-   <h1 id="chime-title" tabIndex={-1}>{scene.title}</h1>
+   <h1 ref={heading} id="chime-title" tabIndex={-1}>{scene.title}</h1>
    {check&&<p className="chime-roll" data-passed={check.success}>{check.success?'Success':'Miss'} · {check.natural} {signed(check.modifier)} = {check.total} vs DC {check.dc}</p>}
    <p className="chime-scene">{(waitingForGuide??save).scene.description}</p>
    {j.reckoning&&<section className="chime-reckoning" aria-label="Larkspur Row">
@@ -71,23 +81,11 @@ export default function ChimeEncounter({save,journey:j,waitingForGuide,enabled,b
    {line&&<blockquote aria-live={j.location==='belfry'?'polite':undefined}>{line.text}<cite>{line.who}</cite></blockquote>}
    {outcome&&<p className="chime-earned">{resultText[outcome]}{j.guide?' · '+(j.guide==='mira'?'Mira':'Oren')+' trusts you more':''}</p>}
    {stage!=='result'&&<p className="chime-call">{scene.objective}</p>}
-   <div className="chime-choices" role="group" aria-label="Choose your path">
-    {actions.map((a,i)=>{
-     const copy=splitCloses(a.description),odds=oddsFor(a.check),ally=a.id.startsWith('chime:ask:')?party.find(p=>a.id.endsWith(':'+p.id)):undefined;
-     const returning=a.id==='chime:meet:return'||a.id==='chime:return'||a.id==='chime:mail:return';
-     return <GameButton key={a.id} className={'chime-choice'+(a.check?' roll':'')+(ally?' ask':'')+(a.id==='chime:pass'||a.id==='chime:mail:later'||a.id==='chime:meet:leave'?' pass':'')+(returning?' primary':'')} data-choice={a.id} disabled={busy} aria-keyshortcuts={String(i+1)} onClick={e=>onChoose(a,e.currentTarget,e.detail===0)}>
-      <kbd aria-hidden="true">{i+1}</kbd>{ally&&<span className="guide-face"><PortraitImage subject={ally} fallback={ally.name[0]}/></span>}
-      <span><strong>{a.label}</strong>
-       {a.check&&<span className="chime-odds" title={checkBreakdown(a.check).join(' · ')}>{a.check.attribute} {signed(a.check.modifier??0)} · DC {a.check.dc}{a.check.advantage?' · advantage':''}{odds&&<OddsBand odds={odds} always/>}</span>}
-       {!returning&&<small>{copy.text}</small>}
-      </span>
-      {!ally&&<span aria-hidden="true" className="chime-chevron">›</span>}
-     </GameButton>;
-    })}
-   </div>
+   <ChimeChoices slots={slots} party={party} busy={busy} onChoose={pick}/>
    {j.stop==='junction'&&stage==='mail'&&<button className="post-clue" type="button" onClick={onJournal}>Read the copy in your journal <kbd>J</kbd></button>}
    <button className="chime-status" onClick={onJournal} aria-label="Open Larkspur Row in your journal"><Ledger journey={j}/><span>{rations} {rations===1?'ration':'rations'}</span></button>
    {stage==='fork'&&j.chapter===1&&<p className="chime-hint">Three lanterns or three testimonies open a new choice at the last bell.</p>}
   </article>
+  <MoreBelow/>
  </section>;
 }
