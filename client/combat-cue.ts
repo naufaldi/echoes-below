@@ -6,7 +6,7 @@ import {projectileStyle,PROJECTILE_FLIGHT_SECONDS} from './projectile-presentati
 /** One revealed playback beat. A replay of the log history is never a new cue. */
 export interface WorldCue {lethal?:boolean;critical?:boolean;onSettled?:()=>void;key:string;actorId:string;kind?:AnimationCue|'guard'|'recover';changes:{actorId:string;delta:number}[];missTargetId?:string;targetId?:string;}
 export interface TimedCue extends WorldCue {style?:ReturnType<typeof projectileStyle>;release:number;impact:number}
-export interface RunningCue extends TimedCue {elapsed:number;contactAt?:number;settled?:boolean}
+export interface RunningCue extends TimedCue {elapsed:number;contactAt?:number;readingHold?:boolean;settled?:boolean}
 
 /** Negative initial time distinguishes an immediate release from an already played one. */
 export function tickCue(cue:RunningCue,dt:number,reduced:boolean,contactVisible:boolean){
@@ -17,7 +17,10 @@ export function tickCue(cue:RunningCue,dt:number,reduced:boolean,contactVisible:
  if(!contactVisible)return;
  cue.contactAt??=cue.elapsed;
  const age=cue.elapsed-cue.contactAt;
- if(!cue.settled&&age>=(reduced?.15:cue.lethal?.85:cue.critical?.58:.4)){cue.settled=true;cue.onSettled?.();return;}
+ // Keep the full reading window even if motion is restored during contact.
+ if(reduced&&(cue.changes.length||cue.missTargetId))cue.readingHold=true;
+ const hold=cue.readingHold?.85:reduced?.15:cue.lethal?.85:cue.critical?.58:.4;
+ if(!cue.settled&&age>=hold){cue.settled=true;cue.onSettled?.();return;}
  if(age>1.6)return 'finish';
 }
 

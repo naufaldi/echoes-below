@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {cueFor,startBeat,combatOffset,tickCue,timeCue,reactionFor} from '../client/combat-cue.js';
+import {type WorldCue,cueFor,startBeat,combatOffset,tickCue,timeCue,reactionFor} from '../client/combat-cue.js';
 import type {Actor} from '../shared/types.js';
 const actor=(id:string,name:string,hp:number,side='enemy')=>({id,name,hp,side,maxHp:10,position:[0,0]} as unknown as Actor);
 test('echo enemy attacks name their weapon and duplicate enemies keep their numbered labels',()=>{
@@ -104,9 +104,13 @@ test('rapid advance lands once and waits through contact even when motion change
  assert.equal(tickCue(shot,.01,true,false),undefined);
  assert.equal(steps,0);
  assert.equal(tickCue(shot,1,false,false),'contact');
- assert.equal(tickCue(shot,.01,true,true),undefined);
+ assert.equal(tickCue(shot,.01,false,true),undefined);
  assert.equal(steps,0);
  tickCue(shot,.16,true,true);
+ assert.equal(steps,0);
+ assert.equal(tickCue(shot,.68,false,true),undefined);
+ assert.equal(steps,0);
+ assert.equal(tickCue(shot,.02,false,true),undefined);
  assert.equal(steps,1);
  assert.equal(tickCue(shot,.5,false,true),undefined);
  assert.equal(tickCue(shot,1,false,true),'finish');
@@ -123,7 +127,33 @@ test('long frames and reduced motion still allow time to read before advancing',
   t.mock.timers.tick(100);
   assert.equal(tickCue(shot,reduced?0:2,reduced,false),'both');
   assert.equal(tickCue(shot,1,reduced,false),undefined);
-  tickCue(shot,.01,reduced,true);tickCue(shot,reduced?.16:.86,reduced,true);
-  assert.equal(steps,0);beat.advance();assert.equal(steps,1);
+  tickCue(shot,.01,reduced,true);tickCue(shot,.84,reduced,true);
+  if(reduced)beat.advance();
+  assert.equal(steps,0);tickCue(shot,.02,reduced,true);
+  if(!reduced){assert.equal(steps,0);beat.advance();}
+  assert.equal(steps,1);
+ }
+});
+
+test('queued advance holds floating results for reading but keeps guard brief',t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const damage={changes:[{actorId:'foe',delta:-4}]};
+ const cases:[Omit<WorldCue,'key'|'actorId'>,number,number][]=[
+  [damage,.4,.85],[{...damage,critical:true},.58,.85],[{...damage,lethal:true},.85,.85],
+  [{changes:[{actorId:'hero',delta:4}]},.4,.85],[{changes:[],missTargetId:'foe'},.4,.85],
+  [{changes:[],kind:'guard'},.4,.15]
+ ];
+ for(const [feedback,normal,still] of cases){
+  for(const reduced of [false,true]){
+   const shot={...timeCue({key:'read',actorId:'hero',...feedback},[elf,goblin],reduced,socket),elapsed:-1};
+   let steps=0;
+   const beat=startBeat(100,settle=>{shot.onSettled=settle;},()=>steps++,()=>assert.fail());
+   beat.land();beat.advance();beat.advance();
+   assert.equal(tickCue(shot,0,reduced,false),'both');
+   tickCue(shot,.01,reduced,true);
+   const hold=reduced?still:normal;
+   tickCue(shot,hold-.01,reduced,true);assert.equal(steps,0);
+   tickCue(shot,.02,reduced,true);assert.equal(steps,1);
+  }
  }
 });
