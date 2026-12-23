@@ -23,7 +23,7 @@ function play(profile:Profile,rules:Rules,until?:(s:Save)=>boolean){
  return {save:run.save,written,stop};
 }
 const same=(page:Page|GameLog,line:GameLog)=>page.speaker===line.speaker&&page.text===line.text&&page.source===line.source&&JSON.stringify(page.check??null)===JSON.stringify(line.check??null);
-async function reopen(database:string){
+async function openJournal(database:string){
  const app=await buildApp({database,ai:false,dice:n=>n});
  const csrf=(await app.inject({url:'/api/session'})).json().csrfToken as string;
  const get=async(url:string)=>{const r=await app.inject({url});return {status:r.statusCode,data:r.json()};};
@@ -32,12 +32,18 @@ async function reopen(database:string){
  const story=async(id:string)=>{const save=await get('/api/saves/'+id),journal=await get('/api/saves/'+id+'/journal');assert.equal(save.status,200);assert.equal(journal.status,200,JSON.stringify(journal.data));return {save:save.data as PublicSave,missing:journal.data.missing as boolean,pages:[...journal.data.pages as Page[],...(save.data as PublicSave).logs]};};
  return {app,get,post,story};
 }
-function tempDb(t:{after(fn:()=>void):void}){const dir=mkdtempSync(join(tmpdir(),'journal-'));t.after(()=>rmSync(dir,{recursive:true,force:true}));return join(dir,'echoes.sqlite');}
+function tempDb(t:{after(fn:()=>Promise<void>):void}){
+ const dir=mkdtempSync(join(tmpdir(),'journal-')),database=join(dir,'echoes.sqlite');
+ let current:Awaited<ReturnType<typeof openJournal>>|undefined;
+ // Windows keeps the SQLite files locked until Fastify's onClose hook finishes.
+ t.after(async()=>{await current?.app.close();rmSync(dir,{recursive:true,force:true});});
+ return {database,async reopen(){await current?.app.close();return current=await openJournal(database);}};
+}
 
 for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)test(`${rules}: after a long peaceful and a combat-heavy run, the reopened journal still holds the whole story in order`,async t=>{
- const database=tempDb(t),runs=(['diplomatic','aggressive'] as const).map(p=>({profile:p,...play(p,rules)}));
+ const {database,reopen}=tempDb(t),runs=(['diplomatic','aggressive'] as const).map(p=>({profile:p,...play(p,rules)}));
  const store=new Storage(database);for(const r of runs)store.put(r.save);store.db.close();
- const {app,story}=await reopen(database);t.after(()=>app.close());
+ const {story}=await reopen();
  for(const {profile,save,written} of runs){
   assert.ok(written.length>250,`${profile} writes more than the live window holds`);
   const {save:view,missing,pages}=await story(save.id);
@@ -61,11 +67,11 @@ for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)test(`${rules}: af
 });
 
 test('a restored checkpoint rereads only the story up to that moment, and a save from before pages were kept says so',async t=>{
- const database=tempDb(t),{save,stop}=play('diplomatic','echo-v1',s=>s.sceneId==='choir-1');
+ const {database,reopen}=tempDb(t),{save,stop}=play('diplomatic','echo-v1',s=>s.sceneId==='choir-1');
  const store=new Storage(database);const mark=structuredClone(stop!);store.checkpoint(mark,'The Hollow Choir');save.checkpointIds=[...mark.checkpointIds];store.put(save);
  const legacy=structuredClone(save);legacy.id=crypto.randomUUID();delete (legacy as Partial<Save>&{journal?:unknown}).journal;store.put(legacy);
  store.db.close();
- const {app,get,post,story}=await reopen(database);t.after(()=>app.close());
+ const {get,post,story}=await reopen();
  const full=await story(save.id);
  const branch=await post('/api/saves/'+save.id+'/checkpoints/'+(await get('/api/saves/'+save.id)).data.checkpoints[0].id+'/restore',{});
  assert.equal(branch.status,200);
@@ -85,10 +91,10 @@ test('a restored checkpoint rereads only the story up to that moment, and a save
 });
 
 test('a very long journal keeps its newest earlier pages within the limit and says the oldest are gone',async t=>{
- const database=tempDb(t),s=createSave({name:'Wren',classId:'scout',backgroundId:'delver',appearanceId:'moss'});
+ const {database,reopen}=tempDb(t),s=createSave({name:'Wren',classId:'scout',backgroundId:'delver',appearanceId:'moss'});
  for(let i=0;i<2000;i++)log(s,`Page ${i}.`,'dm',[],'authored');
  const store=new Storage(database);store.put(s);store.db.close();
- const {app,get,story}=await reopen(database);t.after(()=>app.close());
+ const {get,story}=await reopen();
  const journal=await get('/api/saves/'+s.id+'/journal');
  assert.equal(journal.data.pages.length,1500);assert.equal(journal.data.missing,true);
  const {pages}=await story(s.id);
@@ -97,7 +103,7 @@ test('a very long journal keeps its newest earlier pages within the limit and sa
 });
 
 for(const style of ['peaceful','combat-heavy'] as const)test(`a ${style} Echo descent played through the API keeps its whole journal across a restart`,async t=>{
- const database=tempDb(t);let opened=await reopen(database);
+ const {reopen}=tempDb(t);let opened=await reopen();
  const written:Written[]=[],seen=new Set<string>();let s!:PublicSave,mode='explore';
  const note=(next:PublicSave)=>{for(const l of next.logs)if(!seen.has(l.id)){seen.add(l.id);written.push({...l,inFight:mode==='combat'||next.mode==='combat'});}mode=next.mode;s=next;};
  const created=await opened.post('/api/saves',{name:'Ash',classId:'guardian',backgroundId:'envoy',appearanceId:'moon'});assert.equal(created.status,200);note(created.data);
@@ -115,11 +121,11 @@ for(const style of ['peaceful','combat-heavy'] as const)test(`a ${style} Echo de
   if(style==='combat-heavy'){if(has('exp_fight')){await act('exp_fight');await fight();}await act(has('exp_choice:1')?'exp_choice:1':'exp_choice:0');}
   else{if(has('exp_choice:0'))await act('exp_choice:0');if(has('exp_choice:1'))await act('exp_choice:1');}
   if(has('exp_rest'))await act('exp_rest');await advance();
-  if(rooms===20){await opened.app.close();opened=await reopen(database);}
+  if(rooms===20){opened=await reopen();}
   if(has('exp_next'))await act('exp_next');
  }
  assert.ok(written.length>250);
- await opened.app.close();opened=await reopen(database);t.after(()=>opened.app.close());
+ opened=await reopen();
  const {pages,missing}=await opened.story(s!.id);
  assert.equal(missing,false);
  assert.deepEqual(pages.slice(0,2).map(p=>[p.speaker,p.text]),[['mira',MIRA],['oren',OREN]]);
@@ -165,8 +171,8 @@ test('one fight with companions told to guard stays one battle record once it le
  assert.notEqual(s.mode,'combat');
  assert.ok(s.logs.some(l=>/chooses to guard/.test(l.text)),'the companions took their guard orders');
  for(let i=0;i<260;i++)log(s,`Page ${i}.`,'dm',[],'authored');
- const database=tempDb(t),store=new Storage(database);store.put(s);store.db.close();
- const {app,get}=await reopen(database);t.after(()=>app.close());
+ const {database,reopen}=tempDb(t),store=new Storage(database);store.put(s);store.db.close();
+ const {get}=await reopen();
  const pages=(await get('/api/saves/'+s.id+'/journal')).data.pages as Page[];
  assert.deepEqual(pages.filter(p=>p.battle).map(p=>p.battle!.title),['Goblin Cookfire']);
 });
