@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync,statSync} from 'node:fs';
 import {previewSlot,creditedModel} from '../client/character-preview.js';
 import {arrivalModels} from '../client/room-arrival.js';
-import {releasedModel,releaseCast,CAST_ROOT,VOICE_ROOT,releaseCues} from '../client/release-media.js';
+import {reviewModels,releasedModel,releaseCast,CAST_ROOT,VOICE_ROOT,releaseCues} from '../client/release-media.js';
 import {hasNarrator,hasEffect,RECORDING_ROOT,passageTakes} from '../client/recording-cues.js';
 
 test('the release selects 16 distinct heroes and keeps the two default companions independent of names',()=>{
@@ -20,6 +20,21 @@ test('the release selects 16 distinct heroes and keeps the two default companion
  }
  for(const invalid of ['../fighter','user','__proto__','constructor','rogue/../rogue','file:rogue','rogue.glb','rogue?'])assert.equal(releasedModel(invalid),undefined);
  assert.equal(releaseCast.length,94);
+});
+
+test('local review covers every playable body, dedicated companion and other shipped model once',()=>{
+ const legacy:string[]=JSON.parse(readFileSync('public/assets/audit-index.json','utf8'));
+ const manifest=JSON.parse(readFileSync('public/assets/cast-v1/manifest.json','utf8'));
+ const expected=new Set([...legacy,...manifest.files.map(({file}:{file:string})=>CAST_ROOT+file)]);
+ const files=reviewModels(legacy);
+ assert.deepEqual(new Set(files),expected);
+ assert.equal(files.length,expected.size);
+ assert.equal(reviewModels([...legacy,legacy[0],CAST_ROOT+'fighter.glb']).length,expected.size);
+ for(const raceId of ['human','elf','halfling','dwarf'] as const)for(const classId of ['guardian','scout','adept','cleric'] as const){
+  const slot=previewSlot({id:'hero',raceId,classId,side:'party'},releaseCast);
+  assert.ok(slot&&files.includes(CAST_ROOT+slot+'.glb'),raceId+' '+classId);
+ }
+ for(const slot of ['mira-pathfinder','oren-watch','dwarf-fighter'])assert.ok(files.includes(CAST_ROOT+slot+'.glb'),slot);
 });
 
 test('only fixed neighbouring rooms prepare local files, respecting data saver and slow links',()=>{
