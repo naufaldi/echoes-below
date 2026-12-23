@@ -7,6 +7,9 @@ const gap=(a:Point,b:Point)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
 const list=(problems:Iterable<string>)=>[...new Set(problems)];
 /** Exploration walks at 2.32 m/s and may cover a tenth of a second at once. Anything faster is a cut, whatever the frame rate. */
 export const longestStep=(dt:number)=>.25+2.6*dt;
+/** Seconds of play between two looks at the stage. The audit may look before or after the game draws, so a browser frame's own length can belong to the step before. `clock` is the time the game itself has moved through. */
+export interface Look {root?:unknown;clock?:number}
+export const played=(was:Look,now:Look,frame:number)=>now.root&&now.root===was.root&&now.clock!>=was.clock!?now.clock!-was.clock!:frame;
 /** `cast` stays on stage throughout. `anchored` never moves. A walker crosses the floor in full motion and lands at once in reduced motion. */
 export function continuity(frames:Frame[],{cast,anchored=[],walker,reduced=false}:{cast:string[];anchored?:string[];walker?:string;reduced?:boolean}){
  const problems:string[]=[],first=frames[0],last=frames.at(-1);
@@ -52,4 +55,10 @@ export function shades(pixels:ArrayLike<number>){
  const seen=new Set<number>();
  for(let i=0;i<pixels.length;i+=4)if(pixels[i+3])seen.add((pixels[i]>>4)<<8|(pixels[i+1]>>4)<<4|pixels[i+2]>>4);
  return seen.size;
+}
+/** What the page posts for a case. Anything else is refused, and its case stays unfinished. */
+export interface Result {id:string;problems:string[];shot?:string}
+export function readResult(body:string):Result|undefined{
+ let r:any;try{r=JSON.parse(body);}catch{return;}
+ if(typeof r?.id==='string'&&Array.isArray(r.problems)&&r.problems.every((p:unknown)=>typeof p==='string')&&(r.shot===undefined||typeof r.shot==='string'&&r.shot.startsWith('data:image/jpeg;base64,')))return r;
 }

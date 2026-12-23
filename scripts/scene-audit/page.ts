@@ -1,4 +1,4 @@
-import {continuity,layout,reopened,shades,type Frame,type Point,type Shortcuts} from './checks.js';
+import {continuity,layout,played,reopened,shades,type Frame,type Look,type Point,type Shortcuts} from './checks.js';
 import {readStage} from './stage.js';
 import type {AuditCase} from './fixtures.js';
 
@@ -16,9 +16,9 @@ async function inspect(c:AuditCase,lane:HTMLElement){
  const win=frame.contentWindow as any,doc=frame.contentDocument!,audit=win.__audit,problems:string[]=[];
  const find=(q:string)=>doc.querySelector<HTMLElement>(q),stage=()=>readStage(audit.roots);
  const heading=()=>find('.scene-heading h1,#chime-title'),choice=(id:string)=>find(`[data-choice="${id}"]`);
- let last=0;
+ let last=0,seen:Look={};
  const tick=()=>new Promise<number>(done=>win.requestAnimationFrame((now:number)=>{const dt=last?(now-last)/1000:0;last=now;done(dt);}));
- const measure=(dt:number):Frame=>{const box=heading()?.getBoundingClientRect();const {cast,marks}=stage();return {dt,cast,marks,heading:box&&[box.left,box.top]};};
+ const measure=(dt:number):Frame=>{const box=heading()?.getBoundingClientRect();const {cast,marks,root}=stage(),look:Look={root,clock:root?.getState().clock.elapsedTime},since=played(seen,look,dt);seen=look;return {dt:since,cast,marks,heading:box&&[box.left,box.top]};};
  /** Record every frame until `ready` holds and nobody has moved for a moment. */
  async function settle(what:string,ready:()=>boolean){
   const frames=[measure(0)];let spent=0,calm=0;

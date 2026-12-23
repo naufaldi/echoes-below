@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createElement,Suspense} from 'react';
 import {publicSave} from '../server/game.js';
 import {auditCases,HELPERS,registry,sceneSaves} from '../scripts/scene-audit/fixtures.js';
-import {continuity,layout,reopened,shades,type Frame,type Point} from '../scripts/scene-audit/checks.js';
+import {continuity,layout,played,readResult,reopened,shades,type Frame,type Point} from '../scripts/scene-audit/checks.js';
 import {readStage,type Fiber} from '../scripts/scene-audit/stage.js';
 
 test('the scene audit reaches every registered room, crossing and stop',()=>{
@@ -36,6 +36,22 @@ test('the audit accepts a walk and names each break in continuity',()=>{
  assert.deepEqual(check([...steps,{...steps[5],cast:{hero:[[.2,0]],mira:[[1,0],[1,0]]}}]),['hero moved','mira was drawn 2 times']);
  // A slow frame permits a longer stride, never a cut across the room.
  assert.deepEqual(check(steps.map(f=>({...f,dt:.1}))),[]);
+});
+test('a long frame is matched to the step it drew, and a real cut is still caught',()=>{
+ // Oren at the kiln: frame lengths and places as recorded, game time worked out from his pace. The browser reports the quarter second one look before the step it caused.
+ const root={},looks:[number,number,Point][]=[[.0347,0,[.375,1.919]],[.1042,.0786,[.318,1.736]],[.2499,.1379,[.276,1.604]],[.0209,.3673,[.118,1.095]],[.0417,.4044,[.091,1.009]]];
+ const film=(time:(i:number)=>number,at=(p:Point)=>p):Frame[]=>looks.map(([,,p],i)=>({dt:time(i),cast:{oren:[at(p)]}}));
+ const clocked=(i:number)=>played(i?{root,clock:looks[i-1][1]}:{},{root,clock:looks[i][1]},looks[i][0]),check=(f:Frame[])=>continuity(f,{cast:['oren']});
+ assert.deepEqual(check(film(i=>looks[i][0])),['oren jumped across the stage']);
+ assert.deepEqual(check(film(clocked)),[]);
+ assert.deepEqual(check(film(clocked,p=>p[1]<1.5?[p[0],p[1]-1]:p)),['oren jumped across the stage']);
+ // Another canvas, or one that restarted, has no shared time to compare.
+ assert.equal(played({root:{},clock:1},{root,clock:9},.016),.016);assert.equal(played({root,clock:9},{root,clock:1},.016),.016);assert.equal(played({},{},.016),.016);
+});
+test('the audit refuses a malformed result and keeps a real one',()=>{
+ const good={id:'post',problems:['hero moved'],shot:'data:image/jpeg;base64,AA=='};
+ assert.deepEqual(readResult(JSON.stringify(good)),good);assert.deepEqual(readResult('{"id":"post","problems":[]}'),{id:'post',problems:[]});
+ for(const bad of ['','{','null','[]','{"id":"post"}','{"id":1,"problems":[]}','{"id":"post","problems":[1]}','{"id":"post","problems":[],"shot":"x"}'])assert.equal(readResult(bad),undefined,bad);
 });
 test('a reopened exchange starts in place, whatever the title screen drew before it',()=>{
  const there=walk([[1,0],[1,0]]),title:Frame={dt:.016,cast:{hero:[[4,4]],mira:[[5,5]]},marks:{hero:[4,4],mira:[5,5]}};

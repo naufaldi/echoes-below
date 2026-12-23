@@ -6,6 +6,7 @@ import {parseArgs} from 'node:util';
 import {build} from 'esbuild';
 import {buildApp} from '../../server/app.js';
 import {Storage} from '../../server/storage.js';
+import {readResult} from './checks.js';
 import {auditCases} from './fixtures.js';
 
 // Serves the built game with ready-made saves and a page that visits each one. Open the printed link in one visible browser tab.
@@ -36,8 +37,9 @@ const server=createServer((req,res)=>{
  if(req.method==='POST'&&own==='result'){
   const parts:Buffer[]=[];req.on('data',b=>parts.push(b));
   req.on('end',()=>{
-   const {id,problems,shot}=JSON.parse(Buffer.concat(parts).toString()) as {id:string;problems:string[];shot?:string};
-   res.end();if(!open.delete(id))return;
+   const result=readResult(Buffer.concat(parts).toString());res.writeHead(result?200:400).end();
+   if(!result||!open.delete(result.id))return;
+   const {id,problems,shot}=result;
    if(shot)writeFileSync(join(out,id.replaceAll(':','-')+'.jpg'),Buffer.from(shot.split(',')[1],'base64'));
    if(problems.length)fail(id,problems);
    console.log(`${problems.length?'FAIL':'ok  '} ${id}${problems.map(p=>'\n     '+p).join('')}`);
