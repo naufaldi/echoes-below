@@ -21,7 +21,7 @@ import InkGarden from './InkGarden';
 import InfirmaryMechanism from './InfirmaryMechanism';
 import BellIndexConsole from './BellIndexConsole';
 import {type Activity,type StoryPose,witnessActivity,movementFor,performance as actorPerformance,performanceClip,isPeaceful} from './character-performance';
-import {timeCue,type TimedCue} from './combat-cue';
+import {combatOffset,timeCue,type RunningCue} from './combat-cue';
 import TacticalTerrain from './TacticalTerrain';
 import TacticalOverlay from './TacticalOverlay';
 import {chapterMood} from './ChapterAtmosphere';
@@ -87,7 +87,7 @@ function TapRipple({action}:{action:THREE.AnimationAction}){
   <ringGeometry args={[.927,1,40]}/><meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} color="#93fffe"/>
  </mesh>;
 }
-function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,selected,onSelect,reduced,labelMode='actor',cue,showHp=false,talking=false,pose,activity,face,onModel}:{onMotion?:(walking:boolean)=>void;onModel?:(url:string)=>void,pose?:Pose|StoryPose,activity?:Activity,talking?:boolean,url:string,customPreview?:boolean,face?:Point,enterFrom?:Point,actor:Actor,selected:boolean,onSelect:()=>void,reduced:boolean,labelMode?:'actor'|'entity'|'none',cue?:TimedCue,showHp?:boolean}){
+function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,selected,onSelect,reduced,labelMode='actor',cue,showHp=false,talking=false,pose,activity,face,onModel}:{onMotion?:(walking:boolean)=>void;onModel?:(url:string)=>void,pose?:Pose|StoryPose,activity?:Activity,talking?:boolean,url:string,customPreview?:boolean,face?:Point,enterFrom?:Point,actor:Actor,selected:boolean,onSelect:()=>void,reduced:boolean,labelMode?:'actor'|'entity'|'none',cue?:RunningCue,showHp?:boolean}){
   const gltf=useGLTF(url);const [hovered,setHovered]=useState(false);
   useEffect(()=>onModel?.(url),[url,onModel]);
   const detail=stockDetail(actor);
@@ -100,6 +100,7 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
   const initialPosition=useRef<[number,number,number]>([start[0],0,-start[1]]);const motionSeen=useRef(actor.motion?.id);const waypoints=useRef<Point[]>([]);useEffect(()=>{if(actor.motion?.id&&actor.motion.id!==motionSeen.current){motionSeen.current=actor.motion.id;waypoints.current=actor.motion.points.map(p=>[...p]);}},[actor.motion?.id]);
   const originalBounds=useMemo(()=>modelDimensions(gltf.scene,gltf.animations),[gltf.scene,gltf.animations]);
   const group=useRef<THREE.Group>(null);const {actions,mixer}=useAnimations(originalBounds.animations,object);
+  const impulse=useRef<THREE.Group>(null);
   const contactLayer=useRef<THREE.Group>(null),deathStarted=useRef<number|null>(null);const contactProbe=useMemo(()=>import.meta.env.DEV&&customPreview&&url===guardV3PrivateContactUrl?createGuardContactProbe(object):undefined,[customPreview,url,object]);
   useEffect(()=>registerRangedSocket(actor.id,object),[actor.id,object]);
   useEffect(()=>registerPreviewAnimation(actor.id,actions,mixer),[actor.id,actions,mixer]);
@@ -117,14 +118,7 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
   const event=death?undefined:live?.key,once=death||!!event||name==='Pour'||name==='Nod';
   // Use the renderer's clock for both the projectile and reactions. A throttled tab
   // must not show the character falling before the visible shot arrives.
-  const progress=useRef({key:'',elapsed:0});
-  useFrame((_,dt)=>{
-    if(!beat||!waiting)return;
-    const time=progress.current;
-    if(time.key!==beat.key){time.key=beat.key;time.elapsed=0;}
-    time.elapsed+=dt;
-    if(time.elapsed>=beat.delay)setReady(beat.key);
-  });
+  useFrame(()=>{if(waiting&&cue&&cue.elapsed>=beat.delay)setReady(beat.key);});
   const wear=useMemo(()=>wardrobe(object),[object]);
   useLayoutEffect(()=>{wear(name==='Pour'?'tea':isPeaceful(state)?'social':state==='ranged'?'ranged':state==='item'?'item':'combat');},[wear,state,name]);
   // The revealed beat owns its action. Only a new beat restarts a one-shot,
@@ -154,6 +148,10 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
       const elapsed=deathStarted.current===null?0:mixer.time-deathStarted.current;
       contactLayer.current.position.y=elapsed>0&&elapsed<guardV3PrivateContact.duration?guardPrivateDeathLift(elapsed,contactProbe()):0;
     }
+    if(impulse.current&&(beat||impulse.current.position.x||impulse.current.position.z)){
+      const offset=cue&&beat&&!reduced?combatOffset(cue,beat.kind,death):0;
+      impulse.current.position.set(beat?.kind==='dodge'?offset:0,0,beat?.kind==='dodge'?0:offset);
+    }
     const target=targetPosition.set(actor.position[0],0,-actor.position[1]);
     const here:Point=[body.position.x,-body.position.z],path=waypoints.current;
     const distance=body.position.distanceTo(target),walking=!reduced&&hp>0&&(path.length>0||distance>(moving?.02:.15));
@@ -179,7 +177,7 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
     {state==='tap'&&!reduced&&name==='Tap'&&actions[name]&&<TapRipple action={actions[name]!}/>}
     {handle&&<IsolatedAsset url={chaliceUrl} id={actor.id+'-cup'} name="Cup" position={[0,0,0]} loading={<></>} fallback={<></>}><HealingCup hand={handle} action={actions[name!]!}/></IsolatedAsset>}
     {!(state==='struggle'&&(actor.id==='local-belfry'||actor.id==='local-barge'))&&<Grounding size={modelHeight*(hp>0?.37:.5)*breadth}/>}
-    <group scale={[bounds.scale*breadth,bounds.scale,bounds.scale]} position={[-bounds.center.x*bounds.scale*breadth,-bounds.min*bounds.scale+(chairOffset?.129:0),-bounds.center.z*bounds.scale+(chairOffset?.329:0)]}>{contactProbe?<group ref={contactLayer}><primitive object={object}/></group>:<primitive object={object}/>}</group>
+    <group ref={impulse}><group scale={[bounds.scale*breadth,bounds.scale,bounds.scale]} position={[-bounds.center.x*bounds.scale*breadth,-bounds.min*bounds.scale+(chairOffset?.129:0),-bounds.center.z*bounds.scale+(chairOffset?.329:0)]}>{contactProbe?<group ref={contactLayer}><primitive object={object}/></group>:<primitive object={object}/>}</group></group>
     {labelMode!=='none'&&<WorldLabelSilhouette id={actor.id} radius={hp<=0?modelHeight*.55:Math.max(.55*breadth,Math.max(originalBounds.size.x*breadth,originalBounds.size.z)*bounds.scale/2)} height={hp<=0?.6:modelHeight}/>}
     {labelMode!=='none'&&<mesh rotation={[-Math.PI/2,0,0]} position={[0,.015,0]}><ringGeometry args={[actor.classId==='vark'?.65:.4,actor.classId==='vark'?.72:.46,40]}/><meshBasicMaterial color={selected?'#f0ce85':actor.side==='enemy'?'#b95642':'#6aada0'} transparent opacity={selected?.9:.35}/></mesh>}
     {showHp&&hp>0&&<HealthBar hp={hp} maxHp={actor.maxHp} enemy={actor.side==='enemy'} height={modelHeight+.3}/>}
@@ -269,7 +267,8 @@ function Scene({onGuideMotion,conversation,epilogue,onAction,save:state,selected
   cameraMotion.current=true;},[epilogue,focus,shot,save?.scene.id,save?.mode,!!crossing,save?.tactical!==undefined,size.width,size.height]);useFrame((_,delta)=>{if(epilogue||crossing||!cameraMotion.current)return;if(reduced)camera.position.copy(cameraTarget.current);else camera.position.lerp(cameraTarget.current,Math.min(1,delta*3));orbit.current?.update();if(camera.position.distanceTo(cameraTarget.current)<.05)cameraMotion.current=false;});
  const party=exchange?.party??save?.party??[{...demoActor('hero',heroClass,[0,1]),raceId:heroRace,appearanceId:heroAppearance},{...demoActor('mira',companions.mira.classId,[-2,2]),...companions.mira},{...demoActor('oren',companions.oren.classId,[2,2]),...companions.oren}];
  const opening=atBrokenCart(state);
- const timed=useMemo(()=>save&&cue?timeCue(cue,[...save.party,...save.enemies],reduced,rangedPresentation):undefined,[save,cue,reduced]);
+ // Motion changes affect rendering immediately, but must not rewind the contact clock.
+ const timed=useMemo(()=>save&&cue?{...timeCue(cue,[...save.party,...save.enemies],reduced,rangedPresentation),elapsed:-1}:undefined,[save,cue]);
  const face=useMemo(()=>{
    if(!save)return new Map<string,Point>();
    const points=facePoints({party:save.party,enemies:save.enemies,entities:save.scene.entities,combat:save.mode==='combat',selected});

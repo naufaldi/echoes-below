@@ -4,8 +4,38 @@ import type {Actor,AnimationCue,OutcomeCheck} from '../shared/types.js';
 import {projectileStyle,PROJECTILE_FLIGHT_SECONDS} from './projectile-presentation.js';
 
 /** One revealed playback beat. A replay of the log history is never a new cue. */
-export interface WorldCue {key:string;actorId:string;kind?:AnimationCue|'guard'|'recover';changes:{actorId:string;delta:number}[];missTargetId?:string;targetId?:string;}
+export interface WorldCue {lethal?:boolean;critical?:boolean;onSettled?:()=>void;key:string;actorId:string;kind?:AnimationCue|'guard'|'recover';changes:{actorId:string;delta:number}[];missTargetId?:string;targetId?:string;}
 export interface TimedCue extends WorldCue {style?:ReturnType<typeof projectileStyle>;release:number;impact:number}
+export interface RunningCue extends TimedCue {elapsed:number;contactAt?:number;settled?:boolean}
+
+/** Negative initial time distinguishes an immediate release from an already played one. */
+export function tickCue(cue:RunningCue,dt:number,reduced:boolean,contactVisible:boolean){
+ const previous=cue.elapsed;
+ cue.elapsed=Math.max(0,previous)+dt;
+ if(previous<cue.release&&cue.elapsed>=cue.release)return cue.elapsed>=cue.impact?'both':'launch';
+ if(previous<cue.impact&&cue.elapsed>=cue.impact)return 'contact';
+ if(!contactVisible)return;
+ cue.contactAt??=cue.elapsed;
+ const age=cue.elapsed-cue.contactAt;
+ if(!cue.settled&&age>=(reduced?.15:cue.lethal?.85:cue.critical?.58:.4)){cue.settled=true;return 'settle';}
+ if(age>1.6)return 'finish';
+}
+
+/** Coalesce Go on, Enter and automatic advance until the renderer has shown contact.
+ * Skip and unmount discard the pending request. */
+export function advanceGate(next:()=>void){
+ let pending=false,ready=false,closed=false;
+ let fallback:ReturnType<typeof setTimeout>|undefined;
+ function settle(){clearTimeout(fallback);ready=true;flush();}
+ function flush(){if(!closed&&ready&&pending){closed=true;next();}}
+ return {request(){
+  if(closed||pending)return;
+  pending=true;
+  // A suspended or unavailable canvas must never strand the reader.
+  if(!ready)fallback=setTimeout(settle,3000);
+  flush();
+ },settle,cancel(){clearTimeout(fallback);closed=true;}};
+}
 export type Reaction='hit'|'dodge'|'guard';
 
 export function cueFor(key:string,actorId:string,kind:AnimationCue|undefined,text:string,before:Actor[],after:Actor[],check?:OutcomeCheck):WorldCue{
@@ -27,7 +57,9 @@ export function cueFor(key:string,actorId:string,kind:AnimationCue|undefined,tex
  const aid=actor?.classId==='guardian'||actor?.classId==='scout'?'recover':'spell';
  const inferred=actor&&(attack||/ attacks /.test(text))?attackCue(actor.classId):actor?.guard&&prev&&!prev.guard?'guard':potion?'item':heal&&/ restores /.test(text)?aid:undefined;
  const action=kind==='item'&&!potion&&/second wind/i.test(text)?'recover':kind??inferred;
- return {key,actorId,kind:action,changes,missTargetId,targetId};
+ const lethal=changes.some(c=>c.delta<0&&enemies.some(a=>a.id===c.actorId&&a.hp===0));
+ const critical=!!(checked&&attack?.success&&attack.critical);
+ return {key,actorId,kind:action,changes,missTargetId,targetId,lethal,critical};
 }
 
 /** A single timeline keeps the projectile, target and floating result together, even on a miss. */
@@ -44,4 +76,23 @@ export function reactionFor(cue:TimedCue|undefined,actor:Pick<Actor,'id'|'guard'
  const change=cue.changes.find(c=>c.actorId===actor.id);
  if(change&&change.delta<0)return {kind:'hit',delay:cue.impact,damage:-change.delta};
  if(cue.missTargetId===actor.id)return {kind:actor.guard?'guard':'dodge',delay:Math.max(0,cue.impact-.22),damage:0};
+}
+
+/** Local displacement only. The animated model returns to its cell without moving
+ * the tactical ring, changing facing, or drifting as turns accumulate. */
+function pulse(t:number,peak:number,end:number){
+ if(t<=0||t>=end)return 0;
+ const x=t<peak?t/peak:(end-t)/(end-peak);
+ return x*x*(3-2*x);
+}
+export function combatOffset(cue:RunningCue,kind:NonNullable<WorldCue['kind']>|Reaction,fallen:boolean){
+ const t=cue.elapsed-cue.impact;
+ switch(kind){
+  case 'melee':return -.08*pulse(t+.48,.22,.4)+(cue.critical?.38:.27)*pulse(t+.22,.22,.56);
+  case 'ranged':return -.08*pulse(cue.elapsed-cue.release,.06,.3);
+  case 'hit':return -(fallen?.32:cue.critical?.29:.16)*pulse(t,.09,fallen?.8:.4);
+  case 'dodge':return -.36*pulse(t+.22,.22,.54);
+  case 'guard':return -.09*pulse(t,.07,.31);
+  default:return 0;
+ }
 }

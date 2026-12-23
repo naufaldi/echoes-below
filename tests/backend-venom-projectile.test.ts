@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {Bone,Group,Object3D} from 'three';
-import {projectileStyle,acidFloaterDelay} from '../client/projectile-presentation.js';
+import {projectileStyle} from '../client/projectile-presentation.js';
 import {registerRangedSocket,rangedPresentation} from '../client/rogue-preview.js';
 
 test('only the mounted private Venom socket opts the Venom Stalker into its own spit',()=>{
@@ -11,8 +11,6 @@ test('only the mounted private Venom socket opts the Venom Stalker into its own 
  assert.equal(projectileStyle('spell',role,true),'spell');
  assert.equal(projectileStyle('ranged',{enemyRole:'cavern_hunter'},true),'arrow');
  assert.equal(projectileStyle('ranged',{enemyRole:'slime_spitter'},true),'acid');
- assert.equal(acidFloaterDelay('venom',false,.40),780);
- assert.equal(acidFloaterDelay('venom',true,.40),0);
 });
 test('Venom release follows its own Head and never changes arrow or acid routing',()=>{
  const body=new Group(),head=new Bone(),socket=new Object3D();

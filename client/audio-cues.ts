@@ -3,14 +3,14 @@ import type {TimedCue} from './combat-cue.js';
 
 /** Pure audio decisions, kept free of the DOM so they can be tested without a browser. */
 export type Sfx='dice-shake'|'die-throw'|'hit'|'miss'|'footstep'|'door-open'|'ui-click';
-export type Effect='toll'|'strike'|'evade'|'brace'|'release'|'arcane'|'blessing'|'potion'|'cast'|'land'|'gate'|'step'|'wet'|'letter'|'coin';
+export type Effect='critical'|'lethal'|'toll'|'strike'|'evade'|'brace'|'release'|'arcane'|'blessing'|'potion'|'cast'|'land'|'gate'|'step'|'wet'|'letter'|'coin';
 export const effectFor:Record<Sfx,Effect>={'dice-shake':'cast','die-throw':'land',hit:'strike',miss:'evade',footstep:'step','door-open':'gate','ui-click':'coin'};
 
 /** The visible beat already knows the saved result. Visual frames decide when to play these two sounds. */
 export function beatSounds(cue:TimedCue,guarded=false):{launch?:Effect;contact?:Effect}{
  const hurts=cue.changes.some(c=>c.delta<0),heals=cue.changes.some(c=>c.delta>0);
  const launch=cue.style==='arrow'?'release':cue.style?'arcane':undefined;
- const contact=hurts?'strike':cue.missTargetId?guarded?'brace':'evade':cue.kind==='guard'||cue.kind==='dodge'?'brace':
+ const contact=hurts?cue.lethal?'lethal':cue.critical?'critical':'strike':cue.missTargetId?guarded?'brace':'evade':cue.kind==='guard'?'brace':cue.kind==='dodge'?'evade':
   cue.kind==='item'?'potion':heals||cue.kind==='recover'?'blessing':cue.kind==='spell'&&!launch?'arcane':undefined;
  return {launch,contact};
 }

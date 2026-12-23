@@ -30,7 +30,7 @@ test('an Echo attack log without a saved cue still presents a scout shot or an a
  assert.equal(cueFor('log-10','mira','item','Mira attacks Bound skeleton: miss.',[scout,skeleton],[scout,skeleton]).kind,'item');
 });
 
-import {timeCue,reactionFor} from '../client/combat-cue.js';
+import {advanceGate,combatOffset,tickCue,timeCue,reactionFor} from '../client/combat-cue.js';
 import {movementFor,performance,performanceClip} from '../client/character-performance.js';
 import {PROJECTILE_FLIGHT_SECONDS} from '../client/projectile-presentation.js';
 const socket=()=>({releaseSeconds:17/30});
@@ -81,4 +81,57 @@ test('a camp activity never replaces movement, conversation, death or a combat b
  assert.equal(performance(elf,{...acting,talking:true}),'talk');
  assert.equal(performance({...elf,hp:0},acting),'death');
  assert.equal(performance(elf,{...acting,combat:true,move:'dodge'}),'dodge');
+});
+
+test('critical and lethal feedback follows public attack flags and enemy HP crossings only',()=>{
+ const cast=[elf,goblin],fallen=[elf,{...goblin,hp:0}];
+ const crit={...result,success:true,natural:19,critical:true} as const;
+ const hit=cueFor('crit','hero','melee','',cast,fallen,crit);
+ assert.equal(hit.critical,true);assert.equal(hit.lethal,true);
+ const ordinary=cueFor('ordinary','hero','melee','critical hit',cast,[elf,{...goblin,hp:2}],{...result,natural:20,success:true});
+ assert.equal(ordinary.critical,false);assert.equal(ordinary.lethal,false);
+ assert.equal(cueFor('later','hero','melee','',fallen,fallen).lethal,false);
+ assert.equal(cueFor('party','foe','melee','',cast,[{...elf,hp:0},goblin]).lethal,false);
+ assert.equal(cueFor('save','hero','spell','',cast,fallen,{...crit,kind:'save'}).critical,false);
+});
+
+test('the attacker reaches forward at impact, a dodge clears the shot and recoil settles back on the cell',()=>{
+ const cue={...timeCue(cueFor('motion','hero','melee','',[elf,goblin],[elf,goblin],result),[elf,goblin],false,socket),elapsed:.51};
+ assert.ok(combatOffset(cue,'melee',false)>0);
+ assert.ok(combatOffset(cue,'dodge',false)<0);
+ assert.equal(Math.abs(combatOffset(cue,'hit',true)),0);
+ cue.elapsed+=.09;
+ assert.ok(combatOffset(cue,'hit',true)<combatOffset(cue,'hit',false));
+ assert.ok(combatOffset(cue,'guard',false)<0);
+ cue.elapsed+=1;
+ for(const kind of ['melee','dodge','hit','guard'] as const)assert.equal(Math.abs(combatOffset(cue,kind,true)),0);
+});
+
+test('reduced motion makes even a lethal shot immediate and settles after a brief still result',()=>{
+ const before=[elf,goblin],after=[elf,{...goblin,hp:0}];
+ const shot={...timeCue(cueFor('still','hero','ranged','',before,after,{...result,success:true}),after,true,socket),elapsed:-1};
+ assert.equal(tickCue(shot,0,true,false),'both');
+ assert.equal(tickCue(shot,.01,true,true),undefined);
+ assert.equal(tickCue(shot,.16,true,true),'settle');
+});
+
+test('a long frame fires launch and impact once and still gives contact time on screen',()=>{
+ const shot={...timeCue(cueFor('long','hero','ranged','',[elf,goblin],[elf,goblin],result),[elf,goblin],false,socket),elapsed:-1};
+ assert.equal(tickCue(shot,2,false,false),'both');
+ assert.equal(tickCue(shot,1,false,false),undefined);
+ assert.equal(tickCue(shot,.01,false,true),undefined);
+ assert.equal(tickCue(shot,.41,false,true),'settle');
+ assert.equal(tickCue(shot,.41,false,true),undefined);
+ assert.equal(tickCue(shot,1,false,true),'finish');
+});
+
+test('rapid advance waits for the revealed outcome once, skip discards it and slow reading adds no wait',()=>{
+ let steps=0;
+ const next=()=>{steps++;},fast=advanceGate(next);
+ fast.request();fast.request();assert.equal(steps,0);
+ fast.settle();fast.settle();fast.request();assert.equal(steps,1);
+ const skipped=advanceGate(next);
+ skipped.request();skipped.cancel();skipped.settle();assert.equal(steps,1);
+ const slow=advanceGate(next);
+ slow.settle();assert.equal(steps,1);slow.request();assert.equal(steps,2);
 });

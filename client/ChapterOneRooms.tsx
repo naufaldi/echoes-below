@@ -3,7 +3,7 @@ import {Sparkles} from '@react-three/drei';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import type {Journey} from '../shared/journey';
-import StudioProp,{StudioGrove} from './StudioProp';
+import StudioProp,{StudioGrove,StudioProps} from './StudioProp';
 import {courierSeat} from './echo-formation';
 import {fitCellDoor,hingeX,sill,uprights} from './prison-grille';
 import {Overlook,Roofline} from './rooms/Briarwatch';
@@ -139,6 +139,11 @@ function Sconce({x,y,z,reduced,yaw=0}:{x:number;y:number;z:number;reduced:boolea
   <pointLight position={[0,1.19,.794]} intensity={10.5} distance={6.83} color="#ffa64f"/>
  </group>;
 }
+const approachScenery=<>
+ <StudioProps slot="relay-cliff" placements={[[4.544,-.341,-6.051,1.455,-1.584],[-4.566,-.366,-6.518,1.364,-1.29]]}/>
+ <StudioProps slot="slate-scree-apron" placements={[[-2.983,-.19,-5.118,.685,.245],[3.218,-.137,-4.989,.748,2.51]]}/>
+ <StudioProps slot="pine-windswept" placements={[[5.03,0,-4.851,4.423,3.311],[-6.32,0,.332,3.83,.347]]}/>
+</>;
 function BrokenApproach({reduced}:{reduced:boolean}){
  const tarp=mat('#a15c35'),wood=mat('#54351f');
  return <>
@@ -152,12 +157,7 @@ function BrokenApproach({reduced}:{reduced:boolean}){
   <group userData={{blocksLabels:true}}>
    <StudioGrove parts={grove}><Instances parts={trunks} geometry={geo.cyl} color="#574b37"/><Instances parts={needles} geometry={geo.cone} color="#1a4140" flat/></StudioGrove>
    <Instances parts={hillRocks} geometry={geo.rock} color="#6a6b62" flat/><StoneSlabs parts={relayRuin} color="#727166"/>
-   <StudioProp slot="relay-cliff" position={[4.544,-.341,-6.051]} height={1.455} rotation={-1.584}/>
-   <StudioProp slot="relay-cliff" position={[-4.566,-.366,-6.518]} height={1.364} rotation={-1.29}/>
-   <StudioProp slot="slate-scree-apron" position={[-2.983,-.19,-5.118]} height={.685} rotation={.245}/>
-   <StudioProp slot="slate-scree-apron" position={[3.218,-.137,-4.989]} height={.748} rotation={2.51}/>
-   <StudioProp slot="pine-windswept" position={[5.03,0,-4.851]} height={4.423} rotation={3.311}/>
-   <StudioProp slot="pine-windswept" position={[-6.32,0,.332]} height={3.83} rotation={.347}/>
+   {approachScenery}
    <StudioProp slot="briarwatch-belfry" position={[-5.68,groundHeight(-5.68,-6.08)-.13,-6.08]} height={4.2} rotation={.55}><Prop file="Column_wLubNpOTX4.glb" position={[-2.4,groundHeight(-2.4,-11.2)-.3,-11.2]} height={3.6}/></StudioProp><Prop file="Column_6y1EFzpRI9.glb" position={[1.2,groundHeight(1.2,-11.4)-.3,-11.4]} height={2.2}/>
    {/* Broken supply cart beside the tracks: one wheel lies in the mud. */}
    <StudioProp slot="broken-supply-cart" position={[-4.28,-.01,-.76]} height={1.45} rotation={1.08}>
