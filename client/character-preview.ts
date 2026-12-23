@@ -38,7 +38,7 @@ const NAMED_ENCOUNTERS:Readonly<Record<string,{slot:string;role:Actor['enemyRole
  'archive-7-foe-1':{slot:'archivist-sel',role:'bone_warden',name:'archivist sel'},
  'market-7-foe-1':{slot:'council-marshal-rusk',role:'hobgoblin_commander',name:'council marshal rusk'},
  'choir-7-foe-1':{slot:'conductor-aras',role:'resonant_adept',name:'conductor aras'},
- 'depth-7-foe-1':{slot:'heart-custodian',role:'core_colossus',name:'the heartâ€™s custodian'},
+ 'depth-7-foe-1':{slot:'heart-custodian',role:'core_colossus',name:'the heart’s custodian'},
 };
 const LEGACY_ENEMIES:Readonly<Record<string,string>>={'goblin sentry':'goblin-guard','goblin guard':'goblin-guard','commander vark':'commander-vark'};
 function lookup(map:Readonly<Record<string,string>>,key:string){return Object.hasOwn(map,key)?map[key]:undefined;}
