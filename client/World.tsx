@@ -123,22 +123,30 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
   useLayoutEffect(()=>{wear(name==='Pour'?'tea':isPeaceful(state)?'social':state==='ranged'?'ranged':state==='item'?'item':'combat');},[wear,state,name]);
   // The revealed beat owns its action. Only a new beat restarts a one-shot,
   // and a fallen actor holds the final frame through subsequent turns.
+  const interrupted=useRef<{action:THREE.AnimationAction;event?:string;time:number}|null>(null);
   useLayoutEffect(()=>{
     const a=name?actions[name]:undefined;if(!a)return;
-    deathStarted.current=contactProbe&&death&&name==='Death'?mixer.time:null;
-    const hold=death&&!posed.current,fade=posed.current&&!reduced;
+    // stop() resets the mixer action. Carry its playhead across motion changes only.
+    const prior=interrupted.current;
+    const resume=prior?.action===a&&prior.event===event?prior.time:0;
+    deathStarted.current=contactProbe&&death&&name==='Death'?mixer.time-resume:null;
+    const hold=death&&(!posed.current||resume>=a.getClip().duration),fade=posed.current&&!reduced&&!resume;
     a.reset().setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);
+    a.time=resume;
     a.clampWhenFinished=once;
     if(fade)a.fadeIn(.14);else a.stopFading().setEffectiveWeight(1);
     if(reduced||hold){
       a.paused=true;
-      a.time=a.getClip().duration*(death||name==='Pour'?1:state==='ranged'?.48:(once||pose) ? .5 : 0);
+      a.time=Math.max(resume,a.getClip().duration*(death||name==='Pour'?1:state==='ranged'?.48:(once||pose) ? .5 : 0));
     }
     a.play();mixer.update(0);posed.current=true;
     const finish=(e:{action:THREE.AnimationAction})=>{if(event&&e.action===a)setCompleted(event);};
     if(event&&!reduced)mixer.addEventListener('finished',finish);
     const timer=event&&reduced?setTimeout(()=>setCompleted(event),380):undefined;
-    return()=>{clearTimeout(timer);mixer.removeEventListener('finished',finish);if(reduced)a.stop();else a.fadeOut(.14);};
+    return()=>{
+      interrupted.current=event||death?{action:a,event,time:a.time}:null;
+      clearTimeout(timer);mixer.removeEventListener('finished',finish);if(reduced)a.stop();else a.fadeOut(.14);
+    };
   },[actions,state,name,event,once,contactProbe,mixer,reduced,death,pose]);
   const facing=useRef(false),pace=useRef(0);
   const handle=state==='item'&&!customPreview&&name&&actions[name]?object.getObjectByName('handslotr'):undefined;
@@ -267,8 +275,9 @@ function Scene({onGuideMotion,conversation,epilogue,onAction,save:state,selected
   cameraMotion.current=true;},[epilogue,focus,shot,save?.scene.id,save?.mode,!!crossing,save?.tactical!==undefined,size.width,size.height]);useFrame((_,delta)=>{if(epilogue||crossing||!cameraMotion.current)return;if(reduced)camera.position.copy(cameraTarget.current);else camera.position.lerp(cameraTarget.current,Math.min(1,delta*3));orbit.current?.update();if(camera.position.distanceTo(cameraTarget.current)<.05)cameraMotion.current=false;});
  const party=exchange?.party??save?.party??[{...demoActor('hero',heroClass,[0,1]),raceId:heroRace,appearanceId:heroAppearance},{...demoActor('mira',companions.mira.classId,[-2,2]),...companions.mira},{...demoActor('oren',companions.oren.classId,[2,2]),...companions.oren}];
  const opening=atBrokenCart(state);
- // Motion changes affect rendering immediately, but must not rewind the contact clock.
- const timed=useMemo(()=>save&&cue?{...timeCue(cue,[...save.party,...save.enemies],reduced,rangedPresentation),elapsed:-1}:undefined,[save,cue]);
+ // Snapshot the cast and motion preference at reveal. The final save can arrive
+ // before the cue clears, and must not restart its contact clock or sound.
+ const timed=useMemo(()=>save&&cue?{...timeCue(cue,[...save.party,...save.enemies],reduced,rangedPresentation),elapsed:-1}:undefined,[cue]);
  const face=useMemo(()=>{
    if(!save)return new Map<string,Point>();
    const points=facePoints({party:save.party,enemies:save.enemies,entities:save.scene.entities,combat:save.mode==='combat',selected});
