@@ -1,13 +1,13 @@
 import type {Actor,Entity,PublicSave} from '../shared/types.js';
-import {stockDetail,sideSpeakerId,sideNpcSlot,characterPresentation,previewCharacterUrl} from './character-preview.js';
+import {companionSignature,stockDetail,sideSpeakerId,sideNpcSlot,characterPresentation,previewCharacterUrl} from './character-preview.js';
 /** Portrait rules from CHARACTERS.md §6: one rendered snapshot per look, with optional painted overrides for named characters. */
 export const PORTRAIT_EXPRESSIONS=['neutral','smile','worried','angry','hurt'] as const;
 export type PortraitExpression=typeof PORTRAIT_EXPRESSIONS[number];
 export type PortraitSubject=Pick<Actor,'id'|'classId'|'appearanceId'>&Partial<Pick<Actor,'raceId'|'assetId'|'name'|'side'|'enemyRole'>>&{entityKind?:'npc'};
 /** Everything that changes how the model looks, and nothing else: hp, name and position never trigger a new snapshot. */
-export interface PortraitLook{detail?:string;asset:string;preserveAsset:boolean;fallback:{asset:string;preserveAsset:boolean}|null;classId:Actor['classId'];raceId:string;appearanceId:string;assetId:string}
-export function portraitLook(s:PortraitSubject):PortraitLook{const {primary,baseline}=characterPresentation(s);return {...primary,detail:stockDetail(s),fallback:primary!==baseline?baseline:null,classId:s.classId,raceId:s.raceId??'human',appearanceId:s.appearanceId,assetId:s.assetId??''};}
-export function portraitKey(look:PortraitLook,expression:PortraitExpression='neutral'){return [look.asset,look.classId,look.raceId,look.appearanceId,look.assetId,look.detail??'',expression].join('|');}
+export interface PortraitLook{signature?:ReturnType<typeof companionSignature>;detail?:string;asset:string;preserveAsset:boolean;fallback:{asset:string;preserveAsset:boolean}|null;classId:Actor['classId'];raceId:string;appearanceId:string;assetId:string}
+export function portraitLook(s:PortraitSubject):PortraitLook{const {primary,baseline}=characterPresentation(s);return {...primary,signature:companionSignature(s),detail:stockDetail(s),fallback:primary!==baseline?baseline:null,classId:s.classId,raceId:s.raceId??'human',appearanceId:s.appearanceId,assetId:s.assetId??''};}
+export function portraitKey(look:PortraitLook,expression:PortraitExpression='neutral'){return [look.asset,look.classId,look.raceId,look.appearanceId,look.assetId,look.detail??'',look.signature?.id??'',expression].join('|');}
 /** Engine ids that are the same named character in §6.2. */
 const CHARACTER_IDS:Record<string,string>={'index-librarian':'ilyra',apprentice:'ilyra','ink-apprentice':'ilyra'};
 export const portraitCharacterId=(id:string)=>CHARACTER_IDS[id]??id;

@@ -50,7 +50,8 @@ const findHead=(root:THREE.Object3D)=>{let head:THREE.Object3D|undefined;root.tr
 function stageModel(studio:Studio,gltf:{scene:THREE.Object3D;animations:THREE.AnimationClip[]},job:PortraitJob,asset:SnapshotAsset){
  const {subject}=job,names=gltf.animations.map(c=>c.name);const pose=expressionClip(names,job.expression)??(job.expression==='neutral'?['Rest','Idle','Unarmed_Idle'].find(n=>names.includes(n))??animationClip(names,'idle',subject):undefined);
  const model=dressCharacter(gltf.scene,subject,asset.preserveAsset);wardrobe(model)('social');model.traverse(n=>{n.frustumCulled=false;if((n as THREE.Mesh).isMesh){(n as THREE.Mesh).castShadow=false;(n as THREE.Mesh).receiveShadow=false;}});
- const holder=new THREE.Group();holder.scale.set(import.meta.env.DEV&&asset.asset==='/__elf-rogue-preview.glb'?1:raceBreadth(subject.raceId,asset.asset),1,1);holder.add(model);studio.stage.add(holder);
+ const {signature}=job.look;
+ const holder=new THREE.Group();holder.scale.set((import.meta.env.DEV&&asset.asset==='/__elf-rogue-preview.glb'?1:raceBreadth(subject.raceId,asset.asset))*(signature?.breadth??1),1,1);holder.add(model);studio.stage.add(holder);
  const mixer=new THREE.AnimationMixer(model);const clip=gltf.animations.find(c=>c.name===pose);if(clip){mixer.clipAction(clip).play();mixer.update(0);}
  holder.updateMatrixWorld(true);const bounds=new THREE.Box3();model.traverseVisible(n=>{const mesh=n as THREE.SkinnedMesh;if(!mesh.isMesh)return;if(mesh.isSkinnedMesh)(mesh as {boundingBox:THREE.Box3|null}).boundingBox=null;bounds.expandByObject(mesh,false);});const height=Math.max(.001,bounds.max.y-bounds.min.y);
  // Head size comes from what moves with the head bone, capped at 40% of the model so a tall hat or a blob-shaped creature cannot push the face out of frame. Eyes sit about halfway up that head. Without a head bone, the top of the model stands in.
@@ -62,7 +63,8 @@ function stageModel(studio:Studio,gltf:{scene:THREE.Object3D;animations:THREE.An
  // Keep the eyes at the studio origin so the fixed light rig always lights the face.
  holder.position.sub(eye);holder.updateMatrixWorld(true);
  const view=(fit?fit.size*height:headSize)/HEAD_SHARE,distance=view/2/Math.tan(THREE.MathUtils.degToRad(FOV/2)),camera=studio.camera;
- camera.position.set(SIDE*Math.sin(YAW)*Math.cos(pitch),Math.sin(pitch),Math.cos(YAW)*Math.cos(pitch)).multiplyScalar(distance);camera.near=distance/20;camera.far=distance*20;camera.updateProjectionMatrix();
+ const yaw=signature?THREE.MathUtils.degToRad(signature.portraitYaw):YAW;
+ camera.position.set(SIDE*Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),Math.cos(yaw)*Math.cos(pitch)).multiplyScalar(distance);camera.near=distance/20;camera.far=distance*20;camera.updateProjectionMatrix();
  camera.lookAt(0,-(.5-EYE_FROM_TOP)*view,0);camera.updateMatrixWorld();
  return {pose,dispose:(ready?:Promise<unknown>)=>{
   mixer.stopAllAction();mixer.uncacheRoot(model);studio.stage.remove(holder);

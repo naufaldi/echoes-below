@@ -15,7 +15,7 @@ import {Grounding} from './rooms/SetPieces';
 import {Overlook} from './rooms/Briarwatch';
 import CastStage,{type Display} from './CastStage';
 import {demoActor,type Pose} from './CastBook';
-import {characterPresentation,stockDetail} from './character-preview';
+import {characterPresentation,companionSignature,stockDetail} from './character-preview';
 import {setFrameTime} from './frame-time';
 import InkGarden from './InkGarden';
 import InfirmaryMechanism from './InfirmaryMechanism';
@@ -105,7 +105,8 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
   useEffect(()=>registerRangedSocket(actor.id,object),[actor.id,object]);
   useEffect(()=>registerPreviewAnimation(actor.id,actions,mixer),[actor.id,actions,mixer]);
   const modelHeight=actorHeight(actor);
-  const breadth=isRoguePreview(actor)&&!customPreview?1:raceBreadth(actor.raceId,url);
+  const signature=companionSignature(actor);
+  const breadth=(isRoguePreview(actor)&&!customPreview?1:raceBreadth(actor.raceId,url))*(signature?.breadth??1);
   const bounds={scale:modelHeight/Math.max(.001,originalBounds.height),min:originalBounds.min,center:originalBounds.center};
   const [moving,setMoving]=useState(false),[ready,setReady]=useState(''),[completed,setCompleted]=useState('');
   const beat=movementFor(actor,cue),posed=useRef(false);
@@ -113,6 +114,8 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
   const hp=actor.hp+(waiting?beat.damage:0),live=beat&&!waiting&&completed!==beat.key?beat:undefined;
   const state=actorPerformance({...actor,hp},{pose,activity,combat:showHp,moving:moving&&!reduced,talking:talking&&!reduced,move:live?.kind});
   const name=performanceClip(Object.keys(actions),state,actor),death=state==='death';
+  // Shared bodies can fall back to Rest for the opening's Investigate/Tend.
+  const restYaw=signature&&(state==='rest'||name==='Rest')?signature.restYaw:0;
   // The bundled chair clip places its seat behind the figure's feet.
   const chairOffset=state==='seated'&&name==='Sit_Chair_Idle'&&!customPreview;
   const event=death?undefined:live?.key,once=death||!!event||name==='Pour'||name==='Nod';
@@ -174,7 +177,8 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
     }else body.position.lerp(target,Math.min(1,step/distance));
     if(walking!==moving)setMoving(walking);
     if(onMotion&&(!walking||!moving||distance<=step))onMotion(walking&&distance>step);
-    const goal=walking?yawToward(here,[body.position.x,-body.position.z]):face?yawToward(here,face):actor.side==='enemy'||KAYKIT.has(actor.classId)?0:Math.PI;
+    const facingYaw=walking?yawToward(here,[body.position.x,-body.position.z]):face?yawToward(here,face):actor.side==='enemy'||KAYKIT.has(actor.classId)?0:Math.PI;
+    const goal=facingYaw+(walking?0:restYaw);
     const r=body.rotation;
     if(reduced||!facing.current)r.y=goal;
     else if(!death)r.y=turnToward(r.y,goal,1-Math.exp(-delta*(walking?14:live?12:5)));

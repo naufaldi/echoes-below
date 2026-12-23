@@ -121,6 +121,18 @@ export function previewSlot(actor:VisualActor,optedIn:readonly string[]){
  return slot&&optedIn.includes(slot)?slot:undefined;
 }
 
+// Only companions borrowing a party body need a signature. Mirrors share the
+// original's look. Keep the authored defaults and all other actors untouched.
+const signatures={
+ mira:{id:'mira',breadth:.88,restYaw:.62,portraitYaw:42},
+ oren:{id:'oren',breadth:1.14,restYaw:-.25,portraitYaw:5},
+} as const;
+export function companionSignature(actor:VisualActor){
+ if(actor.side==='enemy'||actor.entityKind==='npc'||actor.enemyRole||!Object.hasOwn(HERO_SLOTS,actor.classId))return;
+ if((actor.id==='mira'||actor.id==='mirror-mira')&&!(actor.classId==='scout'&&actor.raceId==='elf'))return signatures.mira;
+ if((actor.id==='oren'||actor.id==='mirror-oren')&&!(actor.classId==='guardian'&&actor.raceId==='dwarf'))return signatures.oren;
+}
+
 /** Shared world/portrait asset choice, including a stock fallback for a missing model. */
 export function characterPresentation(actor:VisualActor){
  const baseline={asset:renderCharacterAsset(actor),preserveAsset:Boolean(isRoguePreview(actor))};

@@ -1,6 +1,17 @@
 # Echoes Below — Character model contract (v2)
 
-Status: ready for production (v2.1, 27 October 2026). Owner: Naufaldi. Parents: [PRD](PRD.md) (Presentation v2) and [ROADMAP](ROADMAP.md) (v1.0).
+Original production brief (v2.1, 27 October 2026). Owner: Naufaldi. Parents: [PRD](PRD.md) (Presentation v2) and [ROADMAP](ROADMAP.md) (v1.0).
+
+## Shipped character integration
+
+The December release uses the approved Tripo exports in `public/assets/cast-v1/`. This implementation replaces the four-file layout and class remap proposed in §5.1. The original roster, production targets and prototype notes below describe earlier stages. Keep the §5.2 acceptance criteria.
+
+- **Selection.** In [character-preview.ts](../client/character-preview.ts), `characterPresentation` supplies the world and portraits with a primary model and stock fallback. `previewSlot` selects Mira's Elf Rogue and Oren's Dwarf Fighter by identity and build before looking up race and class. Changed builds use the corresponding party bodies. Names never select files. [release-media.ts](../client/release-media.ts) resolves only credited release slots. Missing selections or failed loads fall back to stock assets including KayKit. Keep those files and existing save IDs.
+- **Replacement evidence.** [The release test](../tests/backend-release-media.test.ts) checks 16 distinct playable URLs, the dedicated `mira-pathfinder` and `oren-watch` models, and review coverage including the alternate `dwarf-fighter`. The current Dwarf Fighter uses `dwarf-guard`. These 19 party files are included among the 59 actors in the [release manifest](../public/assets/cast-v1/manifest.json), alongside 35 scenery models. Do not copy them into `assets/characters/`.
+- **Build gate.** [verify-asset-bundle.mjs](../scripts/verify-asset-bundle.mjs) calls [verify-game-media.mjs](../scripts/verify-game-media.mjs) to check the manifest pin, licence, hashes, sizes and built copies. [audit-character-preview.mjs](../scripts/audit-character-preview.mjs) checks embedded textures, geometry, rig budgets, required nodes, materials and role-specific clips. The 12 December 2026 approval covers only the pinned game exports. Studio archives remain private.
+- **C-01 evidence.** The loopback review combines 122 legacy URLs with all 94 released GLBs and loads each URL once. Inspect individual `PASS` and `FAIL` lines through `AUDIT COMPLETE`. Sampling clips checks for finite transforms. An in-game run still needs to show the right clip at each cue and check the console.
+
+## Original brief
 
 What v2.1 adds:
 - the art direction now matches the KayKit environments (§3);
@@ -186,7 +197,7 @@ Tool features vary by plan and version. Verify each step in the tool itself and 
 
 ## Part B — Integration task (Codex)
 
-### 5.1 Deliverables
+### 5.1 Original deliverables (see shipped integration above for replacements)
 1. Add the four GLBs and the manifest under `public/assets/characters/`.
 2. `shared/visual-identity.ts`: add `fighter`, `rogue`, `wizard`, `cleric` to `CHARACTER_ASSETS`. Map `guardian→fighter`, `scout→rogue`, `adept→wizard`, `cleric→cleric` in `byClass`. Keep the enemy entries. Keep `assetId` overrides working so old saves load.
 3. `shared/animation-cues.ts`: put the canonical clip names from §4.4 **first** in each candidate list. Keep the old names as fallbacks until the KayKit models are removed.
@@ -222,7 +233,7 @@ Tool features vary by plan and version. Verify each step in the tool itself and 
 - Deployment.
 - Portraits. They come from the in-game render (§6), which ROADMAP #R6 builds separately. A new model only needs a correct `Head` node.
 
-### 5.4 Handoff prompt (paste into Codex)
+### 5.4 Historical handoff prompt (superseded)
 
 ```text
 Repository: echoes-below (branch from main). Read docs/CHARACTERS.md and docs/PRD.md first.
