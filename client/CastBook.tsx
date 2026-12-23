@@ -4,6 +4,8 @@ import {BellMark,Flourish} from './BookArt';
 import {localCast,previewSlot} from './character-preview';
 import {useModal} from './Modal';
 import GameButton from './GameButton';
+import {demoActor} from './demo-actor';
+export {demoActor};
 import {ReadControl,useReadingVoice} from './ReadingVoice';
 import type {Actor,BackgroundId,CompanionSetup} from '../shared/types';
 
@@ -15,7 +17,6 @@ export interface Page {
 }
 export interface Exhibit {index:number;pose:Pose;angle:number;closeUp:boolean}
 export const firstPage:Exhibit={index:0,pose:'idle',angle:0,closeUp:false};
-export const demoActor=(id:string,classId:Actor['classId'],position:[number,number]):Actor=>({id,name:id==='hero'?'Your character':id==='mira'?'Mira':id==='oren'?'Oren':'Goblin guard',classId,backgroundId:'delver',appearanceId:'ember',side:'party',hp:24,maxHp:24,defense:14,focus:2,maxFocus:2,potions:2,rations:1,attributes:{might:3,agility:1,insight:0,presence:1},position,guard:false,aim:false});
 const origins:Record<BackgroundId,[string,string]>={
  delver:['A good guide knows when to turn back. On your last job you drew an arrow in chalk and took the whole crew down a stranger’s stairs. You still dream about the landing.','I can get us out. Give me a dry wall and a little time.'],
  survivor:['When they pulled you out of the hillside you were clutching a little iron key. Three winters later it still travels with you, sewn to the inside of your cuff.','I remember the smell of onions frying. How can there be a kitchen down there?'],

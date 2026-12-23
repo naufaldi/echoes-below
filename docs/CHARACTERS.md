@@ -65,7 +65,7 @@ The Fighter and the Cleric currently share one knight model. They must now have 
 
 ## 3. Art direction
 
-- **Style:** stylized fantasy, chunky and readable. Head about 1/4–1/3 of body height (slightly heroic chibi, close to the current party scale). Not realistic and not anime.
+- **Style:** stylized fantasy, chunky and readable. Head about 1/4–1/3 of body height (slightly heroic chibi, close to the current party scale). Not realistic and not anime. The approved Elf Fighter, Elf Rogue and Mira exports measure 38–45%, so the world scales their head joint to about a third (`fitHead` in `client/character-dress.ts`). Race height, files and portraits are unchanged.
 - **Shapes:** one strong silhouette feature per class: Fighter shield + pauldrons, Rogue hood + bow, Wizard hat/hood + staff, Cleric tabard + holy symbol.
 - **Colour:** muted base materials (leather, steel, cloth) plus one **accent area** (cape, tabard, hood or sash) that the game recolours by palette. Keep the accent area large and visible from above.
 - **Texture:** a simple hand-painted or flat-shaded look that sits next to KayKit Dungeon Remastered walls and Quaternius props. Avoid photo-real noise, PBR grain, strong baked lighting and baked shadows.

@@ -253,9 +253,9 @@ input[type=range]{accent-color:var(--accent);cursor:pointer}
 @media(min-width:1650px){.action{padding:14px 10px}}
 @media(max-height:1000px){.action{padding:7px 10px;margin-bottom:3px}.member-choices button{padding:3px 7px;line-height:1.2}.custom-intent textarea{min-height:38px;height:38px;padding:9px 12px}.custom-intent textarea:focus,.custom-intent textarea:not(:placeholder-shown){height:80px}}
 @media(max-height:800px){.actions-panel{top:123px;max-height:calc(100dvh - 180px)}.custom-intent{margin-top:10px;padding-top:10px}}
-/* More below: a side panel or the creation sheet body that scrolls fades its bottom edge until it reaches the end, so a cut-off row reads as more to come. The scroll timeline is inactive when nothing overflows, so short lists keep a hard edge. */
+/* More below: the party panel or the creation sheet body that scrolls fades its bottom edge until it reaches the end, so a cut-off row reads as more to come. The scroll timeline is inactive when nothing overflows, so short lists keep a hard edge. The actions panel names what is below instead (#279, MoreBelow.tsx). */
 @property --more-below{syntax:'<length>';inherits:false;initial-value:0px}@keyframes more-below{from{--more-below:36px}to{--more-below:0px}}
-@supports (animation-timeline:scroll()){.actions-panel,.party-panel,.creation-body{mask-image:linear-gradient(to bottom,#000 calc(100% - var(--more-below)),transparent);animation:more-below linear both;animation-timeline:scroll(self)}}
+@supports (animation-timeline:scroll()){.party-panel,.creation-body{mask-image:linear-gradient(to bottom,#000 calc(100% - var(--more-below)),transparent);animation:more-below linear both;animation-timeline:scroll(self)}}
 
 /* #60 Story box (ADV, ROADMAP D2). One fixed slot for the settled story, the read-aloud room page and turn playback, so a page turn never moves the camera framing (SceneFraming reads this rect). Long text pages instead of growing the box: 142px fits three lines of prose and the tag row, and keeps the scene at least 55% visible at 1440x900. Combat keeps the #29 two-line event view. Page turns swap instantly; only the bark tab enters, with a fade under reduced motion. */
 .story-box{position:absolute;bottom:70px;left:calc(50% - 12px);transform:translateX(-50%);width:min(680px,calc(100% - 570px));min-width:280px;height:142px;box-sizing:border-box;padding:18px 20px 8px;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;column-gap:16px;row-gap:4px;text-align:left}
@@ -461,7 +461,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer}
 /* These animations drive only the scroll-edge mask. Turning them into a
    fade ties the opacity of the entire panel to its scroll position. */
 @supports (animation-timeline:scroll()){
- .app.reduced :is(.actions-panel,.party-panel,.creation-body){animation-name:more-below!important}
+ .app.reduced :is(.party-panel,.creation-body){animation-name:more-below!important}
 }
 .reduced button:active:not(:disabled),.reduced .choice-cards label:not(.unavailable):active{transform:none;opacity:.8}
 .reduced .spinner{animation:pulse .7s var(--ease-out) infinite alternate!important}@keyframes pulse{from{opacity:.35}}

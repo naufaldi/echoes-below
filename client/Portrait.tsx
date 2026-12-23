@@ -3,7 +3,7 @@ import {readPortrait,requestPortrait,subscribePortraits,portraitVersion,type Por
 import {portraitLook,portraitKey,type PortraitSubject,type PortraitExpression} from './portrait-look';
 /** The portrait for a character's current look: a painted override when the manifest lists one, otherwise a snapshot of the in-game model. `ready` stays false until an image exists, so callers keep their own fallback until then. Needs <PortraitStudio/> inside the world Canvas. */
 export function usePortrait(subject:PortraitSubject|null|undefined,expression:PortraitExpression='neutral'):PortraitState{
- useSyncExternalStore(subscribePortraits,portraitVersion);
+ useSyncExternalStore(subscribePortraits,portraitVersion,portraitVersion);
  const key=subject?portraitKey(portraitLook(subject),expression)+'|'+subject.id:'';
  // eslint-disable-next-line react-hooks/exhaustive-deps
  useEffect(()=>{if(subject)requestPortrait(subject,expression);},[key]);

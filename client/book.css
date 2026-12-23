@@ -52,7 +52,7 @@
 .chime-choice kbd {flex:none;display:grid;place-items:center;font:500 13px/1 var(--font-ui);width:23px;height:25px;border:1px solid var(--ui-border);border-radius:4px;color:var(--ui-primary)}
 .chime-chevron{margin-left:auto;color:var(--ui-primary);font:400 25px/1 var(--font-display)}
 .app .chime-choice.ask {grid-column:auto;gap:9px;align-items:flex-start;padding:11px;position:relative}
-.chime-choices:not(:has(ui-button:has(.ask) + ui-button .ask)) .chime-choice.ask {grid-column:1/-1}
+.chime-choices:not(:has(ui-button:has(.ask) + ui-button .ask,.helper + .helper)) .chime-choice.ask {grid-column:1/-1}
 .chime-choice.ask kbd{position:absolute;left:6px;bottom:8px;width:18px;height:20px;font-size:11px;background:var(--ui-background)}
 .chime-choice.ask strong{font-size:15px}.chime-choice.ask small {font-size:12px}
 .guide-face {width:40px;aspect-ratio:1;flex:none;display:grid;place-items:center;overflow:hidden;border-radius:50%;background:#36506d}
@@ -60,6 +60,29 @@
 .app .chime-choice.roll {border-color:#e6bf78a1;background:linear-gradient(115deg,#403321a6,#271f16)}
 .chime-choice.roll strong {color:#f9dfae}
 .app .chime-choice.pass {border:0;box-shadow:none;background:none}
+/* #278 Choosing a helper changes words, not places. Settled helpers keep their cards; the offer they answered stays underneath, unseen, to hold the height. */
+.app .chime-choice.helper,.app .chime-choice.helper:is(:hover,:focus-visible) {cursor:default;color:var(--ui-muted-foreground);background:none;border:1px dashed var(--ui-border);box-shadow:none}
+.app .chime-choice.helper[data-chosen],.app .chime-choice.helper[data-chosen]:is(:hover,:focus-visible) {color:#ffe4b2;background:linear-gradient(110deg,#503821,#251f1a);border:1px solid var(--ui-primary)}
+.chime-choice.helper:not([data-chosen]) .guide-face {opacity:.6}.chime-choice.helper:not([data-chosen]) kbd {visibility:hidden}
+.chime-choice.helper:hover small{color:var(--ui-muted-foreground)}
+.helper-words {display:grid;min-width:0}.helper-words>span {grid-area:1/1;min-width:0}.helper-offer {visibility:hidden}
+/* The witness's line and the helper's advice take turns in one reserved space, and the page hangs from its top, so neither the title nor the choices move. */
+.chime-page[data-stage=site] article {margin-block:max(0px,(100dvh - 900px)/3) auto}
+.chime-page[data-stage=site] .chime-kicker {min-height:32px}
+.chime-page[data-stage=site] blockquote {min-height:calc(2lh + 27px)}
+.chime-page[data-stage=site] .chime-choice.roll small {min-height:2lh}
+.chime-page[data-location=orchard][data-stage=site] .chime-scene {min-height:5lh}
+@media(max-width:1050px){
+ .chime-page[data-stage=site] blockquote {min-height:calc(3lh + 27px)}
+ .chime-page[data-stage=site] .chime-choice.roll small {min-height:3lh}
+ .chime-page[data-location=orchard][data-stage=site] .chime-scene {min-height:6lh}
+}
+/* #279 More below: a strip on a scrolling panel's bottom edge, present only while its end is out of sight. It takes no room, lets clicks through, and focus scrolls clear of it. */
+.app :is(.actions-panel,.chime-page) {scroll-padding-bottom:46px}
+.more-end {flex:none;display:block;height:1px;margin-top:-1px}
+.chime-page>.more-end {position:relative;top:-16px}
+.more-cue {position:sticky;bottom:0;z-index:2;flex:none;height:0;pointer-events:none}
+.more-cue>span {position:absolute;inset:auto 0 0;height:40px;display:flex;align-items:flex-end;justify-content:center;gap:6px;padding-bottom:5px;font:600 12px/1.5 var(--font-ui);color:var(--ui-primary);background:linear-gradient(transparent,#0a1522 48%)}
 .chime-odds {display:flex;align-items:center;gap:12px;flex-wrap:wrap;font:600 13px/1.5 var(--font-ui);margin:4px 0;color:#f5cf92;text-transform:capitalize}
 .chime-odds .odds {color:#d3eadc}
 .chime-status,.chime-ledger,.chime-ledger>span {display:flex;gap:14px;align-items:center;font:500 13px/1.5 var(--font-ui);color:var(--ui-muted-foreground)}

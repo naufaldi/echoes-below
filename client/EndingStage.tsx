@@ -4,7 +4,8 @@ import {Float,Sparkles} from '@react-three/drei';
 import type {PerspectiveCamera} from 'three';
 import type {Actor} from '../shared/types';
 import type {EndingId} from '../shared/endings';
-import {demoActor} from './CastBook';
+import {endingSpeaker,lastCompany} from './ending-cast';
+import {useReadingRole} from './ReadingVoice';
 import {Overlook,Daybreak,House,Belfry,Roofline} from './rooms/Briarwatch';
 import {CrossingFloor,Arcade,Balustrade} from './rooms/CrossingFloor';
 import {arrange,SetPieces,PostBird,Halo,Sky,Water,Flywheel,lamp,letter,volume,woodTable,archway,brass,timber,oak} from './rooms/SetPieces';
@@ -142,28 +143,8 @@ function FinishSet({id,reduced,boatLost}:{id:EndingId;reduced:boolean;boatLost?:
  }
 }
 
-// The finale receives only the recap already revealed by the server. Use the saved
-// party for named roles so their class, height and colours follow the player's run.
-function lastCompany(id:EndingId,party:Actor[]):Actor[]{
- const nell={...demoActor('chime-nell','scout',[0,0]),name:'Nell Vale',appearanceId:'saffron'};
- const guest=(who:string,name:string,role:Actor['classId'],appearanceId:string):Actor=>({...demoActor(who,role,[0,0]),name,side:'enemy',appearanceId});
- const harl=guest('local-hearth','Harl Vale','cleric','cedar');
- const mira=party.find(a=>a.id==='mira'&&a.hp>0),oren=party.find(a=>a.id==='oren'&&a.hp>0);
- const on=(a:Actor,x:number,z:number):Actor=>({...a,motion:undefined,position:[x,-z]});
- switch(id){
- case 'open-relay':return [on(guest('scrit','Scrit','goblin','moss'),-1.263,.531),on(party[0],1.214,.05)];
- case 'long-way-home':return [on(guest('side:ferry-return','The Ferryman','guardian','harbour'),-1.21,.046),...(mira?[on(mira,.967,.17)]:[])];
- case 'broken-chain':return [on(guest('neris','Keeper Neris','adept','lilac'),.945,-.243)];
- case 'iron-watch':return [...(oren?[on(oren,-1.428,-1.246)]:[]),...(mira?[on(mira,.49,-1.407)]:[])];
- case 'brass-verdict':return [on(nell,.657,-.424)];
- case 'night-post':return [on(nell,1.162,-.489)];
- case 'wandering-house':return [on(harl,.937,-.289)];
- case 'street-of-lamps':return [on(harl,-.852,-.269),on(nell,.826,-.173)];
- case 'seventh-door':return [on(party[0],-1.17,-.04),on(nell,1.158,-.253)];
- }
-}
 export default function EndingStage({id,party,reduced,paperWing,boatLost,Character}:{id:EndingId;party:Actor[];reduced:boolean;paperWing?:Journey['paperWing'];boatLost?:boolean;Character:ComponentType<Cast>}){
- const {size,camera}=useThree(),actors=lastCompany(id,party);
+ const {size,camera}=useThree(),actors=lastCompany(id,party),speaker=endingSpeaker(actors,useReadingRole());
  const warm=!['broken-chain','iron-watch','night-post','long-way-home'].includes(id);
  useLayoutEffect(()=>{
   const c=camera as PerspectiveCamera,position=c.position.clone(),rotation=c.quaternion.clone(),fov=c.fov;
@@ -184,7 +165,7 @@ export default function EndingStage({id,party,reduced,paperWing,boatLost,Charact
   <directionalLight position={[.27,1.49,5.22]} color="#fff0de" intensity={warm?.68:1.56}/>
   <FinishSet id={id} reduced={reduced} boatLost={boatLost}/>
   {paperWing&&<PaperWren at={[-.02,2.18,.25]} size={.76} mark={paperWing} reduced={reduced} turn={-.39}/>}
-  {actors.map((actor,i)=><Character key={actor.id} actor={actor} onSelect={()=>{}} selected={false} labelMode="none" reduced={reduced} face={[i||actors.length===1?-.65:1.16,-2.353]} talking={i===0}/>)}
+  {actors.map((actor,i)=><Character key={actor.id} actor={actor} onSelect={()=>{}} selected={false} labelMode="none" reduced={reduced} face={[i||actors.length===1?-.65:1.16,-2.353]} talking={actor===speaker}/>)}
   {!reduced&&<Sparkles count={46} scale={[8.1,3.56,4.1]} position={[0,1.66,-.4]} color={warm?'#ffd696':'#91dcff'} size={3.5} speed={.239}/>}
  </>;
 }

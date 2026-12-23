@@ -5,7 +5,7 @@ import {pointJoint,reach,swingLegs} from './story-rig';
 import {removeCap} from './mint-cap';
 import {arrange,SetPieces} from './rooms/SetPieces';
 
-type Props={place:'belfry'|'press'|'crypt'|'mint';result:'proof'|'lost';reduced:boolean};
+type Props={place:'belfry'|'press'|'crypt'|'mint';result:'proof'|'lost';reduced:boolean;settled:boolean};
 const {PI,sin,cos}=Math;
 
 // A printer's torn proof. The lettering is cut from the same box batch
@@ -55,10 +55,11 @@ const lastCoin=arrange(l=>{
  l.stem('#b6742a',0,.014,0,.019,.005);
 });
 
-function perform(body:Object3D,place:Props['place'],result:Props['result']){
+function perform(body:Object3D,place:Props['place'],result:Props['result'],settled:boolean){
  if(place==='mint'&&result==='lost'){
   const sit=swingLegs(body);
-  return (_:Group,t:number)=>sit(t,true);
+  // She has just climbed up. Lift the feet, instead of cutting to the seat.
+  return (_:Group,t:number,still:boolean)=>sit(t,true,settled||still?1:Math.min(1,t/.3),false);
  }
  const facing=new Quaternion(),hand=new Quaternion(),rotation=new Quaternion(),turn=new Euler(),target=new Vector3(),pole=new Vector3();
  const arm=(side:'Right'|'Left')=>{
@@ -108,7 +109,7 @@ function perform(body:Object3D,place:Props['place'],result:Props['result']){
  };
 }
 
-export default function WitnessGesture({place,result,reduced}:Props){
+export default function WitnessGesture({place,result,reduced,settled}:Props){
  const marker=useRef<Group>(null),action=useMemo(()=>({time:0,started:false,play:undefined as ReturnType<typeof perform>}),[place,result]);
  useLayoutEffect(()=>{
   if(place==='mint'&&result==='proof'&&marker.current)return removeCap(marker.current);
@@ -116,7 +117,7 @@ export default function WitnessGesture({place,result,reduced}:Props){
  useFrame((_,dt)=>{
   const prop=marker.current,body=prop?.parent;
   if(!prop||!body)return;
-  if(!action.started){action.play=perform(body,place,result);action.started=true;}
+  if(!action.started){action.play=perform(body,place,result,settled);action.started=true;}
   prop.visible=!!action.play;
   action.play?.(prop,action.time+=Math.min(.075,dt),reduced);
  });

@@ -1,9 +1,10 @@
-import type {PublicSave} from '../shared/types.js';
+import type {Entity,PublicSave} from '../shared/types.js';
 import {actorHeight} from '../shared/visual-identity.js';
 import {yawToward} from './actor-facing.js';
 import {npcModelClass} from './portrait-look.js';
 
 type Point=[number,number];
+const npcHeight=(e:Entity)=>actorHeight({classId:npcModelClass(e),name:e.name,side:'enemy'});
 type Vec=[number,number,number];
 export function raisedStage(scene:string){return ['market-7','depth-3','depth-6','depth-8'].includes(scene);}
 export interface Shot{target:Vec;eye:Vec}
@@ -21,7 +22,7 @@ export function explorationShot(save:PublicSave|null,selected:string,width:numbe
  const actor=people.find(a=>a.id===key),site=entities.find(e=>e.id===key);
  const pos=actor?.position??site?.position;
  if(!pos)return;
- const npc=site?.kind==='npc',size=actor?actorHeight(actor):npc?actorHeight({classId:npcModelClass(site)}):key==='chain'?2.81:key==='gate'?2.96:1.08;
+ const npc=site?.kind==='npc',size=actor?actorHeight(actor):npc?npcHeight(site):key==='chain'?2.81:key==='gate'?2.96:1.08;
  // Look through the open space in the bars, just above the captive's sling.
  if(id==='prison'&&key==='courier'&&pos[1]>2)return {target:[pos[0],.573,-pos[1]],eye:[pos[0]+1.036,1.834,-pos[1]+3.024]};
  const seated=key==='encounter'&&id==='roots-4';
@@ -50,7 +51,7 @@ export function explorationShot(save:PublicSave|null,selected:string,width:numbe
  const blockers=people.filter(a=>a.id!==key).map(a=>({at:a.position,h:a.hp>0?actorHeight(a):.49}));
  for(const e of entities)if(e.id!==key&&(e.kind==='npc'||e.id==='gate'&&!e.open||e.id==='chain')){
   if(e.id==='gate'&&key==='courier')continue;
-  blockers.push({at:e.position,h:e.kind==='npc'?actorHeight({classId:npcModelClass(e)})+(e.elevation??0):3});
+  blockers.push({at:e.position,h:e.kind==='npc'?npcHeight(e)+(e.elevation??0):3});
  }
  const cost=(angle:number,elevation:number)=>{
   let weight=Math.abs(elevation-pitch)*1.54+Math.abs(angle-azimuth);

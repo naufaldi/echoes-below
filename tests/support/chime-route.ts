@@ -5,7 +5,7 @@ import type {CreateSaveRequest} from '../../shared/types.js';
 
 type Plan='people'|'proof'|'roll'|'lost'|'pass';
 /** `stops` overrides `side` and `plan` per crossing (index 0 is Chapter I), so a route can visit one place and pass the rest. */
-type Path={side:0|1;plan:Plan;stops?:({side:0|1;plan:Plan}|'pass')[];guide?:'mira'|'oren';morning?:1;campAnswer?:'bond'|'lesson';watch?:boolean;beforeRoom?:(save:Save,take:(id:string)=>void)=>void;afterRoom?:(save:Save,take:(id:string)=>void)=>void;until?:Save['sceneId']};
+type Path={side:0|1;plan:Plan;stops?:({side:0|1;plan:Plan}|'pass')[];guide?:'mira'|'oren';morning?:1;campAnswer?:'bond'|'lesson';watch?:boolean;onCamp?:(save:Save)=>void;beforeRoom?:(save:Save,take:(id:string)=>void)=>void;afterRoom?:(save:Save,take:(id:string)=>void)=>void;until?:Save['sceneId']};
 /** No flags or rolls are injected into a save. Every step comes from the live command handler. */
 export function travel(input:CreateSaveRequest,path:Path,onVisit?:(save:Save)=>void){
  let s=createSave({...input,campaign:'seventh-chime'});
@@ -26,7 +26,7 @@ export function travel(input:CreateSaveRequest,path:Path,onVisit?:(save:Save)=>v
   take('chime:return');
  }
  crossing();
- if(path.campAnswer){take('chime:meet:open');take('chime:meet:'+path.campAnswer);take('chime:meet:return');}
+ if(path.campAnswer){take('chime:meet:open');path.onCamp?.(s);take('chime:meet:'+path.campAnswer);take('chime:meet:return');}
  const start=input.rulesVersion===CURATED_RULES_VERSION?['enter','counterweight:read','counterweight:pawl','counterweight:weight','counterweight:pin','quick']:['enter','ledge'];
  for(const id of [...start,'offer','prison','unlock','ledger','bell','negotiate','entrust','continue_campaign'])take(id);
  for(const room of EXPEDITION){
