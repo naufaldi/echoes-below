@@ -38,7 +38,7 @@ const NAMED_ENCOUNTERS:Readonly<Record<string,{slot:string;role:Actor['enemyRole
  'archive-7-foe-1':{slot:'archivist-sel',role:'bone_warden',name:'archivist sel'},
  'market-7-foe-1':{slot:'council-marshal-rusk',role:'hobgoblin_commander',name:'council marshal rusk'},
  'choir-7-foe-1':{slot:'conductor-aras',role:'resonant_adept',name:'conductor aras'},
- 'depth-7-foe-1':{slot:'heart-custodian',role:'core_colossus',name:'the heart’s custodian'},
+ 'depth-7-foe-1':{slot:'heart-custodian',role:'core_colossus',name:'the heartâ€™s custodian'},
 };
 const LEGACY_ENEMIES:Readonly<Record<string,string>>={'goblin sentry':'goblin-guard','goblin guard':'goblin-guard','commander vark':'commander-vark'};
 function lookup(map:Readonly<Record<string,string>>,key:string){return Object.hasOwn(map,key)?map[key]:undefined;}
@@ -119,6 +119,18 @@ export function previewSlot(actor:VisualActor,optedIn:readonly string[]){
   }
  }
  return slot&&optedIn.includes(slot)?slot:undefined;
+}
+
+// Only companions borrowing a party body need a signature. Mirrors share the
+// original's look. Keep the authored defaults and all other actors untouched.
+const signatures={
+ mira:{id:'mira',breadth:.88,restYaw:.62,portraitYaw:42},
+ oren:{id:'oren',breadth:1.14,restYaw:-.25,portraitYaw:5},
+} as const;
+export function companionSignature(actor:VisualActor){
+ if(actor.side==='enemy'||actor.entityKind==='npc'||actor.enemyRole||!Object.hasOwn(HERO_SLOTS,actor.classId))return;
+ if((actor.id==='mira'||actor.id==='mirror-mira')&&!(actor.classId==='scout'&&actor.raceId==='elf'))return signatures.mira;
+ if((actor.id==='oren'||actor.id==='mirror-oren')&&!(actor.classId==='guardian'&&actor.raceId==='dwarf'))return signatures.oren;
 }
 
 /** Shared world/portrait asset choice, including a stock fallback for a missing model. */
