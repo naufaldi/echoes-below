@@ -22,7 +22,10 @@ export function TurnPlayback({before,after,reduced,autoAdvance,barks,onFrame,onR
  const [step,setStep]=useState(0),[revealed,setRevealed]=useState(false);const revealNow=useRef<(()=>void)|null>(null);
  const frames=after.presentation??[],steps=useMemo(()=>playbackSteps(frames),[frames]),[index,last]=steps[step]??[frames.length,frames.length],group=frames.slice(index,last+1),frame=frames[index],final=frames[last],done=useRef(onDone),show=useRef(onFrame),rolled=useRef(onRoll),cued=useRef(onCue);
  done.current=onDone;show.current=onFrame;rolled.current=onRoll;cued.current=onCue;
- useEffect(()=>()=>{cancelCombatAudio();rolled.current(null);cued.current(null);},[]);
+ // Ordinary completion lets the final impact ring out. Skip and abandonment silence it.
+ const completed=useRef(false);
+ useEffect(()=>()=>{if(!completed.current)cancelCombatAudio();rolled.current(null);cued.current(null);},[]);
+ // Sample the delay at step start. Motion changes update the die without replaying the step.
  useEffect(()=>{
   if(!frame){done.current();return;}
   setRevealed(false);if(!panel.current?.contains(document.activeElement))panel.current?.focus({preventScroll:true});
@@ -30,7 +33,7 @@ export function TurnPlayback({before,after,reduced,autoAdvance,barks,onFrame,onR
   const visible=playbackStartSave(before,after,frames,index);
   cued.current(null);show.current(visible);playFrameCues('start',frame,previous??before);
   const first=group.length===1?frame.log.rolls[0]:undefined,roll=first?{key:frame.log.id,actorId:frame.actorId,sides:first.sides,faces:rolledFaces(first),rolling:true,kept:null}:null;rolled.current(roll);
-  const current=advanceGate(()=>{if(step+1<steps.length)setStep(step+1);else done.current();});
+  const current=advanceGate(()=>{if(step+1<steps.length)setStep(step+1);else{completed.current=true;done.current();}});
   gate.current=current;
   let shown=false;
   const reveal=()=>{if(shown)return;shown=true;setRevealed(true);rolled.current(roll&&{...roll,rolling:false,kept:first!.kept});const cue=group.length===1?cueFor(frame.log.id,frame.actorId,frame.log.animation,frame.log.text,[...visible.party,...(previous?.enemies??before.enemies)],[...frame.party,...frame.enemies],frame.log.check):null;
@@ -40,7 +43,7 @@ export function TurnPlayback({before,after,reduced,autoAdvance,barks,onFrame,onR
   // A press while the die is still in the air lands it now, so the step's roll and cue are never skipped.
   const t=setTimeout(reveal,reduced?100:frame.log.rolls.length?1250:300);revealNow.current=()=>{clearTimeout(t);reveal();};
   return()=>{current.cancel();gate.current=null;clearTimeout(t);revealNow.current=null;};
- },[index,last,frame,final,before,after,reduced,frames,step,steps.length]);
+ },[index,last,frame,final,before,after,frames,step,steps.length]);
  const roll=frame&&group.length===1?frame.log.rolls[0]:undefined,actor=frame&&[...frame.party,...frame.enemies].find(a=>a.id===frame.actorId),order=frame&&group.length>1?initiativeRows(group,after.turn?.order??frames.find(f=>f.turn)?.turn?.order):[];
  const text=frame&&revealed&&!order.length?frame.log.prose??frame.log.text:'';
  const typed=useReveal(text,reduced);

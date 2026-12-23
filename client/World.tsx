@@ -267,7 +267,8 @@ function Scene({onGuideMotion,conversation,epilogue,onAction,save:state,selected
   cameraMotion.current=true;},[epilogue,focus,shot,save?.scene.id,save?.mode,!!crossing,save?.tactical!==undefined,size.width,size.height]);useFrame((_,delta)=>{if(epilogue||crossing||!cameraMotion.current)return;if(reduced)camera.position.copy(cameraTarget.current);else camera.position.lerp(cameraTarget.current,Math.min(1,delta*3));orbit.current?.update();if(camera.position.distanceTo(cameraTarget.current)<.05)cameraMotion.current=false;});
  const party=exchange?.party??save?.party??[{...demoActor('hero',heroClass,[0,1]),raceId:heroRace,appearanceId:heroAppearance},{...demoActor('mira',companions.mira.classId,[-2,2]),...companions.mira},{...demoActor('oren',companions.oren.classId,[2,2]),...companions.oren}];
  const opening=atBrokenCart(state);
- const timed=useMemo(()=>save&&cue?{...timeCue(cue,[...save.party,...save.enemies],reduced,rangedPresentation),elapsed:-1}:undefined,[save,cue,reduced]);
+ // Motion changes affect rendering immediately, but must not rewind the contact clock.
+ const timed=useMemo(()=>save&&cue?{...timeCue(cue,[...save.party,...save.enemies],reduced,rangedPresentation),elapsed:-1}:undefined,[save,cue]);
  const face=useMemo(()=>{
    if(!save)return new Map<string,Point>();
    const points=facePoints({party:save.party,enemies:save.enemies,entities:save.scene.entities,combat:save.mode==='combat',selected});
