@@ -40,7 +40,6 @@ export function startBeat(delay:number,reveal:(settle:()=>void)=>void,next:()=>v
  function cancel(){if(phase==='closed')return;phase='closed';clearTimeout(timer);silence();}
  return {land,advance,cancel};
 }
-export type Reaction='hit'|'dodge'|'guard';
 
 export function cueFor(key:string,actorId:string,kind:AnimationCue|undefined,text:string,before:Actor[],after:Actor[],check?:OutcomeCheck):WorldCue{
  const changes=after.flatMap(a=>{const old=before.find(b=>b.id===a.id);return old&&old.hp!==a.hp?[{actorId:a.id,delta:a.hp-old.hp}]:[];});
@@ -75,11 +74,13 @@ export function timeCue(cue:WorldCue,actors:Actor[],reduced:boolean,socket:(id:s
  const impact=reduced?0:style?release+PROJECTILE_FLIGHT_SECONDS:cue.kind==='melee'?.51:cue.kind==='item'||cue.kind==='recover'||cue.kind==='spell'?.48:0;
  return {...cue,style,release,impact};
 }
-export function reactionFor(cue:TimedCue|undefined,actor:Pick<Actor,'id'|'guard'>):{kind:Reaction;delay:number;damage:number}|undefined{
+type Movement=NonNullable<WorldCue['kind']>|'hit';
+export function movementFor(actor:Pick<Actor,'id'|'guard'>,cue?:TimedCue):{key:string;kind:Movement;delay:number;damage:number}|undefined{
  if(!cue)return;
  const change=cue.changes.find(c=>c.actorId===actor.id);
- if(change&&change.delta<0)return {kind:'hit',delay:cue.impact,damage:-change.delta};
- if(cue.missTargetId===actor.id)return {kind:actor.guard?'guard':'dodge',delay:Math.max(0,cue.impact-.22),damage:0};
+ if(change&&change.delta<0)return {key:cue.key,kind:'hit',delay:cue.impact,damage:-change.delta};
+ if(cue.missTargetId===actor.id)return {key:cue.key,kind:actor.guard?'guard':'dodge',delay:Math.max(0,cue.impact-.22),damage:0};
+ if(cue.actorId===actor.id&&cue.kind)return {key:cue.key,kind:cue.kind,delay:0,damage:0};
 }
 
 /** Local displacement only. The animated model returns to its cell without moving
@@ -89,7 +90,7 @@ function pulse(t:number,peak:number,end:number){
  const x=t<peak?t/peak:(end-t)/(end-peak);
  return x*x*(3-2*x);
 }
-export function combatOffset(cue:RunningCue,kind:NonNullable<WorldCue['kind']>|Reaction,fallen:boolean){
+export function combatOffset(cue:RunningCue,kind:Movement,fallen:boolean){
  const t=cue.elapsed-cue.impact;
  switch(kind){
   case 'melee':return -.08*pulse(t+.48,.22,.4)+(cue.critical?.38:.27)*pulse(t+.22,.22,.56);

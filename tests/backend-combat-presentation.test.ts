@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {applyAction,createSave,publicSave} from '../server/game.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import {initiativeRows,playbackSteps} from '../client/playback-steps.js';
-import {playbackStartSave,playbackRevealSave} from '../client/playback-save.js';
+import {playbackViews} from '../client/playback-save.js';
 import {checkTag,storyLines,tagText} from '../client/story-pages.js';
 import type {OutcomeCheck,Roll} from '../shared/types.js';
 
@@ -16,28 +16,21 @@ function cookfire(classId:'guardian'|'scout'|'cleric',curated=true){
 for(const curated of [true,false])test(`${curated?'Curated':'Echo'} initiative ties follow the committed turn order without reordering playback`,()=>{
  const s=cookfire(curated?'scout':'guardian',curated);
  let i=0;
- const p=publicSave(applyAction(s,'fight',n=>curated?n:[14,12,14,14,14][i++]??1));
- const frames=p.presentation!,snapshot=structuredClone(frames),[start,end]=playbackSteps(frames)[0];
- const group=frames.slice(start,end+1),order=p.turn!.order;
+ const before=publicSave(s),after=publicSave(applyAction(s,'fight',n=>curated?n:[14,12,14,14,14][i++]??1));
+ const frames=after.presentation!,snapshot=structuredClone(frames),[index,last]=playbackSteps(frames)[0];
+ const group=frames.slice(index,last+1),order=after.turn!.order;
  assert.equal(order[0],curated?'guard-2':'mira');
  assert.deepEqual(initiativeRows(group,order).map(r=>r.id),order);
  assert.deepEqual(frames,snapshot);
  assert.deepEqual(initiativeRows(group).map(r=>r.id),curated?['hero','mira','guard-2','guard-1','oren']:group.map(f=>f.actorId),'sort by total and keep ties stable on old saves');
-});
-
-test('Curated initiative places everyone on the first turn grid throughout a three-way tie',()=>{
- const s=cookfire('scout'),before=publicSave(s),after=publicSave(applyAction(s,'fight',n=>n));
- const frames=after.presentation!,snapshot=structuredClone(frames),[index,last]=playbackSteps(frames)[0];
+ if(!curated)return;
  assert.deepEqual(frames.filter(f=>f.log.rolls[0].total===23).map(f=>f.actorId),['hero','mira','guard-2']);
  assert.equal(after.turn!.actorId,'guard-2');
- const start=playbackStartSave(before,after,frames,index),reveal=playbackRevealSave(before,after,frames,index,last);
+ const {start,reveal}=playbackViews(before,after,frames,index,last);
  for(const view of [start,reveal]){
   assert.deepEqual(view.tactical!.cells,after.tactical!.cells);
-  for(const actor of [...after.party,...after.enemies]){
-   const placed=[...view.party,...view.enemies].find(a=>a.id===actor.id)!;
-   assert.deepEqual(placed.position,actor.position,actor.id);
-   assert.equal(placed.hp,actor.hp);
-  }
+  assert.deepEqual(view.party,after.party);
+  assert.deepEqual(view.enemies,after.enemies);
   assert.deepEqual(view.turn,after.turn);
   assert.deepEqual(view.actions,[]);
  }
