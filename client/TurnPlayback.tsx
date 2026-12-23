@@ -1,4 +1,4 @@
-import {playbackStartSave,playbackRevealSave} from './playback-save';
+import {playbackViews} from './playback-save';
 import {rolledFaces,diceMath} from './die-pocket';
 import {cancelCombatAudio,playEffect,playReveal} from './audio';
 import {initiativeRows,playbackSteps} from './playback-steps';
@@ -29,14 +29,14 @@ export function TurnPlayback({before,after,reduced,autoAdvance,barks,onFrame,onR
   if(!frame){done.current();return;}
   setRevealed(false);if(!panel.current?.contains(document.activeElement))panel.current?.focus({preventScroll:true});
   const previous=index?frames[index-1]:null;
-  const visible=playbackStartSave(before,after,frames,index);
+  const {start:visible,reveal}=playbackViews(before,after,frames,index,last);
   cued.current(null);show.current(visible);if(frame.log.rolls.length)playEffect('cast');
   const roll=first?{key:frame.log.id,actorId:frame.actorId,sides:first.sides,faces:rolledFaces(first),rolling:true,kept:null}:null;rolled.current(roll);
   const current=startBeat(reduced?100:frame.log.rolls.length?1250:300,settle=>{
    setRevealed(true);rolled.current(roll&&{...roll,rolling:false,kept:first!.kept});const cue=group.length===1?cueFor(frame.log.id,frame.actorId,frame.log.animation,frame.log.text,[...visible.party,...(previous?.enemies??before.enemies)],[...frame.party,...frame.enemies],frame.log.check):null;
    if(cue&&(cue.kind||cue.changes.length||cue.missTargetId))cue.onSettled=settle;
    else settle();
-   cued.current(cue);show.current(playbackRevealSave(before,after,frames,index,last));playReveal(final,previous??before,cue);
+   cued.current(cue);show.current(reveal);playReveal(final,previous??before,cue);
   },()=>step+1<steps.length?setStep(step+1):done.current(),cancelCombatAudio);
   gate.current=current;
   return current.cancel;

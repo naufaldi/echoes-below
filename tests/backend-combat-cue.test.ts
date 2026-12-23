@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {type WorldCue,cueFor,startBeat,combatOffset,tickCue,timeCue,reactionFor} from '../client/combat-cue.js';
+import {type WorldCue,type RunningCue,cueFor,startBeat,combatOffset,tickCue,timeCue,movementFor} from '../client/combat-cue.js';
 import type {Actor} from '../shared/types.js';
 const actor=(id:string,name:string,hp:number,side='enemy')=>({id,name,hp,side,maxHp:10,position:[0,0]} as unknown as Actor);
 test('echo enemy attacks name their weapon and duplicate enemies keep their numbered labels',()=>{
@@ -17,7 +17,7 @@ test('an Echo attack log without a saved cue still presents a scout shot or an a
  assert.equal(cueFor('log-10','mira','item','Mira attacks Bound skeleton: miss.',[scout,skeleton],[scout,skeleton]).kind,'item');
 });
 
-import {movementFor,performance,performanceClip} from '../client/character-performance.js';
+import {performance,performanceClip} from '../client/character-performance.js';
 import {PROJECTILE_FLIGHT_SECONDS} from '../client/projectile-presentation.js';
 const socket=()=>({releaseSeconds:17/30});
 const elf={...actor('hero','Lane',16,'party'),classId:'scout',potions:2,guard:false} as Actor;
@@ -30,19 +30,19 @@ test('a saved target owns the miss even with conflicting words, and guards and d
  assert.equal(cue.impact,17/30+PROJECTILE_FLIGHT_SECONDS);
  assert.deepEqual(movementFor(elf,cue),{key:'a',kind:'ranged',delay:0,damage:0});
  assert.equal(movementFor(other,cue),undefined);
- assert.deepEqual(reactionFor(cue,goblin),{kind:'dodge',delay:cue.impact-.22,damage:0});
- assert.equal(reactionFor(cue,{...goblin,guard:true})?.kind,'guard');
- const still=timeCue(cue,cast,true,socket);assert.equal(still.impact,0);assert.equal(reactionFor(still,goblin)?.delay,0);
+ assert.deepEqual(movementFor(goblin,cue),{key:'a',kind:'dodge',delay:cue.impact-.22,damage:0});
+ assert.equal(movementFor({...goblin,guard:true},cue)?.kind,'guard');
+ const still=timeCue(cue,cast,true,socket);assert.equal(still.impact,0);assert.equal(movementFor(goblin,still)?.delay,0);
 });
 test('attacks wait for contact, magic saves show the defender, and loading a save does not replay a strike',()=>{
  const cast=[elf,goblin],after=[elf,{...goblin,hp:0}];
  const hit=timeCue(cueFor('b','hero','melee','',cast,after,{...result,success:true}),after,false,socket);
  assert.deepEqual(hit.changes,[{actorId:'foe',delta:-10}]);
- assert.deepEqual(reactionFor(hit,goblin),{kind:'hit',delay:.51,damage:10});
+ assert.deepEqual(movementFor(goblin,hit),{key:'b',kind:'hit',delay:.51,damage:10});
  assert.equal(hit.missTargetId,undefined);assert.equal(movementFor(elf),undefined);
  const spell=timeCue(cueFor('c','hero','spell','',cast,cast,{...result,kind:'save',actorId:goblin.id,targetId:undefined,success:true}),cast,false,()=>({releaseSeconds:0}));
  assert.equal(spell.style,'spell');assert.equal(spell.missTargetId,goblin.id);
- assert.equal(spell.release,.48);assert.equal(reactionFor(spell,goblin)?.kind,'dodge');
+ assert.equal(spell.release,.48);assert.equal(movementFor(goblin,spell)?.kind,'dodge');
 });
 test('a single turn can be a guard, a potion or a recovery, never an old attack',()=>{
  const guarded={...elf,guard:true},braced={combat:true,moving:false,talking:false};
@@ -95,43 +95,46 @@ test('the attacker reaches forward at impact, a dodge clears the shot and recoil
  for(const kind of ['melee','dodge','hit','guard'] as const)assert.equal(Math.abs(combatOffset(cue,kind,true)),0);
 });
 
+function playback(shot:RunningCue,delay=100){
+ const counts={rolls:0,steps:0};
+ const beat=startBeat(delay,settle=>{counts.rolls++;shot.onSettled=settle;},()=>counts.steps++,()=>assert.fail('normal completion'));
+ function tick(dt:number,reduced:boolean,visible:boolean,steps:number,event?:ReturnType<typeof tickCue>){
+  assert.equal(tickCue(shot,dt,reduced,visible),event);
+  assert.equal(counts.steps,steps);
+ }
+ return {beat,tick,counts};
+}
+
 test('rapid advance lands once and waits through contact even when motion changes',()=>{
  const shot={...timeCue(cueFor('shot','hero','ranged','',[elf,goblin],[elf,goblin],result),[elf,goblin],false,socket),elapsed:-1};
- let rolls=0,steps=0;
- const beat=startBeat(1250,settle=>{rolls++;shot.onSettled=settle;},()=>steps++,()=>assert.fail('normal completion'));
+ const {beat,tick,counts}=playback(shot,1250);
  beat.land();beat.land();beat.advance();beat.advance();
- assert.equal(tickCue(shot,shot.release,false,false),'launch');
- assert.equal(tickCue(shot,.01,true,false),undefined);
- assert.equal(steps,0);
- assert.equal(tickCue(shot,1,false,false),'contact');
- assert.equal(tickCue(shot,.01,false,true),undefined);
- assert.equal(steps,0);
- tickCue(shot,.16,true,true);
- assert.equal(steps,0);
- assert.equal(tickCue(shot,.68,false,true),undefined);
- assert.equal(steps,0);
- assert.equal(tickCue(shot,.02,false,true),undefined);
- assert.equal(steps,1);
- assert.equal(tickCue(shot,.5,false,true),undefined);
- assert.equal(tickCue(shot,1,false,true),'finish');
- beat.advance();beat.cancel();assert.equal(rolls,1);assert.equal(steps,1);
+ tick(shot.release,false,false,0,'launch');
+ tick(.01,true,false,0);
+ tick(1,false,false,0,'contact');
+ tick(.01,false,true,0);
+ tick(.16,true,true,0);
+ tick(.68,false,true,0);
+ tick(.02,false,true,1);
+ tick(.5,false,true,1);
+ tick(1,false,true,1,'finish');
+ beat.advance();beat.cancel();assert.deepEqual(counts,{rolls:1,steps:1});
 });
 
 test('long frames and reduced motion still allow time to read before advancing',t=>{
  t.mock.timers.enable({apis:['setTimeout']});
+ const after=[elf,{...goblin,hp:0}];
+ const hit=cueFor('hit','hero','ranged','',[elf,goblin],after,{...result,success:true});
  for(const reduced of [true,false]){
-  const after=[elf,{...goblin,hp:0}];
-  const shot={...timeCue(cueFor('hit','hero','ranged','',[elf,goblin],after,{...result,success:true}),after,reduced,socket),elapsed:-1};
-  let steps=0;
-  const beat=startBeat(100,settle=>{shot.onSettled=settle;},()=>steps++,()=>assert.fail());
+  const {beat,tick,counts}=playback({...timeCue(hit,after,reduced,socket),elapsed:-1});
   t.mock.timers.tick(100);
-  assert.equal(tickCue(shot,reduced?0:2,reduced,false),'both');
-  assert.equal(tickCue(shot,1,reduced,false),undefined);
-  tickCue(shot,.01,reduced,true);tickCue(shot,.84,reduced,true);
-  if(reduced)beat.advance();
-  assert.equal(steps,0);tickCue(shot,.02,reduced,true);
-  if(!reduced){assert.equal(steps,0);beat.advance();}
-  assert.equal(steps,1);
+  tick(reduced?0:2,reduced,false,0,'both');
+  tick(1,reduced,false,0);
+  tick(.01,reduced,true,0);tick(.84,reduced,true,0);
+  if(reduced){beat.advance();assert.equal(counts.steps,0);}
+  tick(.02,reduced,true,reduced?1:0);
+  if(!reduced)beat.advance();
+  assert.equal(counts.steps,1);
  }
 });
 
@@ -145,15 +148,13 @@ test('queued advance holds floating results for reading but keeps guard brief',t
  ];
  for(const [feedback,normal,still] of cases){
   for(const reduced of [false,true]){
-   const shot={...timeCue({key:'read',actorId:'hero',...feedback},[elf,goblin],reduced,socket),elapsed:-1};
-   let steps=0;
-   const beat=startBeat(100,settle=>{shot.onSettled=settle;},()=>steps++,()=>assert.fail());
+   const cue=timeCue({key:'read',actorId:'hero',...feedback},[elf,goblin],reduced,socket);
+   const {beat,tick}=playback({...cue,elapsed:-1});
    beat.land();beat.advance();beat.advance();
-   assert.equal(tickCue(shot,0,reduced,false),'both');
-   tickCue(shot,.01,reduced,true);
-   const hold=reduced?still:normal;
-   tickCue(shot,hold-.01,reduced,true);assert.equal(steps,0);
-   tickCue(shot,.02,reduced,true);assert.equal(steps,1);
+   tick(0,reduced,false,0,'both');
+   tick(.01,reduced,true,0);
+   tick((reduced?still:normal)-.01,reduced,true,0);
+   tick(.02,reduced,true,1);
   }
  }
 });

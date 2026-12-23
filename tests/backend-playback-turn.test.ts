@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createSave,applyAction,legalActions,publicSave,type Save} from '../server/game.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import {playbackSteps} from '../client/playback-steps.js';
-import {playbackStartSave,playbackRevealSave} from '../client/playback-save.js';
+import {playbackViews} from '../client/playback-save.js';
 import type {ActionOption,PublicSave} from '../shared/types.js';
 
 /** #94: the guards' fight ends on the narrator's line with no turn. Every save shown during playback must name only a combatant, or the tactical controls read a missing actor and the page goes blank. */
@@ -15,7 +15,7 @@ test('a Curated fight played back to its closing narration never names a non-com
   assert.ok(save.tactical?.actors[save.turn.actorId],`${where}: turn names ${save.turn.actorId}, who has no tactical record`);
   assert.ok([...save.party,...save.enemies].some(a=>a.id===save.turn!.actorId),`${where}: turn names ${save.turn.actorId}, who is not in the fight`);};
  const act=(id:string)=>{const before=publicSave(s);s=JSON.parse(JSON.stringify(applyAction(s,id,dice))) as Save;const after=publicSave(s),frames=after.presentation??[];
-  for(const [index,last] of playbackSteps(frames)){check(playbackStartSave(before,after,frames,index),`${id} step ${index} start`);check(playbackRevealSave(before,after,frames,index,last),`${id} step ${index}-${last} reveal`);}
+  for(const [index,last] of playbackSteps(frames)){const {start,reveal}=playbackViews(before,after,frames,index,last);check(start,`${id} step ${index} start`);check(reveal,`${id} step ${index}-${last} reveal`);}
   closing+=frames.filter(f=>f.actorId==='dm'&&!f.turn&&f.tactical).length;};
  for(const id of ['enter','counterweight:read','counterweight:pawl','counterweight:weight','counterweight:pin','quick','fight'])act(id);
  assert.equal(s.mode,'combat');
@@ -41,16 +41,17 @@ test('Cookfire attack playback keeps Guard HP before the first impact, then reve
   const opening=publicSave(s);
   const initiative=opening.presentation??[];
   assert.ok(initiative.length);
-  assert.ok(playbackStartSave(previousEmpty,opening,initiative,0).enemies.some(a=>a.id==='guard-1'),'show newly spawned combatant during initiative');
+  assert.ok(playbackViews(previousEmpty,opening,initiative,...playbackSteps(initiative)[0]).start.enemies.some(a=>a.id==='guard-1'),'show newly spawned combatant during initiative');
   for(let i=0;i<12&&s.turn?.actorId!=='hero';i++)act('tactical:auto');
   const before=publicSave(s);
   act('tactical:attack:guard-1');
   const after=publicSave(s),frames=after.presentation??[];
   assert.equal(frames.length,1,'regression occurs on the first attack frame');
   const hp=(view:PublicSave,id:string)=>view.enemies.find(x=>x.id===id)?.hp;
-  assert.equal(hp(playbackStartSave(before,after,frames,0),'guard-1'),8,'damage must not change the Guard while the die is in the air');
-  assert.equal(hp(playbackRevealSave(before,after,frames,0,0),'guard-1'),fatal?0:3);
-  assert.equal(hp(playbackRevealSave(before,after,frames,0,0),'guard-2'),hp(before,'guard-2'));
+  const {start,reveal}=playbackViews(before,after,frames,0,0);
+  assert.equal(hp(start,'guard-1'),8,'damage must not change the Guard while the die is in the air');
+  assert.equal(hp(reveal,'guard-1'),fatal?0:3);
+  assert.equal(hp(reveal,'guard-2'),hp(before,'guard-2'));
  }
 });
 
@@ -60,7 +61,7 @@ test('Echo starts the approach during a roll while reserving damage and the fall
  const before=publicSave(s),after=publicSave(applyAction(s,'end_turn',n=>n===20?18:1)),frames=after.presentation!;
  const k=frames.findIndex(f=>f.actorId==='guard-1');
  assert.ok(k>0);
- const start=playbackStartSave(before,after,frames,k),reveal=playbackRevealSave(before,after,frames,k,k);
+ const {start,reveal}=playbackViews(before,after,frames,k,k);
  assert.notDeepEqual(start.enemies[0].position,frames[k-1].enemies[0].position);
  assert.deepEqual(start.enemies[0].position,reveal.enemies[0].position);
  assert.equal(start.party[0].hp,before.party[0].hp);assert.ok(reveal.party[0].hp<start.party[0].hp);
