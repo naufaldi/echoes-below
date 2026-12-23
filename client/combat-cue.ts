@@ -4,8 +4,38 @@ import type {Actor,AnimationCue,OutcomeCheck} from '../shared/types.js';
 import {projectileStyle,PROJECTILE_FLIGHT_SECONDS} from './projectile-presentation.js';
 
 /** One revealed playback beat. A replay of the log history is never a new cue. */
-export interface WorldCue {key:string;actorId:string;kind?:AnimationCue|'guard'|'recover';changes:{actorId:string;delta:number}[];missTargetId?:string;targetId?:string;}
+export interface WorldCue {onSettled?:()=>void;key:string;actorId:string;kind?:AnimationCue|'guard'|'recover';changes:{actorId:string;delta:number}[];missTargetId?:string;targetId?:string;}
 export interface TimedCue extends WorldCue {style?:ReturnType<typeof projectileStyle>;release:number;impact:number}
+export interface RunningCue extends TimedCue {elapsed:number;contactAt?:number;settled?:boolean}
+
+/** Negative initial time distinguishes an immediate release from an already played one. */
+export function tickCue(cue:RunningCue,dt:number,reduced:boolean,contactVisible:boolean){
+ const previous=cue.elapsed;
+ cue.elapsed=Math.max(0,previous)+dt;
+ if(previous<cue.release&&cue.elapsed>=cue.release)return cue.elapsed>=cue.impact?'both':'launch';
+ if(previous<cue.impact&&cue.elapsed>=cue.impact)return 'contact';
+ if(!contactVisible)return;
+ cue.contactAt??=cue.elapsed;
+ const age=cue.elapsed-cue.contactAt;
+ if(!cue.settled&&age>=(reduced?.15:.4)){cue.settled=true;return 'settle';}
+ if(age>1.6)return 'finish';
+}
+
+/** Coalesce Go on, Enter and automatic advance until the renderer has shown contact.
+ * Skip and unmount discard the pending request. */
+export function advanceGate(next:()=>void){
+ let pending=false,ready=false,closed=false;
+ let fallback:ReturnType<typeof setTimeout>|undefined;
+ function settle(){clearTimeout(fallback);ready=true;flush();}
+ function flush(){if(!closed&&ready&&pending){closed=true;next();}}
+ return {request(){
+  if(closed||pending)return;
+  pending=true;
+  // A suspended or unavailable canvas must never strand the reader.
+  if(!ready)fallback=setTimeout(settle,3000);
+  flush();
+ },settle,cancel(){clearTimeout(fallback);closed=true;}};
+}
 export type Reaction='hit'|'dodge'|'guard';
 
 export function cueFor(key:string,actorId:string,kind:AnimationCue|undefined,text:string,before:Actor[],after:Actor[],check?:OutcomeCheck):WorldCue{

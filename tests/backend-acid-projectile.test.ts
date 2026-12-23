@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {Bone,Group,Object3D,Vector3} from 'three';
-import {projectileStyle,acidFloaterDelay,acidMissEnd,PROJECTILE_FLIGHT_SECONDS} from '../client/projectile-presentation.js';
+import {projectileStyle,acidMissEnd} from '../client/projectile-presentation.js';
 import {registerRangedSocket,rangedPresentation} from '../client/rogue-preview.js';
 
 test('only Spitter ranged attacks get acid presentation; arrows, Brute and spells stay distinct',()=>{
@@ -10,10 +10,6 @@ test('only Spitter ranged attacks get acid presentation; arrows, Brute and spell
  assert.equal(projectileStyle('ranged',{enemyRole:'slime_brute'}),'arrow');
  assert.equal(projectileStyle('ranged',{enemyRole:'bone_archer'}),'arrow');
  assert.equal(projectileStyle('ranged',{}),'arrow');
- assert.equal(acidFloaterDelay('acid',false,.5),880);
- assert.equal(acidFloaterDelay('acid',false,0),PROJECTILE_FLIGHT_SECONDS*1000);
- assert.equal(acidFloaterDelay('acid',true,.5),0);
- for(const style of ['arrow','spell',undefined] as const)assert.equal(acidFloaterDelay(style,false,.5),0);
 });
 test('mouth anchor follows its bone; arrow release unchanged and absent mouth falls back',()=>{
  const carrier=new Group(),mouth=new Bone(),acid=new Object3D(),arrow=new Object3D();

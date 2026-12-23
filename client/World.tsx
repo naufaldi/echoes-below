@@ -21,7 +21,7 @@ import InkGarden from './InkGarden';
 import InfirmaryMechanism from './InfirmaryMechanism';
 import BellIndexConsole from './BellIndexConsole';
 import {type Activity,type StoryPose,witnessActivity,movementFor,performance as actorPerformance,performanceClip,isPeaceful} from './character-performance';
-import {timeCue,type TimedCue} from './combat-cue';
+import {timeCue,type RunningCue} from './combat-cue';
 import TacticalTerrain from './TacticalTerrain';
 import TacticalOverlay from './TacticalOverlay';
 import {chapterMood} from './ChapterAtmosphere';
@@ -87,7 +87,7 @@ function TapRipple({action}:{action:THREE.AnimationAction}){
   <ringGeometry args={[.927,1,40]}/><meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} color="#93fffe"/>
  </mesh>;
 }
-function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,selected,onSelect,reduced,labelMode='actor',cue,showHp=false,talking=false,pose,activity,face,onModel}:{onMotion?:(walking:boolean)=>void;onModel?:(url:string)=>void,pose?:Pose|StoryPose,activity?:Activity,talking?:boolean,url:string,customPreview?:boolean,face?:Point,enterFrom?:Point,actor:Actor,selected:boolean,onSelect:()=>void,reduced:boolean,labelMode?:'actor'|'entity'|'none',cue?:TimedCue,showHp?:boolean}){
+function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,selected,onSelect,reduced,labelMode='actor',cue,showHp=false,talking=false,pose,activity,face,onModel}:{onMotion?:(walking:boolean)=>void;onModel?:(url:string)=>void,pose?:Pose|StoryPose,activity?:Activity,talking?:boolean,url:string,customPreview?:boolean,face?:Point,enterFrom?:Point,actor:Actor,selected:boolean,onSelect:()=>void,reduced:boolean,labelMode?:'actor'|'entity'|'none',cue?:RunningCue,showHp?:boolean}){
   const gltf=useGLTF(url);const [hovered,setHovered]=useState(false);
   useEffect(()=>onModel?.(url),[url,onModel]);
   const detail=stockDetail(actor);
@@ -117,14 +117,7 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
   const event=death?undefined:live?.key,once=death||!!event||name==='Pour'||name==='Nod';
   // Use the renderer's clock for both the projectile and reactions. A throttled tab
   // must not show the character falling before the visible shot arrives.
-  const progress=useRef({key:'',elapsed:0});
-  useFrame((_,dt)=>{
-    if(!beat||!waiting)return;
-    const time=progress.current;
-    if(time.key!==beat.key){time.key=beat.key;time.elapsed=0;}
-    time.elapsed+=dt;
-    if(time.elapsed>=beat.delay)setReady(beat.key);
-  });
+  useFrame(()=>{if(waiting&&cue&&cue.elapsed>=beat.delay)setReady(beat.key);});
   const wear=useMemo(()=>wardrobe(object),[object]);
   useLayoutEffect(()=>{wear(name==='Pour'?'tea':isPeaceful(state)?'social':state==='ranged'?'ranged':state==='item'?'item':'combat');},[wear,state,name]);
   // The revealed beat owns its action. Only a new beat restarts a one-shot,
@@ -269,7 +262,7 @@ function Scene({onGuideMotion,conversation,epilogue,onAction,save:state,selected
   cameraMotion.current=true;},[epilogue,focus,shot,save?.scene.id,save?.mode,!!crossing,save?.tactical!==undefined,size.width,size.height]);useFrame((_,delta)=>{if(epilogue||crossing||!cameraMotion.current)return;if(reduced)camera.position.copy(cameraTarget.current);else camera.position.lerp(cameraTarget.current,Math.min(1,delta*3));orbit.current?.update();if(camera.position.distanceTo(cameraTarget.current)<.05)cameraMotion.current=false;});
  const party=exchange?.party??save?.party??[{...demoActor('hero',heroClass,[0,1]),raceId:heroRace,appearanceId:heroAppearance},{...demoActor('mira',companions.mira.classId,[-2,2]),...companions.mira},{...demoActor('oren',companions.oren.classId,[2,2]),...companions.oren}];
  const opening=atBrokenCart(state);
- const timed=useMemo(()=>save&&cue?timeCue(cue,[...save.party,...save.enemies],reduced,rangedPresentation):undefined,[save,cue,reduced]);
+ const timed=useMemo(()=>save&&cue?{...timeCue(cue,[...save.party,...save.enemies],reduced,rangedPresentation),elapsed:-1}:undefined,[save,cue,reduced]);
  const face=useMemo(()=>{
    if(!save)return new Map<string,Point>();
    const points=facePoints({party:save.party,enemies:save.enemies,entities:save.scene.entities,combat:save.mode==='combat',selected});

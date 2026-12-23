@@ -8,7 +8,7 @@ import TextSprite from './TextSprite';
 import {AdditiveBlending,type Group} from 'three';
 import {actorHeight} from '../shared/visual-identity';
 import type {Actor,PublicSave} from '../shared/types';
-import type {TimedCue} from './combat-cue';
+import {tickCue,type RunningCue} from './combat-cue';
 export type {WorldCue} from './combat-cue';
 
 const lift=(a:Actor)=>actorHeight(a)+.35;
@@ -20,14 +20,14 @@ function Floater({actor,text,tone,reduced}:{actor:Actor;text:string;tone:'damage
 
 /** Drawn over bodies like the floaters: a shot in melee range starts and ends inside the two characters. */
 const cueMaterial={transparent:true,depthTest:false,depthWrite:false,toneMapped:false} as const;
-function Projectile({from,to,style,release,reduced,miss,onImpact}:{from:Actor;to:Actor;style:'arrow'|'acid'|'venom'|'spell';release:number;reduced:boolean;miss:boolean;onImpact:()=>void}){
- const group=useRef<Group>(null),elapsed=useRef(0),origin=useRef<[number,number,number]|null>(null);const [done,setDone]=useState(reduced);
+function Projectile({from,to,style,cue,miss}:{from:Actor;to:Actor;style:'arrow'|'acid'|'venom'|'spell';cue:RunningCue;miss:boolean}){
+ const group=useRef<Group>(null),origin=useRef<[number,number,number]|null>(null);const {release}=cue;
  const start=at(from,actorHeight(from)*.6),target=at(to,actorHeight(to)*.6),end=miss?acidMissEnd(start,target,actorHeight(to)):target,arc=style==='arrow'?.35:style==='acid'?.24:style==='venom'?.20:.15;
- useFrame((_,delta)=>{if(done||!group.current)return;elapsed.current+=delta;const g=group.current;g.visible=elapsed.current>=release;if(!g.visible)return;if(!origin.current){const socket=rangedPresentation(from.id,style).origin();origin.current=socket?[socket.x,socket.y,socket.z]:start;}const source=origin.current;const t=Math.min(1,(elapsed.current-release)/PROJECTILE_FLIGHT_SECONDS);
+ useFrame(()=>{if(!group.current)return;const g=group.current;g.visible=cue.elapsed>=release&&cue.elapsed<cue.impact;if(!g.visible)return;if(!origin.current){const socket=rangedPresentation(from.id,style).origin();origin.current=socket?[socket.x,socket.y,socket.z]:start;}const source=origin.current;const t=Math.min(1,(cue.elapsed-release)/PROJECTILE_FLIGHT_SECONDS);
   g.position.set(source[0]+(end[0]-source[0])*t,source[1]+(end[1]-source[1])*t+Math.sin(t*Math.PI)*arc,source[2]+(end[2]-source[2])*t);
   // Point along the arc's tangent so an arrow flies nose first.
-  g.lookAt(g.position.x+end[0]-source[0],g.position.y+end[1]-source[1]+Math.cos(t*Math.PI)*Math.PI*arc,g.position.z+end[2]-source[2]);if(t>=1){setDone(true);onImpact();}});
- if(done)return null;
+  g.lookAt(g.position.x+end[0]-source[0],g.position.y+end[1]-source[1]+Math.cos(t*Math.PI)*Math.PI*arc,g.position.z+end[2]-source[2]);});
+
  return <group ref={group} position={start} visible={release===0}>{style==='arrow'?<>
   <mesh rotation={[Math.PI/2,0,0]} position={[0,0,-.2]} renderOrder={19} raycast={()=>null}><cylinderGeometry args={[.035,.015,.5,6]}/><meshBasicMaterial color="#f7e7c1" opacity={.95} {...cueMaterial}/></mesh>
   <mesh renderOrder={19} raycast={()=>null}><sphereGeometry args={[.08,10,10]}/><meshBasicMaterial color="#fff6dc" {...cueMaterial}/></mesh>
@@ -46,29 +46,24 @@ function Projectile({from,to,style,release,reduced,miss,onImpact}:{from:Actor;to
 }
 
 /** Floating damage, heal and miss text plus ranged/spell projectiles for the beat just revealed. */
-export default function CombatCues({cue,save,reduced}:{cue:TimedCue;save:PublicSave;reduced:boolean}){
+export default function CombatCues({cue,save,reduced}:{cue:RunningCue;save:PublicSave;reduced:boolean}){
  const actors=[...save.party,...save.enemies],find=(id?:string)=>actors.find(a=>a.id===id);
  const attacker=find(cue.actorId),[visible,setVisible]=useState(true),[contact,setContact]=useState(false);
- const target=find(cue.targetId),{style,release,impact}=cue;
- const elapsed=useRef(0),released=useRef(false),landed=useRef(false);
+ const target=find(cue.targetId),{style,impact}=cue;
  const sounds=beatSounds(cue,!!target?.guard);
- const onContact=()=>{
-  if(landed.current)return;
-  landed.current=true;setContact(true);if(sounds.contact)playEffect(sounds.contact);
- };
+ // Tick before every character and projectile, including frames that cross both thresholds.
  useFrame((_,dt)=>{
   if(!visible)return;
-  elapsed.current+=dt;
-  if(!released.current&&elapsed.current>=release){
-   released.current=true;if(sounds.launch)playEffect(sounds.launch);
-  }
-  if(elapsed.current>impact+1.6)setVisible(false);
-  if(!landed.current&&(!style||reduced||!target||!attacker)&&elapsed.current>=impact)onContact();
- });
+  const event=tickCue(cue,dt,reduced,contact);
+  if((event==='launch'||event==='both')&&sounds.launch)playEffect(sounds.launch);
+  if(event==='contact'||event==='both'){setContact(true);if(sounds.contact)playEffect(sounds.contact);}
+  if(event==='settle')cue.onSettled?.();
+  if(event==='finish')setVisible(false);
+ },-1);
  if(!visible)return null;
  const showResult=!impact||contact;
  return <>
-  {attacker&&target&&style&&<Projectile from={attacker} to={target} style={style} release={release} reduced={reduced} miss={cue.missTargetId===target.id} onImpact={onContact}/>}
+  {attacker&&target&&style&&!reduced&&!contact&&<Projectile from={attacker} to={target} style={style} cue={cue} miss={cue.missTargetId===target.id}/>}
   {cue.changes.map(c=>{const a=find(c.actorId);return a&&showResult&&<Floater key={c.actorId} actor={a} text={c.delta<0?`−${-c.delta}`:`+${c.delta}`} tone={c.delta<0?'damage':'heal'} reduced={reduced}/>;})}
   {showResult&&cue.missTargetId&&find(cue.missTargetId)&&<Floater actor={find(cue.missTargetId)!} text="Miss" tone="miss" reduced={reduced}/>}
  </>;
