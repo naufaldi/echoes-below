@@ -1,7 +1,9 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,applyAction,publicSave} from '../server/game.js';
-import {crossingCompany} from '../client/crossing-company.js';
+import {calledForward,crossingCompany,steppingIn} from '../client/crossing-company.js';
+import {residentAt,witnessAt} from '../client/crossing-residents.js';
+import type {Save} from '../server/game.js';
 import type {Journey} from '../shared/journey.js';
 import {travel} from './support/chime-route.js';
 
@@ -91,4 +93,90 @@ test('Nell holds the letter toward the hero and Pip’s guest reply keeps both l
  assert.equal(company.advising,false);
  const alone=crossingCompany([initial.party[0]],reply,null,false);
  assert.equal(alone.guide,undefined);assert.deepEqual(alone.heroFace,alone.host);
+});
+
+const traveler={name:'Asha',classId:'adept',raceId:'elf',appearanceId:'moss',backgroundId:'delver'} as const;
+const act=(s:Save,id:string,roll=20)=>applyAction(structuredClone(s),id,()=>roll);
+const sites:Save[]=[],guests:Save[]=[],lofts:Save[]=[];
+for(const side of [0,1] as const)travel(traveler,{side,plan:'people',campAnswer:'bond',onCamp:s=>{if(!side)guests.push(structuredClone(s));},
+ beforeRoom:s=>{if(!side&&publicSave(s).actions.some(a=>a.id==='chime:meet:open'))guests.push(act(s,'chime:meet:open'));},
+ afterRoom:s=>{if(!side&&s.sceneId==='archive-5')lofts.push(act(s,'chime:mail:open'));}},s=>{sites.push(structuredClone(s));});
+/** Read the page back as a reload would. */
+const staged=(s:Save)=>{const v=publicSave(JSON.parse(JSON.stringify(s)) as Save),j=v.journey!;return {j,scene:crossingCompany(v.party,j,witnessAt(j)?.at??null,false,v)};};
+type Staged=ReturnType<typeof staged>;
+const places=({scene}:Staged)=>Object.fromEntries(scene.company.map(a=>[a.id,a.position]));
+function clear({j,scene}:Staged){
+ const cast:[string,readonly number[]][]=[['hero',scene.hero.position],['speaker',scene.host],...scene.company.map(a=>[a.id,a.position] as [string,readonly number[]])];
+ const local=residentAt(j);if(local)cast.push([local.person.name,[local.at[0],-local.at[2]]]);
+ for(const [i,[a,p]] of cast.entries())for(const [b,q] of cast.slice(i+1))if([a,b].some(id=>id==='mira'||id==='oren'))
+  assert(Math.hypot(p[0]-q[0],p[1]-q[1])>.85,[j.location??j.guest?.name??j.stop,j.stage,a,b].join(' '));
+}
+/** Nobody who is standing still may be walked through. */
+function clearPath({j,scene}:Staged){
+ const [x,y]=scene.enterFrom,[tx,ty]=scene.guide!.position,length=Math.hypot(tx-x,ty-y);
+ assert(length>.5,'a step should be visible');
+ for(const [px,py] of [scene.hero.position,scene.host,...scene.waiting.map(a=>a.position)]){
+  const t=Math.max(0,Math.min(1,((px-x)*(tx-x)+(py-y)*(ty-y))/length**2));
+  assert(Math.hypot(x+(tx-x)*t-px,y+(ty-y)*t-py)>.6,[j.location??j.guest?.name??j.stop,scene.guide!.id].join(' '));
+ }
+}
+test('At all twelve locations both companions wait in view, one steps up, and nobody leaves on any outcome',()=>{
+ assert.equal(new Set(sites.map(s=>publicSave(s).journey!.location)).size,12);
+ for(const site of sites){
+  const before=staged(site),home=places(before);
+  assert.deepEqual(Object.keys(home),['mira','oren']);assert.equal(before.scene.guide,undefined);clear(before);
+  for(const id of [undefined,'mira','oren'] as const){
+   const asked=id?act(site,'chime:ask:'+id):site,now=staged(asked);
+   const missed=act(asked,'chime:roll',1);
+   if(id){
+    assert.equal(now.scene.guide?.id,id);assert.deepEqual(now.scene.enterFrom,home[id]);clear(now);clearPath(now);
+    assert.deepEqual(places(staged(missed)),places(now),'a miss moves nobody');
+   }
+   for(const result of [act(asked,'chime:people'),act(asked,'chime:proof'),act(asked,'chime:roll'),...(id==='oren'?[act(missed,'chime:people')]:[act(missed,'chime:lost')])]){
+    const after=staged(result);
+    assert.equal(after.j.stage,'result');assert.deepEqual(places(after),home);clear(after);
+    assert.deepEqual(after.scene.hero.position,before.scene.hero.position);
+   }
+   for(const shot of [now,staged(missed)]){
+    assert.deepEqual(shot.scene.hero.position,before.scene.hero.position);assert.deepEqual(shot.scene.host,before.scene.host);
+    for(const a of shot.scene.waiting)assert.deepEqual(a.position,home[a.id]);
+   }
+  }
+ }
+});
+test('All nine travelers find the company already there, and only the one addressed steps in',()=>{
+ assert.equal(new Set(guests.map(s=>publicSave(s).journey!.guest!.name)).size,9);
+ for(const guest of guests){
+  const before=staged(guest),home=places(before);
+  assert.deepEqual(Object.keys(home),['mira','oren']);clear(before);
+  assert.deepEqual(places(staged(act(guest,'chime:meet:lesson'))),home);
+  const reply=staged(act(guest,'chime:meet:bond')),{guide,waiting,enterFrom,hero,host}=reply.scene;
+  assert.ok(guide);assert.equal(waiting.length,1);assert.deepEqual(enterFrom,home[guide.id]);assert.deepEqual(waiting[0].position,home[waiting[0].id]);
+  assert.deepEqual([hero.position,host],[before.scene.hero.position,before.scene.host]);clear(reply);clearPath(reply);
+  const lost=structuredClone(guest);lost.party.find(a=>a.id===guide.id)!.hp=0;
+  assert.deepEqual(staged(lost).scene.company.map(a=>a.id),[waiting[0].id]);
+ }
+});
+test('In the pigeon loft the writer walks from their place to the desk while the other stays',()=>{
+ const loft=lofts[0],before=staged(loft),home=places(before);
+ assert.equal(before.j.stop,'roost');assert.deepEqual(Object.keys(home),['mira','oren']);clear(before);
+ assert.deepEqual(places(staged(act(loft,'chime:mail:home'))),home);
+ for(const id of ['mira','oren'] as const){
+  const sent=staged(act(loft,'chime:mail:'+id));
+  assert.equal(steppingIn(sent.j),id);assert.deepEqual(sent.scene.enterFrom,home[id]);
+  assert.deepEqual(sent.scene.waiting.map(a=>a.position),[home[id==='mira'?'oren':'mira']]);
+  assert.deepEqual([sent.scene.hero.position,sent.scene.host],[before.scene.hero.position,before.scene.host]);clear(sent);clearPath(sent);
+ }
+});
+test('Speech waits for one arrival, and never for a reload, a result or an answer without a helper',()=>{
+ const turn=(s:Save,id:string,roll=20)=>{const next=act(s,id,roll),before=publicSave(s),after=publicSave(next);return {next,key:calledForward(after,{before,after}),reloaded:calledForward(publicSave(next),null),stale:calledForward(publicSave(next),{before,after})};};
+ for(const [from,id] of [[sites[0],'chime:ask:mira'],[guests[0],'chime:meet:bond'],[lofts[0],'chime:mail:oren']] as const){
+  const {next,key,reloaded,stale}=turn(from,id);
+  assert.equal(key,next.id+':'+next.revision);assert.equal(reloaded,'');assert.equal(stale,'');
+ }
+ const helped=act(sites[0],'chime:ask:oren');
+ for(const roll of [1,20])assert.equal(turn(helped,'chime:roll',roll).key,'');
+ assert.equal(turn(sites[0],'chime:people').key,'');
+ assert.equal(turn(guests[0],'chime:meet:lesson').key,'');assert.equal(turn(lofts[0],'chime:mail:home').key,'');
+ assert.equal(turn(act(guests[0],'chime:meet:bond'),'chime:meet:return').key,'');
 });

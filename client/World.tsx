@@ -9,7 +9,7 @@ import CrossingStage from './CrossingStage';
 import EndingStage from './EndingStage';
 import {CompanyPlayer} from './rooms/Company';
 import {StreetWitness,witnessAt} from './StreetWitness';
-import {crossingCompany,stagesGuides} from './crossing-company';
+import {crossingCompany} from './crossing-company';
 import StageLens from './StageLens';
 import {Grounding} from './rooms/SetPieces';
 import {Overlook} from './rooms/Briarwatch';
@@ -203,14 +203,6 @@ function Character(props:Omit<Parameters<typeof CharacterModel>[0],'url'|'custom
  const fallback=<IsolatedAsset loading={loading} url={baseline.asset} id={actor.id} name={actor.name} position={position}><CharacterModel key={outfit} {...props} url={baseline.asset}/></IsolatedAsset>;
  return primary!==baseline?<IsolatedAsset loading={loading} url={primary.asset} id={actor.id} name={actor.name} position={position} fallback={fallback}><CharacterModel key={outfit} {...props} url={primary.asset} customPreview/></IsolatedAsset>:fallback;
 }
-/** Walk in once when invited. Loading a saved exchange starts in place. */
-function CrossingGuide({member,enterFrom,face,talking,concerned,reduced}:{member?:Actor;enterFrom:Point;face:Point;talking:boolean;concerned:boolean;reduced:boolean}){
- const [alreadyHere]=useState(!!member);
- if(!member)return null;
- return <Character actor={member} selected={false} labelMode="none" onSelect={()=>{}}
-   enterFrom={!reduced&&!alreadyHere?enterFrom:undefined} face={face} reduced={reduced}
-   talking={talking} activity={concerned?'worried':undefined}/>;
-}
 /** Keep a captive on the cot until it lands. A fresh visit to an open
  * room starts in its final state, without replaying the rescue. */
 function Witness({entity,activity,face,talking,selected,reduced,onSelect,farewell}:{entity:Entity;farewell?:boolean;activity?:Activity;face?:Point;talking:boolean;selected:boolean;reduced:boolean;onSelect:()=>void}){
@@ -304,9 +296,9 @@ function Scene({onGuideMotion,conversation,epilogue,onAction,save:state,selected
  if(epilogue&&save.recap)return <EndingStage key={save.recap.endingId} id={save.recap.endingId} party={party} reduced={reduced} paperWing={save.journey?.paperWing} boatLost={save.recap.boatLost} Character={Character}/>;
  if(crossing){
   const witness=witnessAt(crossing);
-  const {hero,guide,waiting,host,enterFrom,advising,heroFace,guideFace,hostFace}=crossingCompany(party,crossing,witness?.at??null,!!roll,save);
+  const {hero,guide,company,host,enterFrom,advising,heroFace,guideFace,waitingFace,hostFace}=crossingCompany(party,crossing,witness?.at??null,!!roll,save);
   const nell={...demoActor('chime-nell','scout',host),name:'Nell Vale',appearanceId:'saffron'};
-  const guest=crossing.guest;
+  const guest=crossing.guest,concerned=crossing.stage==='setback',place=save.id+':'+(crossing.location??guest?.name??crossing.stop??'');
   const tea=guest?.name==='The glassblower';
   const post=tea?'pour':!guest&&crossing.stage==='fork'?(crossing.chapter===1?'letter':crossing.chapter===2?'map':undefined):undefined;
   const speaker=guest?{...demoActor('encounter',guest.modelClassId??'scout',nell.position),name:guest.name,side:'enemy' as const,appearanceId:guest.appearanceId??'ash'}:nell;
@@ -316,15 +308,17 @@ function Scene({onGuideMotion,conversation,epilogue,onAction,save:state,selected
     <PaperWren at={crossing.paperWing==='map'?[-.14,2.15,.035]:[.12,1.73,-.28]} mark={crossing.paperWing} reduced={reduced} turn={-.52} size={.93}/>}
    <group visible={!(closer&&witness&&!roll&&!chapterView)}>
    <group visible={!(tea&&closer&&!roll&&!chapterView)}>
-    <Character key="hero" actor={hero} selected={false} onSelect={()=>{}} face={heroFace} reduced={reduced} labelMode="none" activity={crossing.stage==='setback'?'worried':!roll&&(advising||post==='letter')?'listen':undefined}/>
-    {stagesGuides(crossing)?(guide?[...waiting,guide]:waiting).map(member=>
-     <Character key={member.id} actor={member} selected={false} labelMode="none" onSelect={()=>{}} face={guideFace} reduced={reduced}
-      enterFrom={member===guide&&onGuideMotion?enterFrom:undefined} onMotion={member===guide?onGuideMotion:undefined} talking={member===guide&&advising&&!onGuideMotion&&(!hasNarrator||voice===member.name)}/>
-    ):<CrossingGuide key={save.id+':'+(crossing.location??guest?.name??'')} member={guide} enterFrom={enterFrom} face={guideFace} reduced={reduced} concerned={crossing.stage==='setback'} talking={advising&&(!hasNarrator||voice===guide?.name)}/>}
+    <Character key="hero" actor={hero} selected={false} onSelect={()=>{}} face={heroFace} reduced={reduced} labelMode="none" activity={concerned?'worried':!roll&&(advising&&!onGuideMotion||post==='letter')?'listen':undefined}/>
+    {company.map(member=>{
+     const stepping=member===guide;
+     return <Character key={place+':'+member.id} actor={member} selected={false} labelMode="none" onSelect={()=>{}} face={stepping?guideFace:waitingFace} reduced={reduced}
+      enterFrom={stepping&&onGuideMotion?enterFrom:undefined} onMotion={stepping?onGuideMotion:undefined} activity={concerned?'worried':undefined}
+      talking={stepping&&advising&&!onGuideMotion&&(!hasNarrator||voice===member.name)}/>;
+    })}
    </group>
    <Character key={speaker.id} actor={speaker} pose={post} face={tea?[.137,-2.739]:hostFace} selected={false} onSelect={()=>{}} reduced={reduced} labelMode="none" talking={hasNarrator?voice===speaker.name:!guide}/>
    </group>
-   {roll&&<WorldDie key={roll.key} roll={roll} save={{...save,party:guide?[hero,speaker,guide]:[hero,speaker]}} reduced={reduced}/>}
+   {roll&&<WorldDie key={roll.key} roll={roll} save={{...save,party:[hero,speaker,...company]}} reduced={reduced}/>}
   </CrossingStage>;
  }
  const sceneId=save.scene.id,room=roomFor(sceneId),mood={...chapterMood(sceneId),...room.mood?.(sceneId)};

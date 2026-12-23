@@ -3,7 +3,7 @@ import {useReadingRole} from './ReadingVoice';
 import {creditedModel} from './character-preview';
 import CastBook,{castPages,firstPage,type Exhibit} from './CastBook';
 import ChimeEncounter from './ChimeEncounter';
-import {stagesGuides} from './crossing-company';
+import {calledForward} from './crossing-company';
 import GameButton from './GameButton';
 import ConfirmCard from './ConfirmCard';
 import CreationScreen from './CreationScreen';
@@ -162,7 +162,8 @@ export default function App(){
  const [nearScene,setNearScene]=useState('');
  const crossing=save?.journey&&save.journey.stage!=='road'?save.journey:undefined;
  const [approach,setApproach]=useState({invitation:'',walking:false});
- const invitation=crossing?.guide&&stagesGuides(crossing)&&turnPair?.after===save&&!turnPair?.before.journey?.guide?save.id+':'+save.revision:'';
+ /** Whoever was just called forward arrives before the exchange turns its page. */
+ const invitation=calledForward(save,turnPair);
  const approaching=invitation&&(approach.invitation!==invitation||approach.walking)&&!reduced;
  useEffect(()=>{
   if(!invitation)return;
