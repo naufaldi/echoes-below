@@ -37,6 +37,10 @@ test('sound follows the already committed release, loss, guard, recovery or item
  assert.deepEqual(beatSounds(shot),{launch:'release',contact:'evade'});
  assert.equal(beatSounds(shot,true).contact,'brace');
  const hit={...shot,missTargetId:undefined,changes:[{actorId:'foe',delta:-3}]};
+ assert.equal(beatSounds({...hit,critical:true}).contact,'critical');
+ assert.equal(beatSounds({...hit,critical:true,lethal:true}).contact,'lethal');
+ assert.equal(beatSounds({...hit,changes:[],critical:true,missTargetId:'foe'}).contact,'evade');
+ assert.equal(beatSounds({...hit,changes:[],kind:'dodge'}).contact,'evade');
  assert.equal(beatSounds(hit,true).contact,'strike');
  assert.deepEqual(beatSounds({...hit,kind:'spell',style:'spell'}),{launch:'arcane',contact:'strike'});
  const heal={...hit,style:undefined,changes:[{actorId:'hero',delta:4}]};

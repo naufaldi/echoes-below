@@ -2,17 +2,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {setImmediate as flush} from 'node:timers/promises';
-import {beatSounds} from '../client/audio-cues.js';
+import {startBeat} from '../client/combat-cue.js';
 
-test('damage gates accents, lethal takes priority and a dodge sounds different from guard',()=>{
- const hit={key:'one',actorId:'hero',release:0,impact:.5,changes:[{actorId:'foe',delta:-7}]};
- assert.equal(beatSounds({...hit,critical:true}).contact,'critical');
- assert.equal(beatSounds({...hit,critical:true,lethal:true}).contact,'lethal');
- assert.equal(beatSounds({...hit,changes:[],critical:true,missTargetId:'foe'}).contact,'evade');
- assert.equal(beatSounds({...hit,changes:[],kind:'dodge'}).contact,'evade');
-});
-
-test('skip discards pending decodes and stops scheduled combat layers without cutting UI audio',async t=>{
+test('completion preserves impact, skip discards decodes and abandonment stops combat layers only',async t=>{
  let finishDecode!:()=>void;
  const pending=new Promise<object>(resolve=>{finishDecode=()=>resolve({});});
  const events=new EventTarget(),starts:Source[]=[],ramps:number[]=[];
@@ -38,12 +30,19 @@ test('skip discards pending decodes and stops scheduled combat layers without cu
  const {playEffect,cancelCombatAudio,setAudioSettings}=await import('../client/audio.js');
  events.dispatchEvent(new Event('keydown'));
  playEffect('critical');playEffect('coin');await flush();
- cancelCombatAudio();finishDecode();await flush();
+ const begin=()=>startBeat(100,settle=>settle(),()=>{},cancelCombatAudio);
+ let settled!:()=>void;
+ const skipped=startBeat(100,settle=>{settled=settle;},()=>assert.fail('advanced after skip'),cancelCombatAudio);
+ skipped.land();skipped.advance();skipped.cancel();settled();
+ finishDecode();await flush();
  assert.equal(starts.length,1);
+ const completed=begin();completed.land();
  playEffect('lethal');await flush();
  assert.deepEqual(starts.slice(1).map(s=>[s.at,s.playbackRate.value]),[[0,.81],[.16,.61]]);
  assert.deepEqual(ramps.slice(-2),[.46,1]);
- cancelCombatAudio();
+ completed.advance();completed.cancel();
+ assert.deepEqual(starts.map(s=>s.stopped),[false,false,false]);
+ begin().cancel();
  assert.deepEqual(starts.map(s=>s.stopped),[false,true,true]);
  playEffect('strike');setAudioSettings({muted:true});playEffect('brace');setAudioSettings({muted:false,sfx:0});playEffect('critical');
  setAudioSettings({sfx:1,master:0});playEffect('evade');setAudioSettings({master:1});await flush();
