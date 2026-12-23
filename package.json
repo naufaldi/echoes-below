@@ -16,6 +16,7 @@
     "test": "tsx --test tests/backend*.test.ts",
     "typecheck:client": "tsc -p tsconfig.json --noEmit",
     "typecheck:hosted": "tsc -p tsconfig.hosted.json --noEmit",
+    "audit:scenes": "tsx scripts/scene-audit/run.ts",
     "rogue:prepare": "node scripts/elf-rogue-preview.mjs prepare",
     "rogue:clean": "node scripts/elf-rogue-preview.mjs clean"
   },
