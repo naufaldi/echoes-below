@@ -1,12 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
-import {applyAction,createSave,legalActions,publicSave,type Save} from '../server/game.js';
-import {previewSave} from '../server/dev-preview.js';
-import {EXPEDITION} from '../shared/campaign.js';
-import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
-const high=(n:number)=>n,low=()=>1;
-function normalized(s:Save){const ids=new Map<string,string>();return JSON.stringify({save:publicSave(s),actions:legalActions(s)}).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi,id=>{if(!ids.has(id))ids.set(id,`uuid-${ids.size}`);return ids.get(id)!;}).replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z/g,'<time>');}
+import {goldenCases} from './support/golden-routes.js';
 const expected:Record<string,string[]>={
 "echo/tracksPass":["baf6b6d131d82b249f1a0812b1202d6770b1db73ae9d37bbf7b9634571302cb2","ae8d77846379b714509f32fef94b86e3bb11533f400033864ae75e731b4fb42e"],
 "echo/tracksFail":["baf6b6d131d82b249f1a0812b1202d6770b1db73ae9d37bbf7b9634571302cb2","550a47ad49d1e54cd175077b2d3f6e139b8d9dc29fdc777e86ce94456e47f391"],
@@ -216,27 +210,4 @@ const expected:Record<string,string[]>={
 "curated/depth-8/1":["134d5615ad0dd169505c7504df768371ebc60f33f12b1dd1a80474e246fc757d","5b010bae3ba6a132953c96f5564bd1bbdb99fe700d8cc092c3217a4d82e7b6d5"],
 "tactical/fight":["bd3c35ee414a9d9efe1f43784d804f46d37ee1171877a432c8b516da70236151","890e2924a0b8e6bec41c6087cc97df7afd3254c260f77007df9071762ad9c1be","bb553f34f0dbf7dc2fb86ac90085d23341a10d5c46012ec7b9ffd314e38cc6f6","24082056689b724b1de1615ca45f065dad82f4a8190908bf3f49ea45d48d7d52","8b7197068b30e51ee2e400b6843627a015a85ca4ef839b929aeeb113565aa08e","53e22082a6b614e48339a84d127d926df1eef26ad3fbb5027ca26b21db3a6c8f","a6cc3742f01135782bbace31c261f19cecca46778f70587b4d064e80eafd62a5","0e4483ccf496a14859031418569f599c87bb98872181b5e500293b1668e2cd9e","6e5bf622c0f16c10a9d02d25a5f812ed3e55f053c460be92f1d210580b9fa346","4ae1363cee83715e25c9ac82308e4394201df963414fdc1834108c2554385bda","25a0f6d52a46afab96114bebf85ccdc853004a484ffb13decd40d00f75d0214f","9559afc33ca97e2a6f6cd4f427a47b09c405b10c532118e101fb6c9b7d3d84b2","a75035d5613d529d795123916e5f315af55ca929f99a1e2968465b3e4b219b15","9aff369ef18838158290b963672a11d74bbcba0aed89e2e4e536ca5252d644ab","d8d8690c2518013b95dec9c1c8058aee2934d8fa02a67109e6e8442d53d0a946","741ac8cb28fb3d9f13ede60c94c4bee141580e2040b1ea013fcf50c623033abc","94e257012e3d3cd5a3b2c7d36b8b9f45d5d0158bcadf2525a1f399402004b7db","626088bfb94be57a6491d583e2e1fb93d216b53d0a7c2dc118ce00ff0bb029e7","db84ceeeb0ba51d33e48bce6d75c2de72304f157a71bd7abbd4ef095b0eb7131","aba629a5343f164dd940a4193c3b1cfb6c0d3989506a671f2de140e5b9534fe1","b2a31d3f54e1671215b09ce75f9b79c16b626086f3d9fd5b74ffac8ca39e352d","2ed24c6ce4cfe996a7c9637f04501df007fcd0da80c0511312dc35ffe60cb1ed","e1f55dd9f0b8df6b3768784d9c7bab31d1516a74100dc4569716612d2a6001d2","659bd07ed10611292c4b7a60e105a753b9328fe0a9fce09646c8bd250aeafbe1","2a3d53114219ee95607b53b5cfba988401c9a7cf95b3b4760c9f98d295b9e8a7","62e88acd5a1320afb29adb82563de633ebed278ce8aa1e93a6b53c41ddbf6e05","bb95b151f24f731ca2fa3f53b31f14379bf7d1937dc6ca18ac1da86f6d05975a","264240ea15be55be058b0a98746a2d8e1ab24d98b9453a932c4f6e52c1676bbe","895c92511f4d435c151cfd92bc19f4f8ef4236099610c92b16557247f3c49b9d","e4c149bea6e2c20ca6f8a0d967283e38c66a55db4284002d1a04df544d70ece5","9b53c9489cfdb22afeaff1bee75052717e75e054adf521441e280472bf56ab34","6e44efd39c7a56ca3856ec9f479afa67b4159a39f83ee00f30b4fca2137f83ee","ef6f00390820be7af754ac892e092b79021e4e4c9e383951ac6d7951156298a3"]
 };
-function route(name:string,s:Save,run:(act:(id:string,dice?:typeof high)=>void,state:()=>Save)=>void){const hashes:string[]=[];const snapshot=(step:string)=>{const json=normalized(s),digest=createHash('sha256').update(json).digest('hex');if(process.env.GOLDEN_DUMP&&digest!==expected[name]?.[hashes.length])console.error(name,step,json);hashes.push(digest);};snapshot('initial');run((id,dice=high)=>{assert.ok(legalActions(s).some(a=>a.id===id),`${name}: ${s.sceneId}/${s.turn?.actorId}: ${id}`);s=applyAction(s,id,dice);snapshot(id);},()=>s);assert.deepEqual(hashes,expected[name],name);}
-const opening=['enter','ledge','offer','prison','unlock','ledger','bell'];
-const scripts:Record<string,(string|[string,typeof high])[]>={
- tracksPass:['tracks:hero'],tracksFail:[['tracks:hero',low]],
- disarmPass:['enter','inspect:hero','disarm:mira','quick'],disarmFail:['enter','inspect:hero',['disarm:mira',low],'quick'],
- cautious:['enter','cautious','cautious'],cautiousFail:['enter',['cautious',low]],quick:['enter','quick'],ledge:['enter','ledge'],
- offer:['enter','ledge','offer'],persuade:['tracks:hero','enter','ledge','persuade','prison'],persuadeFail:['tracks:hero','enter','ledge',['persuade',low]],
- distract:['enter','ledge','distract','prison'],distractFail:['enter','ledge',['distract',low]],guards:['enter','ledge','fight'],
- unlock:['enter','ledge','offer','prison','unlock','ledger'],pick:['enter','ledge','distract','prison','pick','ledger'],pickFail:['enter','ledge','distract','prison',['pick',low],'force','ledger'],force:['enter','ledge','offer','prison','force','ledger'],
- secure:[...opening,'negotiate','secure'],entrust:[...opening,'negotiate','entrust'],negotiateFail:[...opening,['negotiate',low]],vark:[...opening,'fight'],maintenance:['enter','chain:hero','ledge','offer','prison','unlock','bell','maintenance'],
-};
-for(const rules of ['echo','curated'] as const){
- const make=()=>createSave({name:'Golden',classId:'adept',backgroundId:'envoy',appearanceId:'moon',rulesVersion:rules==='curated'?CURATED_RULES_VERSION:'echo-v1'});
- for(const [name,steps] of Object.entries(scripts))test(`golden ${rules} ${name}`,()=>route(`${rules}/${name}`,make(),act=>{for(const step of steps)typeof step==='string'?act(step):act(...step);}));
- for(const room of EXPEDITION)for(const choice of [0,1] as const)test(`golden ${rules} ${room.id} choice ${choice}`,()=>route(`${rules}/${room.id}/${choice}`,previewSave(room.id,rules,choice),act=>{act(`exp_choice:${choice}`);}));
-}
-test('golden tactical fight: hero movement, Help, spell and companion auto',()=>{
- let s=createSave({name:'Golden',classId:'adept',backgroundId:'envoy',appearanceId:'moon',rulesVersion:CURATED_RULES_VERSION});for(const id of ['enter','ledge','fight'])s=applyAction(s,id,high);
- s.turn!.actorId='hero';s.turnIndex=s.turn!.order.indexOf('hero');s.tactical!.cells.hero=[3,5];for(const c of Object.values(s.tactical!.actors))c.hp=c.maxHp=100;
- route('tactical/fight',s,(act,state)=>{act('tactical:move:4,5');act('tactical:help:guard-1');act('tactical:end');let spells=0,autos=0;
-  for(let i=0;i<240&&state().mode==='combat';i++){const current=state(),options=legalActions(current);if(current.turn!.actorId!=='hero'){act('tactical:auto',current.party.some(a=>a.id===current.turn!.actorId)?high:low);autos++;continue;}const spell=options.find(a=>a.id.startsWith('tactical:missile:'));const next=spell??options.find(a=>a.kind==='attack')??options.find(a=>a.id==='tactical:end');assert.ok(next);act(next.id);if(spell)spells++;}
-  assert.equal(state().mode,'explore');assert.ok(spells>0);assert.ok(autos>0);
- });
-});
+for(const c of goldenCases)test(c.title,()=>{const hashes=c.replay((snapshot,index)=>{if(process.env.GOLDEN_DUMP&&snapshot.hash!==expected[c.name]?.[index])console.error(c.name,snapshot.step,snapshot.json);}).map(s=>s.hash);assert.deepEqual(hashes,expected[c.name],c.name);});

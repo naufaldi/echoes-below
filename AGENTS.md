@@ -17,6 +17,7 @@
 ## Rules
 - Player-facing story text follows the copy guide in ROADMAP §6. Never show system wording such as engine, presentation, saved or AI charge.
 - Odds and hints shown to the player use public data only (modifier, DC). Private clues and outcomes stay on the server.
+- When golden route hashes drift, review them with `scripts/golden-review.ts` as described in [docs/GOLDEN_ROUTES.md](docs/GOLDEN_ROUTES.md). Never accept new hashes without its report.
 - Chapter rooms follow [client/rooms/README.md](client/rooms/README.md). Each chapter edits only its own file and its own kit folder.
 - Assets:
   - Environment models, characters, creatures and props must be CC0 except for the two project approvals below. The Quaternius Asset License is allowed only under `assets/quaternius/` for the Bestiary creature.
