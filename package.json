@@ -13,7 +13,7 @@
     "start": "tsx --env-file-if-exists=.env server/index.ts",
     "build": "node scripts/elf-rogue-preview.mjs guard && node scripts/generate-campaign-map.mjs && node scripts/generate-credits.mjs && vite build && node scripts/verify-asset-bundle.mjs && node scripts/build-worker.mjs",
     "typecheck:server": "tsc -p tsconfig.server.json --noEmit",
-    "test": "tsx --test tests/backend*.test.ts",
+    "test": "tsx --import ./tests/support/compile-cache.mjs --test tests/backend*.test.ts",
     "typecheck:client": "tsc -p tsconfig.json --noEmit",
     "typecheck:hosted": "tsc -p tsconfig.hosted.json --noEmit",
     "typecheck:incremental": "node scripts/typecheck-incremental.ts",
