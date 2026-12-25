@@ -3,7 +3,7 @@ import {Dialog} from './Modal';
 import {confirmationFor,decisionNote,confirmationCopy} from './confirmation';
 import GameButton from './GameButton';
 import {oddsFor,checkBreakdown} from '../shared/odds';
-import {OddsBand} from './ActionPanel';
+import {Note} from './ActionPanel';
 import type {ActionOption,PublicSave,Preview} from '../shared/types';
 
 export default function ConfirmCard({pending,save,busy,instantConfirm,lock,confirmFrom,setPending,setPreview,reconsider,confirm}:{pending:ActionOption|null;save:PublicSave|null;busy:string;instantConfirm:boolean;lock:RefObject<boolean>;confirmFrom:RefObject<HTMLElement|null>;setPending:(action:ActionOption|null)=>void;setPreview:(preview:Preview|null)=>void;reconsider:()=>void;confirm:()=>void}){
@@ -25,7 +25,7 @@ export default function ConfirmCard({pending,save,busy,instantConfirm,lock,confi
  const decision=decisionNote(pending);
  const rescue=save?.journey?.location==='belfry'&&pending.id.startsWith('chime:ask:');
  const part=rescue?(pending.id.endsWith(':mira')?'Mira will look for a safe foothold near Kes. ':'Oren will anchor the rope for Kes. '):'';
- const body=<><h2 id="confirm-title">{pending.label}</h2>{copy.text&&<p>{part}{copy.text}</p>}
+ const body=<><h2 id="confirm-title">{pending.label}</h2>{copy.text&&<p>{part}{copy.text}</p>}{pending.dangerous&&!decision&&<Note action={pending}/>}
   {decision&&<div className="decision-note" id="decision-note">
    <svg aria-hidden="true" viewBox="0 0 28 30" fill="none" stroke="currentColor" strokeWidth="1.65" strokeLinecap="round" strokeLinejoin="round">
     <path d="M14 22v-4C14 11 5 14 5 6V4M1 8l4-4 4 4M14 18c0-7 9-4 9-12V4m-4 4 4-4 4 4"/><path d="m14 22 3 3-3 3-3-3z"/>
@@ -33,7 +33,7 @@ export default function ConfirmCard({pending,save,busy,instantConfirm,lock,confi
    <div><b>{decision.title}</b>{decision.lines.map((line,i)=><span key={i}>{line}</span>)}</div>
   </div>}
   {check&&<div className="check-preview"><div className="check-head"><span>{attack?<>Attack · <b>Defense {check.dc}</b></>:<>{check.attribute.charAt(0).toUpperCase()+check.attribute.slice(1)} check · <b>DC {check.dc}</b></>}</span>
-   {odds&&<OddsBand odds={odds} always/>}</div>{breakdown.length>0&&<div className="breakdown">{breakdown.join(' · ')}</div>}</div>}{note&&<small>{note}</small>}
+   {odds&&<span className="odds always confirm-odds">{odds.percent}% chance</span>}</div>{breakdown.length>0&&<div className="breakdown">{breakdown.join(' · ')}</div>}</div>}{note&&<small>{note}</small>}
   <div className="modal-actions">
    <GameButton onClick={reconsider} disabled={!!busy}>{decision?.back??(pending.kind==='quest'?'Keep quest':'Go back')}</GameButton>
    <GameButton className="primary" aria-describedby={decision?'decision-note':undefined} disabled={!!busy} onClick={()=>void confirm()} autoFocus>{busy?'Resolving…':check?'Roll':decision?.accept??(pending.kind==='quest'?'Leave aside':'Go on')}</GameButton>

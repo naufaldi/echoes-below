@@ -7,6 +7,7 @@ import './seventh-chime.css';
 import './book.css';
 import './table.css';
 import './cast.css';
+import './ledger.css';
 // The local asset audit is a developer page; keep it out of the game's startup bundle.
 const RogueCombatReview=lazy(()=>import('./RogueCombatReview'));
 const AssetReview=lazy(()=>import('./AssetReview'));
