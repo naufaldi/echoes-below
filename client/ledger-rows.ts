@@ -4,10 +4,12 @@ import {decisionNote,splitCloses} from './confirmation.js';
 import type {ActionRow} from './action-focus.js';
 
 /** The ledger's right-hand column (NAU-1214): the exact public chance and what it is made of, or "No roll". Public numbers only: the modifier and the DC. */
-export type OddsCell={roll:false}|{roll:true;percent:number|null;lines:string[]};
+export type OddsCell={roll:false}|{roll:true;percent:number|null;lines:string[]}|null;
+/** Kinds the engine resolves with dice even when the option carries no check: Sacred Flame (the foe saves), healing, spells and the death save. Their cell stays empty rather than claiming "No roll". */
+const DICE_KINDS=new Set(['attack','heal','spell','check']);
 const capital=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
-export function oddsCell(check:PublicCheck|undefined,who?:string):OddsCell{
- if(!check)return {roll:false};
+export function oddsCell(check:PublicCheck|undefined,who?:string,kind?:string):OddsCell{
+ if(!check)return kind!==undefined&&DICE_KINDS.has(kind)?null:{roll:false};
  const odds=oddsFor(check),attack=check.attribute==='attack';
  const skill=attack?(check.modifier===undefined?'':'Attack '+signed(check.modifier)):capital(check.attribute)+(check.modifier===undefined?'':' '+signed(check.modifier));
  const edge=check.advantage&&!check.disadvantage?'Advantage':check.disadvantage&&!check.advantage?'Disadvantage':'';

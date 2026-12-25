@@ -22,8 +22,9 @@ const Warn=()=><svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path
 const Star=()=><svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="m8 1.8 1.9 4 4.3.5-3.2 3 .9 4.3L8 11.4l-3.9 2.2.9-4.3-3.2-3 4.3-.5z" fill="currentColor"/></svg>;
 const Fork=()=><svg className="ico" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2v5c0 2 1.5 3 4 3h4M9.5 7.5 12 10l-2.5 2.5" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 /** NAU-1214 Ledger: the right-hand odds column, the exact public chance or "No roll". */
-function Odds({check,who}:{check?:PublicCheck;who?:string}){
- const cell=oddsCell(check,who);
+function Odds({check,who,kind}:{check?:PublicCheck;who?:string;kind?:string}){
+ const cell=oddsCell(check,who,kind);
+ if(!cell)return null;
  if(!cell.roll)return <span className="ledger-odds none">No roll</span>;
  return <span className="ledger-odds" title={check?checkBreakdown(check).join(' · '):undefined}>{cell.percent!==null&&<b>{cell.percent}%</b>}{cell.lines.map(l=><small key={l}>{l}</small>)}</span>;
 }
@@ -54,14 +55,14 @@ export default function ActionPanel({save,selected,onSelect,busy,pendingId,keysE
  const choose=(a:ActionOption)=>(e:MouseEvent<HTMLElement>)=>onChoose(a,e.currentTarget,e.detail===0);
  const render=(r:ActionRow)=>{const key=++n,shortcut=key<=9?String(key):undefined;
   if(r.kind==='single'){const a=r.action,held=waitsForPage(a,{reply:reading,arrival}),note=rowNote(a),desc=rowDescription(a),who=a.actorId&&a.actorId!=='hero'?save.party.find(m=>m.id===a.actorId)?.name:undefined;
-   return <button key={a.id} data-key={key} data-letter={a.id==='chime:mail:open'||undefined} data-guest={a.id==='chime:meet:open'||undefined} aria-keyshortcuts={shortcut} className={'action ledger-row'+(note?.risky?' dangerous':note?' branch':'')+(pendingId===a.id?' chosen':'')+(held?' waiting':'')} disabled={busy||held} onClick={choose(a)}><span className="action-main"><strong>{a.label}</strong>{held?<small className="read-on">{arrival?'Read on to choose':'Read on to answer'}</small>:<>{desc&&<span className="ledger-desc">{desc}</span>}<Note action={a}/></>}</span><Odds check={a.check} who={who}/></button>;}
+   return <button key={a.id} data-key={key} data-letter={a.id==='chime:mail:open'||undefined} data-guest={a.id==='chime:meet:open'||undefined} aria-keyshortcuts={shortcut} className={'action ledger-row'+(note?.risky?' dangerous':note?' branch':'')+(pendingId===a.id?' chosen':'')+(held?' waiting':'')} disabled={busy||held} onClick={choose(a)}><span className="action-main"><strong>{a.label}</strong>{held?<small className="read-on">{arrival?'Read on to choose':'Read on to answer'}</small>:<>{desc&&<span className="ledger-desc">{desc}</span>}<Note action={a}/></>}</span><Odds check={a.check} who={who} kind={a.kind}/></button>;}
   const choices=rowChoices(r),focusId=bestChoice(r,save.party)?.action.id??r.options[0]!.action.id;
   if(targetRow(r)){const check=r.check;
    return <section key={r.key} data-key={key} className="ledger-targets" role="group" aria-label={r.label}><h3 className="verb-label">{[r.label,...(check?checkBreakdown(check):[])].join(' · ')}</h3>{choices.map(c=>{const foe=save.enemies.find(e=>e.id===c.action.targetId),dc=c.action.check?.dc;
     return <button key={c.id} data-option={c.action.id} aria-keyshortcuts={c.action.id===focusId?shortcut:undefined} className={'action ledger-target'+(c.best?' best':'')+(pendingId===c.action.id?' chosen':'')+(c.action.dangerous?' dangerous':'')} disabled={busy||arrival} onClick={choose(c.action)}>
      <span className="ledger-face" aria-hidden="true">{foe?<PortraitImage subject={foe} fallback={c.name.charAt(0)}/>:c.name.charAt(0)}</span>
      <span className="action-main"><strong>{c.name}{c.best&&<BestBadge/>}</strong><small>{[dc!==undefined?'Defense '+dc:'',foe?healthWord(foe):''].filter(Boolean).join(' · ')}</small><Note action={c.action}/></span>
-     {c.percent!==null?<span className="ledger-odds"><b>{c.percent}%</b></span>:<Odds check={c.action.check}/>}</button>;})}</section>;}
+     {c.percent!==null?<span className="ledger-odds"><b>{c.percent}%</b></span>:<Odds check={c.action.check} kind={c.action.kind}/>}</button>;})}</section>;}
   const check=r.check;
   return <div key={r.key} data-key={key} className={'action member-action ledger-row'+(arrival?' waiting':'')} role="group" aria-label={r.label}><span className="action-main"><strong>{r.label}</strong>{check&&<small className="ledger-check">{checkName(check)}{edge(check)}{r.options.every(o=>save.party.some(m=>m.id===o.id))?' · one try each':''}</small>}<span className="member-choices">{choices.map(c=><button key={c.id} data-option={c.action.id} aria-keyshortcuts={c.action.id===focusId?shortcut:undefined} className={(c.action.dangerous?'dangerous':'')+(pendingId===c.action.id?' chosen':'')+(c.best?' best':'')} disabled={busy||arrival} onClick={choose(c.action)} aria-label={c.action.label+(c.percent!==null?`, ${c.percent}% chance`:'')+(c.best?', best odds':'')+noteText(c.action)}>{c.action.dangerous&&<Warn/>}{c.name}{c.percent!==null&&<b className="chip-odds">{c.percent}%</b>}{c.best&&<BestBadge/>}</button>)}</span></span></div>;};
  const combat=save.mode==='combat',actor=[...save.party,...save.enemies].find(a=>a.id===save.turn?.actorId);

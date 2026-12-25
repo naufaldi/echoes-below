@@ -178,3 +178,7 @@
  .app:not(.title-mode) .initiative-strip span{background:var(--l-panel);border-color:var(--l-hair)}
 }
 .chime-odds .odds.always{text-transform:none}
+.app:not(.title-mode) .party-card{position:relative}
+.app:not(.title-mode) .party-card.active::after{content:"✓"/"";position:absolute;top:6px;right:9px;font:700 13px/1 var(--font-ui);color:var(--l-focus)}
+.app:not(.title-mode) .actions-panel :is(.ledger-row,.ledger-target).chosen .action-main>strong::after,.app:not(.title-mode) .actions-panel .member-choices button.chosen::before{content:"✓"/"";margin-left:8px;font:700 .9em/1 var(--font-ui);color:var(--l-act)}
+.app:not(.title-mode) .actions-panel .member-choices button.chosen::before{margin:0}

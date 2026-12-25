@@ -1,4 +1,4 @@
-import {useEffect,useId,useMemo,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useId,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import type {Dialogue,PublicSave} from '../shared/types';
 import {ReadControl,useReadingVoice} from './ReadingVoice';
 import type {BarkEvent} from '../shared/companion-barks';
@@ -118,6 +118,7 @@ function StoryPages({storyId,save,heardIntro,dialogue,reduced,autoAdvance,active
   const t=setTimeout(()=>keys.current.advance(),pause);return()=>clearTimeout(t);
  },[player.hold,autoAdvance,active,done,more,current.key,pause]);
  const speaker=current.voice==='character'&&current.speakerId?{id:current.speakerId,name:current.name??current.speakerId}:null;
+ useEffect(()=>{if(combat)return;shownPage.set({name:speaker?.name??null,text:current.text});return()=>shownPage.set(null);},[combat,speaker?.name,current.text]);
  const journal=<button className="story-link" onClick={onBacklog} aria-keyshortcuts="J" title="Read everything so far (J)">Journal <kbd>J</kbd></button>;
  if(combat){
   const events=combatLines(save,3);
@@ -145,9 +146,12 @@ function StoryPages({storyId,save,heardIntro,dialogue,reduced,autoAdvance,active
 }
 
 /** NAU-1214 Narrow windows: the choice sheet opens on the passage being answered, three lines with the rest a press away, so the prompt never vanishes while choosing. */
+type ShownPage={name:string|null;text:string}|null;
+/** The page the story box is showing right now, at the reader's text size, so the narrow sheet pins exactly that page and speaker. */
+const shownPage=(()=>{let value:ShownPage=null;const subs=new Set<()=>void>();return {get:()=>value,set:(v:ShownPage)=>{value=v;subs.forEach(f=>f());},subscribe:(f:()=>void)=>{subs.add(f);return()=>{subs.delete(f);};}};})();
 export function PinnedPassage({save}:{save:PublicSave}){
- const [open,setOpen]=useState(false),id=useId();
- const line=useMemo(()=>{if(save.mode==='combat'){const last=combatLines(save,1).at(-1);return last?{name:null,text:last.text}:null;}const page=storyPages(save).at(-1);return page?{name:page.voice==='character'?page.name:null,text:page.text}:null;},[save]);
+ const [open,setOpen]=useState(false),id=useId(),shown=useSyncExternalStore(shownPage.subscribe,shownPage.get);
+ const line=useMemo(()=>{if(save.mode==='combat'){const last=combatLines(save,1).at(-1);return last?{name:null,text:last.text}:null;}if(shown)return shown;const page=storyPages(save).at(-1);return page?{name:page.voice==='character'?page.name:null,text:page.text}:null;},[save,shown]);
  if(!line?.text)return null;
  return <div className={'ledger-pin'+(open?' open':'')}><p id={id} className="ledger-pin-text">{line.name&&<b>{line.name}: </b>}{line.text}</p><button type="button" aria-expanded={open} aria-controls={id} onClick={()=>setOpen(!open)}>{open?'Show less':'Read the whole passage'}</button></div>;
 }

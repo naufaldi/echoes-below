@@ -33,6 +33,15 @@ test('the odds column prints the exact public chance and its parts, or No roll',
  assert.deepEqual(oddsCell(single(rows,'fight').check),{roll:false});
  assert.deepEqual(oddsCell({dc:12,attribute:'insight'}),{roll:true,percent:null,lines:['Insight','DC 12']},'an option without a modifier shows its DC only');
 });
+test('options the engine resolves with dice but no public check never claim No roll',()=>{
+ /** Shapes as server/tactical.ts and server/exploration-healing.ts publish them: a party cleric's Sacred Flame carries no check because the foe makes the save, and healing rolls its dice. */
+ const flame:ActionOption={id:'tactical:attack:vark',label:'Sacred Flame · Commander Vark',description:'Sacred Flame · Commander Vark',kind:'attack',actorId:'oren',targetId:'vark'};
+ const heal:ActionOption={id:'recover:cure:oren:hero',label:'Cure Wounds',description:'Restore health.',kind:'heal',actorId:'oren',targetId:'hero'};
+ assert.equal(oddsCell(flame.check,undefined,flame.kind),null);
+ assert.equal(oddsCell(heal.check,undefined,heal.kind),null);
+ assert.deepEqual(oddsCell(undefined,undefined,'guard'),{roll:false},'a deterministic option still reads No roll');
+ assert.deepEqual(oddsCell(undefined,undefined,'turn'),{roll:false});
+});
 test('risk reads Risky with the disclosed consequence; quiet choices carry no warning',()=>{
  const rows=panelRows(bell(),'').ordered;
  assert.deepEqual(rowNote(single(rows,'fight')),{risky:true,text:'You won’t be able to negotiate with Vark for the seal.'});
