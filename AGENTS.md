@@ -30,6 +30,13 @@
 - Stop only processes you started, by PID. Never `pkill` or `killall` by pattern, because other agents' servers may be running.
 - Work happens on a branch with a PR. Merge only with the owner's approval.
 
+## Gameplay screenshots
+- `npm run build`, then `npm run capture`. It seeds saves locally with fixed dice (no AI, credentials or production), serves the built client on a free loopback port and writes PNGs plus `report.json` to `artifacts/capture/`.
+- Options: `--scenes cookfire,orchard` (any scene-audit id), `--sizes 1280x800,390x844` (the default), `--reduced` for reduced motion (normal motion is the default), `--renderer swiftshader|llvmpipe`, `--browser` or `CHROME_PATH`. It uses an installed Chromium and never downloads one.
+- A shot counts only when the asked scene's heading is up, the cast has settled and the canvas is not blank. Anything else is a FAIL line and a non-zero exit.
+- On a small Linux machine with Mesa, pass `--renderer llvmpipe`. Measured on 6 shots: about 105 s instead of 280–320 s with SwiftShader, with matching images. `report.json` names the renderer that drew each shot.
+- Run one capture at a time and no other browser or dev server beside it. Each shot gets a fresh browser, because a reused tab grew to about 2 GiB over 6 scenes. Ctrl-C stops only what the run started; rerun with `--scenes` for the rest.
+
 ## 3D asset production and storage
 - Always use Tripo to generate new 3D assets for this project. Use Tripo Studio for visual inspection and production evidence; use the Tripo plugin/CLI when appropriate. Do not substitute another 3D generator without the owner's explicit instruction.
 - Reference images may be generated separately, then supplied to Tripo. Blender may clean up, adjust UVs, attach equipment, prepare animations, and export the Tripo-generated asset.
