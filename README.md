@@ -30,6 +30,26 @@ Use Node.js 24+ with npm. For the production bundle run `npm run build`, then `n
 
 The production build emits `dist/client`, `dist/server/index.js`, and Sites metadata. Hosted runtime uses D1 and owner-scoped saves; generated migrations are in `drizzle/`. Reuse `.openai/hosting.json` and the existing Site registration. Do not initialize another Site or commit personal artifacts/secrets.
 
+### Code-only checkout
+
+This is optional. For work that does not touch the production archives (code, story, tests or the bundled `public/` assets), a new clone can skip `output/`. That folder holds about 1.4 GB of Tripo exports, Blender sources and evidence. No test, build or asset gate reads it.
+
+```sh
+git clone --depth 1 --branch main --filter=blob:none --no-checkout https://github.com/naufaldi/echoes-below.git echoes-below
+cd echoes-below
+git sparse-checkout set --no-cone '/*' '!/output/'
+git checkout main
+```
+
+Measured at 0144c0a2 on a 1 vCPU, 4 GB Linux machine (two runs each), this downloaded 271 MB instead of 1,385 MB, used 599 MB of disk instead of 2,995 MB, and finished in 41–47 s instead of 2:41–2:44. Every other file is present, so `npm ci`, the tests, the typechecks and `npm run build` work as usual.
+
+The archives stay tracked. Git reports them as skipped, not deleted, so `git status` stays clean and a commit cannot remove them.
+
+- Restore one archive folder when an asset task needs it, for example `git sparse-checkout add '/output/characters/elf-rogue-v1/'` before `npm run rogue:prepare`. Only that folder is downloaded.
+- Restore everything with `git sparse-checkout disable`. This downloads about the same as a full clone, so use a full clone for asset production work.
+- The server must support partial clone (GitHub does). Checking out or diffing an archive downloads it on demand and needs network access. `--depth 1` carries no history; run `git fetch --unshallow` when you need it.
+- Use this only for new clones. Do not convert an existing checkout. The private play and sound packs under `output/playtest-v1/` and `output/audio/` are not in Git and are unaffected.
+
 ## Design and credits
 
 [PRD](docs/PRD.md), [story bible](docs/STORY_BIBLE.md), [RFC](docs/RFC.md), [goal prompt](docs/GOAL_PROMPT.md), [asset audit](docs/ASSETS.md).
