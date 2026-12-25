@@ -7,13 +7,17 @@ const root=resolve(dirname(fileURLToPath(import.meta.url)),'..');
 const source=resolve(root,'public'),built=resolve(root,process.argv[2]??'dist/client');
 const files=directory=>readdirSync(directory).flatMap(name=>{const path=resolve(directory,name);return statSync(path).isDirectory()?files(path):[path];});
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex');
-const verified=new Set();
+const verified=new Set(),digests=new Map();
 function verifyCopy(path){
  const name=relative(source,path).split(sep).join('/');if(name.startsWith('..'))throw Error(`Asset escapes public directory: ${name}`);
  if(!existsSync(path))throw Error(`Missing source dependency: ${name}`);
  const destination=resolve(built,name);if(!existsSync(destination))throw Error(`Missing bundled dependency: ${name}`);
- const bytes=readFileSync(path);if(digest(bytes)!==digest(readFileSync(destination)))throw Error(`Bundled bytes differ: ${name}`);
+ const bytes=readFileSync(path);if(!bytes.equals(readFileSync(destination)))throw Error(`Bundled bytes differ: ${name}`);
  verified.add(name);return bytes;
+}
+function copyDigest(path,bytes){
+ const name=relative(source,path).split(sep).join('/');if(!verified.has(name))throw Error(`Digest requested before bundling check: ${name}`);
+ if(!digests.has(name))digests.set(name,digest(bytes));return digests.get(name);
 }
 function dependency(model,uri){
  if(uri.startsWith('data:')){const comma=uri.indexOf(',');if(comma<0)throw Error('Malformed data URI');return Buffer.from(uri.slice(comma+1),uri.slice(0,comma).endsWith(';base64')?'base64':'utf8');}
@@ -80,7 +84,7 @@ for(const entry of portraitEntries.values()){
  verifyCopy(resolve(source,'assets/portraits',entry.file));
 }
 if(portraitManifest)verifyCopy(resolve(source,'assets/portraits/manifest.json'));
-const release=verifyGameMedia(source,built,verifyCopy);
+const release=verifyGameMedia(source,built,verifyCopy,copyDigest);
 const models=files(resolve(source,'assets')).filter(p=>['.glb','.gltf'].includes(extname(p)));
 const report=[];
 for(const model of models){
@@ -93,7 +97,7 @@ for(const model of models){
  const buffers=(document.buffers??[]).map(buffer=>{const data=buffer.uri?dependency(model,buffer.uri):binary;if(!data||data.length<buffer.byteLength)throw Error(`Missing/truncated buffer: ${model}`);return data;});
  for(const view of document.bufferViews??[]){if(!buffers[view.buffer]||(view.byteOffset??0)+view.byteLength>buffers[view.buffer].length)throw Error(`Out-of-range buffer view: ${model}`);}
  for(const image of document.images??[]){if(image.uri){if(!dependency(model,image.uri).length)throw Error(`Empty image: ${model}`);}else if(!document.bufferViews?.[image.bufferView])throw Error(`Missing embedded image: ${model}`);}
- report.push({path:relative(source,model),bytes:bytes.length,sha256:digest(bytes),meshes:document.meshes?.length??0,skins:document.skins?.length??0,animations:document.animations?.length??0,images:document.images?.length??0});
+ report.push({path:relative(source,model),bytes:bytes.length,sha256:copyDigest(model,bytes),meshes:document.meshes?.length??0,skins:document.skins?.length??0,animations:document.animations?.length??0,images:document.images?.length??0});
 }
 // Model manifest gate (#91): every other file under assets/ (models, glTF buffers, textures) is listed in the manifest.json beside it, with the environment-kit fields, a matching hash and a licence allowed for its folder.
 // env/, audio/, illustrations/ and portraits/ have their own gates above; Vite's hashed chunks sit loose in assets/, so a loose file is checked only when it comes from public/assets/. Licence texts and audit notes are paperwork, the same set the credits test skips. Runs after the glTF checks, so a missing or changed model keeps its bundling error.
@@ -114,7 +118,7 @@ for(const [folder,entries] of modelManifests){
   modelLicence(folder,entry.licence,entry.file);for(const part of entry.includes??[])modelLicence(folder,part.licence,`${entry.file} (${part.work})`);
   const path=resolve(assetsRoot,folder,entry.file);if(!path.startsWith(resolve(assetsRoot,folder)+sep))throw Error(`Model manifest entry escapes its folder: assets/${folder}/${entry.file}`);
   if(!existsSync(path))throw Error(`Model manifest entry has no file: assets/${folder}/${entry.file}`);
-  if(digest(readFileSync(path))!==entry.sha256)throw Error(`Model hash differs from manifest: assets/${folder}/${entry.file}`);
+  if((digests.get(relative(built,path).split(sep).join('/'))??digest(readFileSync(path)))!==entry.sha256)throw Error(`Model hash differs from manifest: assets/${folder}/${entry.file}`);
   verifyCopy(resolve(source,'assets',folder,entry.file));
  }
  verifyCopy(resolve(source,'assets',folder,'manifest.json'));

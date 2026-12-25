@@ -12,7 +12,7 @@ const approvals={
 };
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const MiB=1024*1024;
-export function verifyGameMedia(source,built,verifyCopy){
+export function verifyGameMedia(source,built,verifyCopy,copyDigest=(path,bytes)=>sha(bytes)){
  const totals={actors:0,scenery:0,lines:0,effects:0};
  for(const [folder,{pin,licence,limit,count}] of Object.entries(approvals)){
   const dir=resolve(source,'assets',folder),target=resolve(built,'assets',folder);
@@ -31,12 +31,12 @@ export function verifyGameMedia(source,built,verifyCopy){
    const valid=models?/^[a-z0-9-]{1,80}\.glb$/:/^(?:[0-9a-f]{64}|fx-[a-z-]{1,32})\.mp3$/;
    if(!valid.test(file)||list.has(key))throw Error('Unexpected or duplicate release file: '+file);
    list.add(key);
-   const path=resolve(dir,file),bytes=verifyCopy(path);
-   if(bytes.length!==entry.bytes||sha(bytes)!==entry.sha256)throw Error('Release media hash differs: '+file);
+   const path=resolve(dir,file),bytes=verifyCopy(path),digest=copyDigest(path,bytes);
+   if(bytes.length!==entry.bytes||digest!==entry.sha256)throw Error('Release media hash differs: '+file);
    total+=bytes.length;
    if(models){
     if(entry.licence!==licence||!['actor','scenery'].includes(entry.role)||!/^([a-f0-9]{64})$/.test(entry.sourceSha256))throw Error('Unexpected model provenance: '+file);
-    const scenery=entry.role==='scenery',result=audit(path,{scenery});
+    const scenery=entry.role==='scenery',result=audit(path,{scenery,bytes,sha256:digest});
     if(result.mechanical!=='pass')throw Error('Release model '+file+': '+result.fail.join(', '));
     totals[scenery?'scenery':'actors']++;
    }else{
