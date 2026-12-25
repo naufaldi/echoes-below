@@ -1,5 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {dirname} from 'node:path';
 import {createElement,Suspense} from 'react';
 import {publicSave} from '../server/game.js';
 import {auditCases,HELPERS,registry,sceneSaves} from '../scripts/scene-audit/fixtures.js';
@@ -69,7 +71,9 @@ test('the stage reader finds drawn characters in a real scene tree, and notices 
  const g=globalThis as any,roots=new Set<{current:Fiber}>();
  // The same hook boot.ts installs, before React Three Fiber loads.
  g.IS_REACT_ACT_ENVIRONMENT=true;g.__REACT_DEVTOOLS_GLOBAL_HOOK__={supportsFiber:true,isDisabled:false,inject:()=>1,onCommitFiberRoot:(_:number,root:{current:Fiber})=>{roots.add(root);}};
- const {act,createRoot,extend}=await import('@react-three/fiber'),{Group}=await import('three');
+ const fiber=createRequire(import.meta.url),dist=dirname(fiber.resolve('@react-three/fiber'));
+ for(const id of Object.keys(fiber.cache))if(id.startsWith(dist))delete fiber.cache[id];
+ const {act,createRoot,extend}=fiber('@react-three/fiber') as typeof import('@react-three/fiber'),{Group}=await import('three');
  extend({Group});
  const canvas={style:{}},gl={domElement:canvas,shadowMap:{},xr:{addEventListener(){},removeEventListener(){}},render(){},setPixelRatio(){},setSize(){},dispose(){}};
  const root=createRoot(canvas as unknown as HTMLCanvasElement);
