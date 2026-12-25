@@ -143,7 +143,7 @@ export default function App(){
  /** TurnPlayback reports only the die; the frame's saved check says whether it landed on a natural 20 or 1 (#61). */
  function presentRoll(roll:WorldRoll|null,after:PublicSave){if(roll?.rolling)setNatural(null);const frame=roll&&!roll.rolling?after.presentation?.find(f=>f.log.id===roll.key):undefined,check=frame?.log.check,event=check&&check.natural===roll?.kept?naturalEvent(check):null;
   if(roll&&event){playNatural(event);setNatural({key:roll.key,event,name:[...after.party,...after.enemies].find(a=>a.id===check!.actorId)?.name??''});}setWorldRoll(roll&&event?{...roll,event}:roll);}
- function reconsider(){const from=confirmFrom.current;setPending(null);setPreview(null);if(from?.isConnected)from.focus();}
+ function reconsider(){const from=confirmFrom.current;setPending(null);setPreview(null);requestAnimationFrame(()=>{if(from?.isConnected&&!from.closest('[inert]'))from.focus({preventScroll:true});});}
  useGameTools(save,!!busy,choose);
  const playtest=usePlaytest({saveId:save?.id??null,sceneId:save?.scene.id??null,completed:save?.mode==='complete'&&save.scene.id==='depth-8',playing:!!save&&save.mode!=='complete'&&!settings,phase:busy&&!playback?'waiting':speaking||recording||transcribing||!!dialogue||!!save?.companionStoryId?'conversation':save?.mode==='combat'?'combat':'exploration'});
  const readingRole=useReadingRole();
