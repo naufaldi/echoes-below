@@ -27,7 +27,7 @@ test('completion preserves impact, skip discards decodes and abandonment stops c
   t.after(()=>{if(old)Object.defineProperty(globalThis,name,old);else Reflect.deleteProperty(globalThis,name);});
   Object.defineProperty(globalThis,name,{configurable:true,value});
  }
- const {playEffect,cancelCombatAudio,setAudioSettings}=await import('../client/audio.js');
+ const {playEffect,cancelCombatAudio,setAudioSettings}=await import(new URL('../client/audio.ts?combat-audio',import.meta.url).href) as typeof import('../client/audio.js');
  events.dispatchEvent(new Event('keydown'));
  playEffect('critical');playEffect('coin');await flush();
  const begin=()=>startBeat(100,settle=>settle(),()=>{},cancelCombatAudio);
