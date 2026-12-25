@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {useEffect,useId,useMemo,useRef,useState,useSyncExternalStore,type ReactNode} from 'react';
 import type {Dialogue,PublicSave} from '../shared/types';
 import {ReadControl,useReadingVoice} from './ReadingVoice';
 import type {BarkEvent} from '../shared/companion-barks';
@@ -118,9 +118,10 @@ function StoryPages({storyId,save,heardIntro,dialogue,reduced,autoAdvance,active
   const t=setTimeout(()=>keys.current.advance(),pause);return()=>clearTimeout(t);
  },[player.hold,autoAdvance,active,done,more,current.key,pause]);
  const speaker=current.voice==='character'&&current.speakerId?{id:current.speakerId,name:current.name??current.speakerId}:null;
+ useEffect(()=>{if(combat)return;shownPage.set({name:speaker?.name??null,text:current.text});return()=>shownPage.set(null);},[combat,speaker?.name,current.text]);
  const journal=<button className="story-link" onClick={onBacklog} aria-keyshortcuts="J" title="Read everything so far (J)">Journal <kbd>J</kbd></button>;
  if(combat){
-  const events=combatLines(save);
+  const events=combatLines(save,3);
   return <section ref={box} tabIndex={-1} className="narration-panel story-box combat" aria-label="Latest events"><div className="story-body" aria-live="polite">{events.length?<EventLines events={events}/>:<NarrativePassage text={save.scene.description} count={save.scene.description.length}/>}</div><div className="story-controls">{journal}</div>{bark&&barkShown&&<StoryBark bark={bark} cast={save}/>}</section>;
  }
  return <section ref={box} tabIndex={-1} className={'narration-panel story-box'+(boxed?' boxed':'')+(speaker?' speaking':'')} aria-label="Story">
@@ -131,7 +132,7 @@ function StoryPages({storyId,save,heardIntro,dialogue,reduced,autoAdvance,active
    <span className="story-tags">{current.tags.map((t,i)=><MechTag key={i} parts={t}/>)}</span>
    <span className="story-controls">
     <ReadControl player={player} small/>
-    {pages.length>1&&<span className="page-indicator" role="status" aria-label={`Page ${page+1} of ${pages.length}`}>{page+1} / {pages.length}</span>}
+    {pages.length>1&&<span className="page-indicator" role="status">Page {page+1} of {pages.length}</span>}
     {dialogue&&<button className="story-link" disabled={!voice.speaking&&!voice.ready} title={!voice.ready?'Choose an AI mode in Settings to hear voices':undefined} onClick={voice.onToggle}>{voice.speaking?'■ Stop':voice.ready?'▷ Listen':'Voice unavailable'}</button>}
     {narrate&&<button className="story-link dm-description" onClick={narrate} title="Ask the DM for a new description" aria-label="Let the DM narrate"><span>Let the </span>DM<span> narrate</span> ✧</button>}
     {holding&&!read&&<button className="story-link" onClick={skip} title="Turn to the last page" aria-keyshortcuts="Escape">Skip <kbd>Esc</kbd></button>}
@@ -142,4 +143,15 @@ function StoryPages({storyId,save,heardIntro,dialogue,reduced,autoAdvance,active
   </div>
   {bark&&barkShown&&<StoryBark bark={bark} cast={save}/>}
  </section>;
+}
+
+/** NAU-1214 Narrow windows: the choice sheet opens on the passage being answered, three lines with the rest a press away, so the prompt never vanishes while choosing. */
+type ShownPage={name:string|null;text:string}|null;
+/** The page the story box is showing right now, at the reader's text size, so the narrow sheet pins exactly that page and speaker. */
+const shownPage=(()=>{let value:ShownPage=null;const subs=new Set<()=>void>();return {get:()=>value,set:(v:ShownPage)=>{value=v;subs.forEach(f=>f());},subscribe:(f:()=>void)=>{subs.add(f);return()=>{subs.delete(f);};}};})();
+export function PinnedPassage({save}:{save:PublicSave}){
+ const [open,setOpen]=useState(false),id=useId(),shown=useSyncExternalStore(shownPage.subscribe,shownPage.get);
+ const line=useMemo(()=>{if(save.mode==='combat'){const last=combatLines(save,1).at(-1);return last?{name:null,text:last.text}:null;}if(shown)return shown;const page=storyPages(save).at(-1);return page?{name:page.voice==='character'?page.name:null,text:page.text}:null;},[save,shown]);
+ if(!line?.text)return null;
+ return <div className={'ledger-pin'+(open?' open':'')}><p id={id} className="ledger-pin-text">{line.name&&<b>{line.name}: </b>}{line.text}</p><button type="button" aria-expanded={open} aria-controls={id} onClick={()=>setOpen(!open)}>{open?'Show less':'Read the whole passage'}</button></div>;
 }

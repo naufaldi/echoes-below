@@ -10,8 +10,8 @@ export const SPEEDS:readonly TextSpeed[]=['slow','normal','fast','instant'],PAUS
 export const SPEED_CPS:Record<TextSpeed,number>={slow:25,normal:40,fast:70,instant:Infinity};
 /** How long auto-advance waits, as a share of the normal reading pause. */
 export const PAUSE_SCALE:Record<ReadingPause,number>={short:.6,normal:1,long:1.6};
-/** Story text and choices grow by this much; the HUD chrome keeps its size. */
-export const SIZE_SCALE:Record<TextSize,number>={normal:1,large:1.12,larger:1.25};
+/** Every reading surface grows by this much (NAU-1214: Normal, Larger, Largest); the HUD chrome keeps its size. reading.css mirrors it as --read-scale. */
+export const SIZE_SCALE:Record<TextSize,number>={normal:1,large:1.15,larger:1.3};
 
 const pick=<T extends string>(value:unknown,from:readonly T[],fallback:T)=>from.includes(value as T)?value as T:fallback;
 /** A stored value, falling back to the defaults field by field. Before #68 only auto-advance was kept, under its own key ("on"/"off"). */
@@ -33,7 +33,7 @@ export function loadReading(store:Store|null):ReadingSettings{
 }
 export function saveReading(store:Pick<Storage,'setItem'>|null,settings:ReadingSettings){try{store?.setItem(READING_KEY,JSON.stringify(settings));}catch{/* blocked storage: the choice lasts this visit */}}
 /** Share of the normal page each size holds: three lines in the narrowest box with a portrait (1100px), long words included (measured). */
-export const PAGE_SHARE:Record<TextSize,number>={normal:1,large:.89,larger:.75};
+export const PAGE_SHARE:Record<TextSize,number>={normal:1,large:.87,larger:.77};
 /** Characters a page holds at a text size: the 200 measured at normal, fewer as the letters grow. */
 export const pageBudget=(size:TextSize,base=200)=>Math.floor(base*PAGE_SHARE[size]);
 /** Auto-advance waits about 22 characters a second, never under 1.8s, scaled by the chosen pause. */

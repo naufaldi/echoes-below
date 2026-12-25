@@ -1,7 +1,7 @@
 import type {PublicSave} from '../shared/types';
 import {checkBreakdown,oddsFor,signed} from '../shared/odds';
 import {splitCloses} from './confirmation';
-import {OddsBand,type Choose} from './ActionPanel';
+import type {Choose} from './ActionPanel';
 import {HELPER_COPY,type ChoiceSlot} from './chime-choices';
 import GameButton from './GameButton';
 import {PortraitImage} from './Portrait';
@@ -23,7 +23,7 @@ export default function ChimeChoices({slots,party,busy,onChoose}:{slots:readonly
    return <GameButton key={a.id} className={'chime-choice'+(a.check?' roll':'')+(ally?' ask':'')+(a.id==='chime:pass'||a.id==='chime:mail:later'||a.id==='chime:meet:leave'?' pass':'')+(returning?' primary':'')} data-choice={a.id} disabled={busy} aria-keyshortcuts={String(i+1)} onClick={e=>onChoose(a,e.currentTarget,e.detail===0)}>
     <kbd aria-hidden="true">{i+1}</kbd>{ally&&<span className="guide-face"><PortraitImage subject={ally} fallback={ally.name[0]}/></span>}
     <span><strong>{a.label}</strong>
-     {a.check&&<span className="chime-odds" title={checkBreakdown(a.check).join(' · ')}>{a.check.attribute} {signed(a.check.modifier??0)} · DC {a.check.dc}{a.check.advantage?' · advantage':''}{odds&&<OddsBand odds={odds} always/>}</span>}
+     {a.check&&<span className="chime-odds" title={checkBreakdown(a.check).join(' · ')}>{a.check.attribute} {signed(a.check.modifier??0)} · DC {a.check.dc}{a.check.advantage?' · advantage':''}{odds&&<span className="odds always">{odds.percent}% chance</span>}</span>}
      {!returning&&<small>{copy.text}</small>}
     </span>
     {!ally&&<span aria-hidden="true" className="chime-chevron">›</span>}

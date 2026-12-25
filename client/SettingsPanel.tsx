@@ -17,11 +17,11 @@ import './settings.css';
 /** One choice from a few, as a row of pills: a native radio group, so arrow keys move within it and Tab visits it once. */
 function Choice<T extends string>({label,hint,value,options,disabled,onChange}:{label:string;hint?:string;value:T;options:readonly (readonly [T,string])[];disabled?:boolean;onChange:(v:T)=>void}){
  const id=useId();
- return <div className={'toggle choice-row'+(disabled?' off':'')}><span id={id}>{label}{hint&&<small>{hint}</small>}</span><div className="segmented" role="radiogroup" aria-labelledby={id}>{options.map(([v,text])=><label key={v}><input type="radio" name={id} value={v} checked={value===v} disabled={disabled} onChange={()=>onChange(v)}/><span>{text}</span></label>)}</div></div>;
+ return <div className={'toggle choice-row'+(disabled?' off':'')}><span id={id}>{label}{hint&&<small>{hint}</small>}</span><div className="segmented" role="radiogroup" aria-labelledby={id}>{options.map(([v,text])=><label key={v}><input type="radio" name={id} value={v} checked={value===v} disabled={disabled} onChange={()=>onChange(v)}/><span><svg className="tick" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.2 3L13 4.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"/></svg>{text}</span></label>)}</div></div>;
 }
 const SPEED_OPTIONS=[['slow','Slow'],['normal','Normal'],['fast','Fast'],['instant','Instant']] as const satisfies readonly (readonly [TextSpeed,string])[];
 const PAUSE_OPTIONS=[['short','Short'],['normal','Normal'],['long','Long']] as const satisfies readonly (readonly [ReadingPause,string])[];
-const SIZE_OPTIONS=[['normal','Normal'],['large','Large'],['larger','Larger']] as const satisfies readonly (readonly [TextSize,string])[];
+const SIZE_OPTIONS=[['normal','Normal'],['large','Larger'],['larger','Largest']] as const satisfies readonly (readonly [TextSize,string])[];
 const SAMPLE='A bell rings somewhere beneath the fortress. Mira lifts her lantern; the stair breathes cold air up at you.';
 
 /** A line of story in the box's own type, typed at the chosen speed and size, so a change shows before the panel closes. */
@@ -63,8 +63,8 @@ export default function SettingsPanel({onClose,aiMode,onAIMode,sponsored,connect
    <ReadingSample still={reduced}/>
    <Choice label="Text speed" hint="How quickly the words appear" value={r.speed} options={SPEED_OPTIONS} onChange={speed=>setReading({speed})}/>
    <label className="toggle"><span>Turn pages automatically<small>Pages move on after a pause for reading</small></span><input type="checkbox" checked={r.autoAdvance} onChange={e=>setReading({autoAdvance:e.target.checked})}/></label>
-   <Choice label="Pause before turning" value={r.pause} options={PAUSE_OPTIONS} disabled={!r.autoAdvance} onChange={pause=>setReading({pause})}/>
-   <Choice label="Text size" hint="The story and your choices" value={r.size} options={SIZE_OPTIONS} onChange={size=>setReading({size})}/>
+   <Choice label="Pause before turning" hint={r.autoAdvance?undefined:'Turn on automatic pages first'} value={r.pause} options={PAUSE_OPTIONS} disabled={!r.autoAdvance} onChange={pause=>setReading({pause})}/>
+   <Choice label="Text size" hint="The story, choices, odds, journal and pages" value={r.size} options={SIZE_OPTIONS} onChange={size=>setReading({size})}/>
    <div className="toggle"><span>First-run guide<small>Reading, choosing and rolling, in under a minute</small></span><button className="settings-button" onClick={onGuide}>Show the guide again</button></div>
   </section>
   <section className="settings-section" aria-labelledby="settings-sound"><h3 id="settings-sound">Sound</h3><SoundSettings voiceMode={voiceMode} voice={voice} onVoice={onVoice}/></section>

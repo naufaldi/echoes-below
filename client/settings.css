@@ -33,3 +33,9 @@
 @media(hover:hover) and (pointer:fine){.settings-panel .segmented label:hover input:not(:checked,:disabled)+span{background:var(--accent-wash);color:var(--text-primary)}.settings-panel .settings-button:hover{border-color:var(--accent)}}
 .settings-panel .key-settings>div{flex-wrap:wrap}
 .settings-panel .key-settings>div button{white-space:nowrap}
+/* NAU-1214 The chosen option is marked without colour alone: a check and a solid brass edge, kept apart from the cyan keyboard outline. */
+.settings-panel .segmented .tick{display:none;width:13px;height:13px;margin-right:6px;flex:none}
+.settings-panel .segmented input:checked+span{box-shadow:inset 0 0 0 2px #f6c573;background:#18304a;color:#f8efd9;font-weight:600}
+.settings-panel .segmented input:checked+span .tick{display:inline-block;color:#f6c573}
+.settings-panel .segmented input:focus-visible+span{outline:2px solid #85e7ff;outline-offset:2px}
+.settings-panel .choice-row.off .segmented input:checked+span{box-shadow:inset 0 0 0 2px #8a96a3}
