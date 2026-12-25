@@ -13,6 +13,7 @@
 - The engine (`server/`, with rules and state in `shared/`) decides every outcome. The client only presents saved outcomes and never rolls or rerolls dice.
 - Code style is dense one-line TypeScript. Match the surrounding file.
 - The gates are `npm test`, `npm run -s typecheck:server`, `typecheck:client`, `typecheck:hosted` and `npm run build` (includes the asset gate).
+- For repeat local typechecks, `npm run -s typecheck:incremental` (or `-- server client hosted`) reuses ignored state in `node_modules/.cache/typecheck/`. It reports the same errors as the clean checks and saves CPU only on repeats; the clean checks stay the gate. On small a no-change repeat of all three costs about 7.7 s CPU instead of 23 s, a leaf `shared/` edit about 11 s, and an edit to `shared/types.ts` about the same as clean. `npm ci` clears it.
 
 ## Rules
 - Player-facing story text follows the copy guide in ROADMAP §6. Never show system wording such as engine, presentation, saved or AI charge.
