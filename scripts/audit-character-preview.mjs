@@ -18,8 +18,8 @@ function dimensions(bytes){
   for(let i=2;i+8<bytes.length;){if(bytes[i++]!==255)break;const p=bytes[i++];if(p===255){i--;continue;}if(p===218)break;const n=bytes.readUInt16BE(i);if([192,193,194,195].includes(p))return [bytes.readUInt16BE(i+5),bytes.readUInt16BE(i+3)];if(n<2)break;i+=n;}
  }return null;
 }
-export function audit(file,{scenery=false}={}){
- const bytes=readFileSync(file),slot=basename(file,'.glb'),fail=[];
+export function audit(file,{scenery=false,bytes=readFileSync(file),sha256}={}){
+ const slot=basename(file,'.glb'),fail=[];
  if(bytes.length<20||bytes.toString('ascii',0,4)!=='glTF'||bytes.readUInt32LE(4)!==2||bytes.readUInt32LE(8)!==bytes.length||bytes.toString('ascii',16,20)!=='JSON')throw Error('Invalid GLB 2.0 header');
  const jsonEnd=20+bytes.readUInt32LE(12);const d=JSON.parse(bytes.toString('utf8',20,jsonEnd)),bin=bytes.subarray(jsonEnd+8);
  if(d.asset?.version!=='2.0'||d.buffers?.length!==1||d.buffers[0].uri||bytes.length<jsonEnd+8||bytes.readUInt32LE(jsonEnd+4)!==0x004e4942||bytes.readUInt32LE(jsonEnd)!==bin.length||d.buffers[0].byteLength>bin.length)fail.push('Requires valid embedded binary buffer');
@@ -55,7 +55,7 @@ export function audit(file,{scenery=false}={}){
   for(const clip of required){if(!Object.hasOwn(clips,clip)||!Number.isFinite(clips[clip]))fail.push('Missing/unmeasurable '+clip);else if(clip in LIMITS&&clips[clip]>LIMITS[clip]+.012)fail.push(clip+' exceeds duration');}
  }
  if(d.cameras?.length||d.extensions?.KHR_lights_punctual?.lights?.length)fail.push('Unexpected light or camera');
- return {slot,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),triangles,joints,skinned,textures,clips,mechanical:fail.length?'fail':'pass',fail:[...new Set(fail)],release:'not evaluated: provenance, body orientation, clipping, root motion, runtime quality and visual approval'};
+ return {slot,bytes:bytes.length,sha256:sha256??createHash('sha256').update(bytes).digest('hex'),triangles,joints,skinned,textures,clips,mechanical:fail.length?'fail':'pass',fail:[...new Set(fail)],release:'not evaluated: provenance, body orientation, clipping, root motion, runtime quality and visual approval'};
 }
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const dir=resolve(process.argv[2]??'.');
