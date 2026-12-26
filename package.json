@@ -18,6 +18,7 @@
     "typecheck:hosted": "tsc -p tsconfig.hosted.json --noEmit",
     "typecheck:incremental": "node scripts/typecheck-incremental.ts",
     "test:shared": "tsx --test --test-isolation=none tests/backend*.test.ts",
+    "lint": "oxlint --deny-warnings",
     "audit:scenes": "tsx scripts/scene-audit/run.ts",
     "capture": "tsx scripts/capture/run.ts",
     "rogue:prepare": "node scripts/elf-rogue-preview.mjs prepare",
@@ -44,6 +45,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "drizzle-kit": "^0.31.10",
     "esbuild": "^0.28.2",
+    "oxlint": "1.99.0",
     "tsx": "^4.20.5",
     "typescript": "^5.9.2",
     "vite": "^8.2.2"
