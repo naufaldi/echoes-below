@@ -26,7 +26,7 @@ AI is optional. Open Settings to connect a personal OpenAI key for the current p
 
 Use Node.js 24+ with npm. For the production bundle run `npm run build`, then `npm start` and open http://127.0.0.1:4317. `START.command` starts the local production game from Finder. Keep local settings private.
 
-`npm run dev` starts the Vite client and proxies API requests to the local backend. `npm run dev:server` watches the backend. Use `npm test`, `npm run typecheck:client`, `npm run typecheck:server`, and `npm run typecheck:hosted` for verification. Browser interaction must be checked separately; automated traversal does not measure human campaign duration.
+`npm run dev` starts the Vite client and proxies API requests to the local backend. `npm run dev:server` watches the backend. Use `npm test`, `npm run typecheck:client`, `npm run typecheck:server`, and `npm run typecheck:hosted` for verification. Browser interaction must be checked separately; automated traversal does not measure human campaign duration. Before you contribute code, read the [code standards](docs/CODE_STANDARDS.md) and the gates in [AGENTS.md](AGENTS.md).
 
 The production build emits `dist/client`, `dist/server/index.js`, and Sites metadata. Hosted runtime uses D1 and owner-scoped saves; generated migrations are in `drizzle/`. Reuse `.openai/hosting.json` and the existing Site registration. Do not initialize another Site or commit personal artifacts/secrets.
 
