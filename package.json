@@ -16,6 +16,7 @@
     "test": "tsx --import ./tests/support/compile-cache.mjs --test tests/backend*.test.ts",
     "typecheck:client": "tsc -p tsconfig.json --noEmit",
     "typecheck:hosted": "tsc -p tsconfig.hosted.json --noEmit",
+    "typecheck:scripts": "tsc -p tsconfig.scripts.json --noEmit",
     "typecheck:incremental": "node scripts/typecheck-incremental.ts",
     "test:shared": "tsx --test --test-isolation=none tests/backend*.test.ts",
     "audit:scenes": "tsx scripts/scene-audit/run.ts",
