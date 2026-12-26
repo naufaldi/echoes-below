@@ -7,10 +7,20 @@ const key=(patch:Partial<Actor>={})=>portraitKey(portraitLook(actor(patch)));
 test('portrait cache key changes with the look and only the look',()=>{
  const base=key();
  for(const patch of [{classId:'cleric'},{classId:'adept'},{raceId:'dwarf'},{appearanceId:'moss'},{assetId:'mage'}] as Partial<Actor>[])assert.notEqual(key(patch),base,JSON.stringify(patch));
- for(const patch of [{hp:3},{name:'Other'},{id:'oren'},{position:[4,4]},{focus:0}] as Partial<Actor>[])assert.equal(key(patch),base,JSON.stringify(patch));
+ for(const patch of [{hp:3},{name:'Other'},{id:'other'},{position:[4,4]},{focus:0}] as Partial<Actor>[])assert.equal(key(patch),base,JSON.stringify(patch));
  assert.equal(key({raceId:'human'}),base,'a missing race is the human default');
  assert.notEqual(portraitKey(portraitLook(actor()),'worried'),base);
  assert.match(base,/\/assets\/kaykit\/Knight\.glb/);
+});
+test('matching builds retain companion signatures across mirrors and cache updates',()=>{
+ for(const classId of ['guardian','scout','adept','cleric'] as const){
+  const build={classId,raceId:'human',appearanceId:'moon'} as const;
+  assert.equal(new Set(['hero','mira','oren'].map(id=>key({...build,id}))).size,3);
+  for(const id of ['mira','oren'])assert.equal(key({...build,id}),key({...build,id:'mirror-'+id,hp:1}));
+ }
+ for(const [id,classId,raceId] of [['mira','scout','elf'],['oren','guardian','dwarf']] as const)
+  assert.equal(portraitLook(actor({id,classId,raceId})).signature,undefined);
+ assert.equal(portraitLook(actor({id:'mira',side:'enemy'})).signature,undefined);
 });
 test('painted overrides replace one character and expression, then fall back to neutral, then the render',()=>{
  const files=manifestFiles({files:[{file:'mira-neutral.png',sha256:'x'},{file:'mira-worried.png'},'oren-smile.png',{file:'../escape.png'},{file:'hero-neutral.png'},{file:'scrit-sad.png'},{file:'ilyra-neutral.png'}]});

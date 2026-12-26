@@ -6,6 +6,12 @@ Status: **approved direction, 27 October 2026** (owner decisions recorded below)
 
 This document supersedes the Release 1 freeze. The owner has reopened development for a presentation remake. Release 1's product contract is archived in [PRD-release1-archive.md](PRD-release1-archive.md). It remains the reference for shipped gameplay, rules, saves, AI and privacy behavior, and those stay in force unless this document changes them. Freeze statements in [RFC](RFC.md), [execution status](EXECUTION_STATUS.md), [goal prompt](GOAL_PROMPT.md), [implementation](IMPLEMENTATION.md), [expansion status](EXPANSION_STATUS.md) and [playtest handoff](PLAYTEST_HANDOFF.md) describe Release 1 closure only. They do not stop v2 work.
 
+## Shipped character update (#11, #16)
+
+The October observations, phase plan and owner decisions below preserve the original baseline. The party now has 16 race/class bodies and dedicated default models for Mira and Oren in `public/assets/cast-v1/`. [characterPresentation](../client/character-preview.ts) selects a credited release model through [release-media.ts](../client/release-media.ts) for the world and portraits. Stock assets including KayKit remain available when a selection is missing or a model fails to load.
+
+The build runs [verify-game-media.mjs](../scripts/verify-game-media.mjs) and its model audit through the asset gate. See [the character contract](CHARACTERS.md#shipped-character-integration) for replacement paths, manifest approval, regression tests and the C-01 review procedure. The local model audit complements the in-game checks in §5.2 of that contract.
+
 ## Goal
 
 Rebuild the presentation layer so the existing adventure looks, sounds and plays like a 3D game rather than a menu over a backdrop. **Play feel comes first**: combat readability, pacing and HUD, using the current assets. Characters are produced separately by the owner with Tripo against [CHARACTERS.md](CHARACTERS.md) and integrated when ready. Goblins and other enemies keep their current models. The engine (`server/`, `shared/` rules and state, API, saves, tests) is kept and not redesigned; story changes that need the engine are a separate track (Track B) and need explicit approval.
@@ -168,7 +174,7 @@ Playstyle A is diplomatic/stealthy: feed Scrit, negotiate, avoid fights, choose 
 | B-04 | Release 1 saves load and continue; old flags map into the ledger without data loss |
 | B-05 | Engine, rules and campaign audit tests pass; new tests cover ledger and ending selection |
 
-## Next step
+## Original next step (October 2026)
 
 Phase 0 (frame-time baseline) or Phase 2 (play-feel slice) starts on the owner's go. Track B waits for explicit approval. Character integration starts when the owner delivers the first model.
 

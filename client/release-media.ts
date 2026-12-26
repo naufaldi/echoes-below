@@ -12,3 +12,8 @@ export const releaseCues=slots(VOICE_ROOT,'.mp3').map(id=>id.startsWith('fx-')?i
 export function releasedModel(slot:string){
  return releaseCast.includes(slot)?CAST_ROOT+slot+'.glb':undefined;
 }
+
+// Only the loopback audit needs the full queue. Gameplay resolves individual slots.
+export function reviewModels(legacy:readonly string[]){
+ return [...new Set([...legacy,...releaseCast.map(slot=>releasedModel(slot)!)])];
+}
