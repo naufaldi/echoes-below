@@ -11,7 +11,7 @@ import worker from '../hosted/worker.js';
 import {Store,hash,type Database,type Statement} from '../hosted/db.js';
 class DB implements Database{
  sql=new DatabaseSync(':memory:');constructor(){for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())this.sql.exec(readFileSync('drizzle/'+file,'utf8'));}
- prepare(query:string):Statement{let values:unknown[]=[];const self=this;return {bind(...args){values=args;return this;},async first<T>(){return (self.sql.prepare(query).get(...values as never[])??null) as T|null;},async all<T>(){return{results:self.sql.prepare(query).all(...values as never[]) as T[]};},async run(){const result=self.sql.prepare(query).run(...values as never[]);return{meta:{changes:Number(result.changes)}};}};}
+ prepare(query:string):Statement{let values:unknown[]=[];const {sql}=this;return {bind(...args){values=args;return this;},async first<T>(){return (sql.prepare(query).get(...values as never[])??null) as T|null;},async all<T>(){return{results:sql.prepare(query).all(...values as never[]) as T[]};},async run(){const result=sql.prepare(query).run(...values as never[]);return{meta:{changes:Number(result.changes)}};}};}
  async batch(statements:Statement[]){this.sql.exec('BEGIN');try{const r=[];for(const s of statements)r.push(await s.run());this.sql.exec('COMMIT');return r;}catch(e){this.sql.exec('ROLLBACK');throw e;}}
 }
 const id='11111111-1111-4111-8111-111111111111',commandId='22222222-2222-4222-8222-222222222222';

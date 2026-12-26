@@ -57,7 +57,7 @@ for(const h of HAND_INS){
  });
 }
 test('NAU-514: defeating the defenders keeps the answer, warns plainly and stops promising a check reduction',()=>{
- const h=HAND_INS[0];let s=handIn(h);s.flags[`${s.sceneId}:defendersDefeated`]=true;
+ const h=HAND_INS[0];const s=handIn(h);s.flags[`${s.sceneId}:defendersDefeated`]=true;
  assert.doesNotMatch(find(s,h.answer)!.description,/reduces/);
  assert.match(desc(s,'exp_choice:0'),new RegExp(`Closes: .*${h.lost}\\.$`));assert.doesNotMatch(desc(s,'exp_choice:0'),/if the check succeeds/);
 });

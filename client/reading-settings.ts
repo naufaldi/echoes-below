@@ -16,7 +16,7 @@ export const SIZE_SCALE:Record<TextSize,number>={normal:1,large:1.15,larger:1.3}
 const pick=<T extends string>(value:unknown,from:readonly T[],fallback:T)=>from.includes(value as T)?value as T:fallback;
 /** A stored value, falling back to the defaults field by field. Before #68 only auto-advance was kept, under its own key ("on"/"off"). */
 export function parseReading(raw:string|null,legacyAutoAdvance:string|null=null):ReadingSettings{
- let value:any=null;try{value=raw?JSON.parse(raw):null;}catch{}
+ let value:Record<string,unknown>|null=null;try{value=raw?JSON.parse(raw):null;}catch{}
  const d=DEFAULT_READING;
  if(!value||typeof value!=='object')return {...d,autoAdvance:legacyAutoAdvance==='on'};
  return {speed:pick(value.speed,SPEEDS,d.speed),autoAdvance:value.autoAdvance===true,pause:pick(value.pause,PAUSES,d.pause),size:pick(value.size,SIZES,d.size)};

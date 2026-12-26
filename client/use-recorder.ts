@@ -19,7 +19,7 @@ export function useRecorder({saveId,busy,stopVoice,onText,onError}:{saveId:strin
    const type=['audio/webm','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
    if(!type){stream.getTracks().forEach(t=>t.stop());throw new Error('Your browser cannot record supported audio. Please type your action.');}
    const r=new MediaRecorder(stream,{mimeType:type}),chunks:Blob[]=[];const started=Date.now();recorder.current=r;
-   let timer:ReturnType<typeof setTimeout>;
+   let timer:ReturnType<typeof setTimeout>;// oxlint-disable-line eslint/prefer-const -- release() reads it before r.start() assigns it, so const would throw in the TDZ
    const release=()=>{clearTimeout(timer);stream.getTracks().forEach(t=>t.stop());};
    owner.own(()=>{r.onstop=null;r.ondataavailable=null;if(r.state==='recording')r.stop();release();});
    r.ondataavailable=e=>chunks.push(e.data);

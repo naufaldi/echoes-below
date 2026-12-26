@@ -27,7 +27,7 @@ export interface AudioSettings{master:number;music:number;sfx:number;voice:numbe
 export const DEFAULT_AUDIO_SETTINGS:AudioSettings={master:.8,music:.5,sfx:.8,voice:.8,muted:false};
 const unit=(value:unknown,fallback:number)=>typeof value==='number'&&Number.isFinite(value)?Math.min(1,Math.max(0,value)):fallback;
 export function parseAudioSettings(raw:string|null):AudioSettings{
- let value:any={};try{value=raw?JSON.parse(raw):{};}catch{}
+ let value:Record<string,unknown>|null={};try{value=raw?JSON.parse(raw):{};}catch{}
  const d=DEFAULT_AUDIO_SETTINGS;return{master:unit(value?.master,d.master),music:unit(value?.music,d.music),sfx:unit(value?.sfx,d.sfx),voice:unit(value?.voice,d.voice),muted:value?.muted===true};
 }
 export function outcomeCue(frame:PresentationFrame,before:Pick<PublicSave,'party'|'enemies'>,cue:WorldCue|null):Effect|undefined{

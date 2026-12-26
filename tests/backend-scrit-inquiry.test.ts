@@ -24,7 +24,7 @@ test('#166: distraction follows the advertised actor on a success and a miss',()
   }
  }
 });
-function setup(){let s=createSave({name:'Inquiry QA',classId:'guardian',backgroundId:'delver',appearanceId:'ember',rulesVersion:CURATED_RULES_VERSION});s.sceneId='cookfire';return applyAction(s,'scrit-talk',()=>1);}
+function setup(){const s=createSave({name:'Inquiry QA',classId:'guardian',backgroundId:'delver',appearanceId:'ember',rulesVersion:CURATED_RULES_VERSION});s.sceneId='cookfire';return applyAction(s,'scrit-talk',()=>1);}
 test('Scrit reveals ward knowledge only after the two grounded opening questions',()=>{
  let s=setup();assert.ok(!legalActions(s).some(a=>a.id==='scrit:ward'));
  s=applyAction(s,'scrit:supplies',()=>1);s=applyAction(s,'scrit:captive',()=>1);
@@ -80,7 +80,7 @@ test('persuaded guards allow a later gift without narrating a second key',()=>{
  assert.throws(()=>applyAction(s,'offer',()=>1));
 });
 test('successful distraction and legacy distracted saves do not reopen the camp conversation',()=>{
- let s=applyAction(setup(),'distract',()=>20);
+ const s=applyAction(setup(),'distract',()=>20);
  const legacy=structuredClone(s);delete legacy.flags.guardsDistracted;
  for(const save of [s,legacy]){
   assert.ok(!legalActions(save).some(a=>a.id==='offer'||a.id==='scrit-talk'||a.id.startsWith('scrit:')));

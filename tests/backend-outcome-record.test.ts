@@ -52,7 +52,7 @@ test('expedition room checks record the challenge and evidence advantage',()=>{
  const next=applyAction(s,'exp_choice:0',n=>n===20?18:1),[entry]=rolled(s,next);
  assert.equal(entry.check!.kind,'check');assert.equal(entry.check!.skill,room.challenge);assert.equal(entry.check!.advantage,true);assert.equal(entry.check!.natural,18);
  const decision=next.facts.find(x=>x.id===`decision:${room.id}`)!.text;assert.equal(entry.check!.success,true);assert.equal(entry.prose,decision);assert.ok(entry.check!.xp!>0);storyOnly(entry);framed(next,entry);
- let f=echo();f.sceneId=room.id;const failed=applyAction(f,'exp_choice:0',()=>1),[miss]=rolled(f,failed);
+ const f=echo();f.sceneId=room.id;const failed=applyAction(f,'exp_choice:0',()=>1),[miss]=rolled(f,failed);
  assert.equal(miss.check!.success,false);assert.equal(miss.check!.advantage,undefined);assert.ok(!miss.prose!.includes(decision));assert.ok(!failed.facts.some(x=>x.id===`decision:${room.id}`));storyOnly(miss);
 });
 function legacyFight(dice:(n:number)=>number){let s=echo('scout');s.sceneId='cookfire';s=applyAction(s,'fight',dice);s.enemies.forEach(e=>{e.hp=e.maxHp=200;});s.party.forEach(a=>{a.hp=a.maxHp=200;});return s;}

@@ -3,7 +3,7 @@ import {createSave,applyAction,legalActions} from '../server/game.js';
 import {CURATED_RULES_VERSION,makeCharacter,classResources} from '../shared/curated-rules.js';
 import {projectTactical} from '../server/tactical.js';
 function battle(){let s=createSave({name:'Reaction QA',classId:'guardian',backgroundId:'delver',appearanceId:'ember',rulesVersion:CURATED_RULES_VERSION});for(const id of ['enter','ledge','fight'])s=applyAction(s,id,n=>n);const t=s.tactical!;t.grid={width:9,height:9,blocked:[],difficult:[]};s.turn!.actorId='hero';s.turnIndex=s.turn!.order.indexOf('hero');t.cells={hero:[4,4],mira:[0,0],oren:[0,1],'guard-1':[4,5],'guard-2':[8,8]};for(const a of [...s.party,...s.enemies]){t.actors[a.id].hp=t.actors[a.id].maxHp=100;t.actors[a.id].economy.reaction=true;}t.actors.hero.economy={action:true,bonus:true,reaction:true,movementFeet:30};projectTactical(s);return s;}
-const misses=(n:number)=>1;
+const misses=()=>1;
 test('leaving reach previews the threat and spends a reaction before the mover leaves',()=>{
  let s=battle();const option=legalActions(s).find(a=>a.id==='tactical:move:4,2')!;assert.match(option.description,/Opportunity attack/i);
  s=applyAction(s,option.id,misses);assert.equal(s.tactical!.actors['guard-1'].economy.reaction,false);assert.deepEqual(s.tactical!.cells.hero,[4,2]);assert.equal(s.tactical!.actors.hero.economy.movementFeet,20);assert.equal(s.tactical!.actors.hero.economy.action,true);

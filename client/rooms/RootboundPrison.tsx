@@ -251,13 +251,13 @@ const boardInk:Part[]=[[2.2,2.4,-6.64,1.8,.025,.02,0,0,.3],[1.9,1.9,-6.64,1.2,.0
 const boardPins:Part[]=[[1.3,2.7,-6.6,.05,.05,.05],[2.9,2.6,-6.6,.05,.05,.05],[2.8,1.6,-6.6,.05,.05,.05],[1.5,1.7,-6.6,.05,.05,.05],[2.2,2.2,-6.6,.06,.06,.06]];
 const tripod:Part[]=[0,1,2].map(i=>{const a=i/3*Math.PI*2;return [5.9+Math.cos(a)*.25,.62,-6.1+Math.sin(a)*.25,.025,1.3,.025,0,Math.sin(a)*.2,-Math.cos(a)*.2] as Part;});
 const surveyStakes:Part[]=[[-6,.35,4.6,.04,.7,.04],[-6,.35,-5.8,.04,.7,.04],[6,.35,4.6,.04,.7,.04]];
-const chalk:Part[]=[...Array.from({length:14},(_,i)=>[-2.3+i*.18*.6,.006,-5.6+i*.75,.05,.01,.42,-.14] as Part)];
+const chalk:Part[]=Array.from({length:14},(_,i)=>[-2.3+i*.18*.6,.006,-5.6+i*.75,.05,.01,.42,-.14] as Part);
 const scatteredNotes:Part[]=[[-2.8,.008,-5.1,.3,.01,.22,.4],[-1.6,.008,-4.6,.3,.01,.22,1.1],[-2.2,.008,-4.2,.3,.01,.22,2.3],[-.9,.008,-5,.3,.01,.22,.2]];
 const campBoxes:Part[]=[[-6.4,0,-5.9,.5,.5,.5,.3],[-6.3,.75,-5.9,.36,.36,.36,.9],[6.5,0,-1.4,.42,.42,.42,.3],[6.6,0,.1,.36,.36,.36,1],[6.5,.6,-1.3,.3,.3,.3,.7]];
 const bedroll:Part[]=[[-6.4,.2,-1.4,.22,1.7,.22,0,Math.PI/2]],rolledMaps:Part[]=[[-6.3,.95,-4.4,.05,.8,.05,0,.15],[-6.2,.95,-4.3,.05,.8,.05,0,-.1,.12],[-6.4,.98,-4.25,.05,.85,.05,0,.05,-.15]];
 const campArches:Part[]=[[-5.6,0,-6.7,1,1,1,.2],[4.8,0,-6.7,1,1,1,-.15],[-7.3,0,1.4,.9,1,.9,Math.PI/2]],campDrops:[number,number,number][]=[[-4.2,-6.6,.55],[.6,-6.6,.6],[3.8,-6.6,.5]];
 const campMoss=[...moss(-9,-6.6,9,-6.6,4,30,40,1.2),...moss(-7.2,-6,-7.2,5,4,14,200,1)];
-function SurveyCamp({room,reduced}:{room:RoomCtx;reduced:boolean}){
+function SurveyCamp({room}:{room:RoomCtx;reduced:boolean}){
  // Track B companion fork: Oren sits down across the desk like a debriefing; with Mira, Tavin's notes are scattered where she rushed in.
  const oren=!!room.save?.scene.description.includes('Oren, who has');
  return <>

@@ -23,7 +23,7 @@ test('own attacks do not consume Help and it expires when the helper turn begins
  s=applyAction(s,'tactical:attack:guard-1',miss);assert.equal(s.logs.at(-1)!.rolls[0].values.length,1);
 });
 test('Help cancels Dodge disadvantage and works on opportunity attack rolls',()=>{
- let s=applyAction(battle(),'tactical:help:guard-1',miss);s.enemies[0].guard=true;turn(s,'oren');
+ const s=applyAction(battle(),'tactical:help:guard-1',miss);s.enemies[0].guard=true;turn(s,'oren');
  const result=resolveOpportunity(s,'oren','guard-1',miss);assert.equal(result.rolls[0].values.length,1);
  s.enemies[0].guard=false;s.tactical!.actors.oren.economy.reaction=true;const next=resolveOpportunity(s,'oren','guard-1',miss);assert.equal(next.rolls[0].values.length,1);
 });

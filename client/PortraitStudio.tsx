@@ -6,7 +6,7 @@ import {OutputPass} from 'three/addons/postprocessing/OutputPass.js';
 import {animationClip} from '../shared/animation-cues';
 import {expressionClip} from './portrait-look';
 import {disposeOutfit,dressCharacter,raceBreadth,wardrobe} from './character-dress';
-import {subscribePortraits,nextPortraitJob,finishPortrait,followNeutral,type PortraitJob,type PortraitTiming} from './portrait-store';
+import {subscribePortraits,nextPortraitJob,finishPortrait,followNeutral,type PortraitJob} from './portrait-store';
 /** CHARACTERS.md §6.1 framing. SIDE −1 puts the camera at the character's right, so a +Z-facing model turns toward the right of the frame, into the story box (§6.2). */
 export const PORTRAIT_SIZE=512;const SIDE=-1,YAW=20*Math.PI/180,PITCH=8*Math.PI/180,FOV=30,HEAD_SHARE=.45,EYE_FROM_TOP=.4,HEAD_MAX=.4,EYES_UP_HEAD=.5;
 // In these rigs the head weights also drive a hat, mandibles or the mantle.

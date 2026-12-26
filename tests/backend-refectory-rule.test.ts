@@ -6,7 +6,6 @@ import {passageTakes} from '../client/recording-cues.js';
 
 /** NAU-495: in the Silent Refectory the elders hold the silence rule; the room does not state it as fact. Whatever the party learned from the slate, laughing or asking for permission shows the machine unmoved, and the song's missing rest stays a different silence (STORY_BIBLE §3.2 rule 3). */
 type Campaign='classic'|'seventh-chime';
-type Reading='skipped'|'failed'|'read';
 const high=(sides:number)=>sides,low=()=>1;
 const voiced=async(text:string)=>(await passageTakes({text})).length>0;
 function reach(campaign:Campaign,taught=true){
