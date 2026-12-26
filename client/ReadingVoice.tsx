@@ -41,7 +41,7 @@ class Reader{
  subscribe=(fn:()=>void)=>{this.listeners.add(fn);return()=>this.listeners.delete(fn);};
  private show(state:State){if(this.state!==state){this.state=state;this.listeners.forEach(fn=>fn());}}
  private floor(on:boolean){
-  if(on&&active!==this){active?.stop();active=this;}
+  if(on&&active!==this){active?.stop();active=this;}// oxlint-disable-line typescript/no-this-alias -- module pointer to the reader that holds the floor, not a closure alias
   else if(!on&&active===this)active=undefined;
   else return;
   audience.forEach(fn=>fn());

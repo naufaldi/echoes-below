@@ -18,7 +18,7 @@ test('mouth anchor follows its bone; arrow release unchanged and absent mouth fa
  const remove=registerRangedSocket('candidate-spitter',carrier);
  const src=rangedPresentation('candidate-spitter','acid');
  assert.deepEqual(src.origin()?.toArray(),[0,.18,.25]); mouth.position.set(.25,.4,.2);
- assert.ok(src.origin()?.distanceTo(new Vector3(.25,.58,.45))!<1e-10);
+ assert.ok(src.origin()!.distanceTo(new Vector3(.25,.58,.45))<1e-10);
  assert.equal(src.releaseSeconds,.5);
  assert.deepEqual(rangedPresentation('candidate-spitter','arrow').origin()?.toArray(),[1,1,1]);
  assert.equal(rangedPresentation('candidate-spitter','arrow').releaseSeconds,0);remove();

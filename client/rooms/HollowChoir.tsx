@@ -8,7 +8,7 @@ import {fixed,slabs} from './parts';
 import {useEffect,useMemo,useRef,type ReactNode} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
-import {Solid,SolidKit,type RoomCtx,mapTint,Instances,KitInstances,Flame,mat,decal,geo,noRaycast,rand,type Part,type RoomProps} from './kit';
+import {Solid,SolidKit,type RoomCtx,mapTint,Instances,Flame,mat,decal,geo,noRaycast,rand,type Part,type RoomProps} from './kit';
 
 // Hollow Choir (#50): a vast hollow cathedral where echoes sing. Every room shares the same four anchors
 // (evidence -2,0 · way forward 0,-3.5 · supplies 3,0 · camp -3,2 in world x,z), so each room's identity lives on the
@@ -468,7 +468,7 @@ const organ=Set3D.arrange(l=>{
   l.box('#e5cfb2',x,.78,-4.017,.105,.105,.546);
   if(![2,6].includes(i%7))l.box('#392835',x+.051,.873,-4.096,.064,.079,.347);
  }
- for(let side of [-1,1]){
+ for(const side of [-1,1]){
   for(let i=0;i<13;i++){
    const y=3.913+Math.sin(i*.26)*.75;
    l.box('#67273d',side*(3.51+.126*i),y*.5,-3.94+Math.sin(i*1.36)*.12,.143,y,.29);

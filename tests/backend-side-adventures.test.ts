@@ -54,7 +54,7 @@ test('declining or missing a meeting cannot leak a later NPC or complete the req
  s=fresh();s.sceneId='archive-3';assert.ok(!publicSave(s).scene.entities.some(e=>e.id==='side:water-names'));assert.throws(()=>applyAction(s,'side:water-names:choose-0',n=>n));
 });
 test('old checklist progress cannot masquerade as newly authored evidence, while completed saves stay completed',()=>{
- let s=fresh();s.sceneId='archive-1';s.quests=[{id:'chapter-2-side-1',title:'Names',chapter:2,kind:'side',status:'active',steps:[{label:'Record evidence in The Sluice Stair',done:true}],reward:''}];
+ const s=fresh();s.sceneId='archive-1';s.quests=[{id:'chapter-2-side-1',title:'Names',chapter:2,kind:'side',status:'active',steps:[{label:'Record evidence in The Sluice Stair',done:true}],reward:''}];
  assert.equal(publicSave(s).quests?.find(q=>q.id==='chapter-2-side-1')?.steps[0].done,false);
  s.quests[0].status='completed';assert.equal(publicSave(s).quests?.find(q=>q.id==='chapter-2-side-1')?.status,'completed');assert.ok(!legalActions(s).some(a=>a.id.startsWith('side:water-names:')));
 });

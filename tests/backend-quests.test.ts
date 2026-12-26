@@ -45,7 +45,7 @@ test('optional meetings expire when their actual final meeting is left, not one 
  assert.ok(!legalActions(s).some(a=>a.id==='quest:decline:chapter-2-side-1'));
 });
 test('old active objectives past their deadline migrate on read without granting rewards',()=>{
- let s=fresh();s.sceneId='bell';s.quests=[{id:'relay-courier',title:'A voice behind iron',chapter:1,kind:'main',status:'active',steps:[{label:'Resolve the goblin passage',done:true},{label:'Free the captive courier',done:false}],reward:'Story XP'}];
+ const s=fresh();s.sceneId='bell';s.quests=[{id:'relay-courier',title:'A voice behind iron',chapter:1,kind:'main',status:'active',steps:[{label:'Resolve the goblin passage',done:true},{label:'Free the captive courier',done:false}],reward:'Story XP'}];
  const before=JSON.stringify(s);assert.equal(questProgress(s).find(q=>q.id==='relay-courier')?.status,'missed');assert.equal(JSON.stringify(s),before);
  s.quests[0].status='completed';assert.equal(questProgress(s).find(q=>q.id==='relay-courier')?.status,'completed');
 });

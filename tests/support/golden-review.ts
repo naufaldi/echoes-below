@@ -46,7 +46,7 @@ const clip=(text:string|undefined)=>text===undefined?'(absent)':text.length>160?
 export function structuralDiff(before:string,after:string,limit=20){const a=flat(JSON.parse(before),'',new Map()),b=flat(JSON.parse(after),'',new Map());const paths=[...new Set([...a.keys(),...b.keys()])].filter(p=>a.get(p)!==b.get(p));return[...paths.slice(0,limit).map(p=>p+': '+clip(a.get(p))+' -> '+clip(b.get(p))),...(paths.length>limit?['... '+(paths.length-limit)+' more paths']:[])];}
 export function compare(expected:Expected,replayed:Replayed,skipped:Set<string>,rules:Rule[]=[],baseline?:Baseline):Review{
  const ruleUses=rules.map(()=>0),routes:RouteReview[]=[];
- for(const name of [...new Set([...Object.keys(expected),...replayed.keys()])]){
+ for(const name of new Set([...Object.keys(expected),...replayed.keys()])){
   if(skipped.has(name))continue;
   const old=expected[name],run=replayed.get(name);
   if(!run){routes.push({name,status:'missing',steps:[],note:'checked-in route was not replayed'});continue;}

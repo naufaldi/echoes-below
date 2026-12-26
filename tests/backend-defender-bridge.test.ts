@@ -55,7 +55,7 @@ for(const campaign of ['classic','seventh-chime'] as const)for(const rules of ['
   assert.doesNotMatch(won.fresh,/The defenders fall|defeated the defenders|consequential decision/);
   assert.doesNotMatch(won.fresh,DEATH);
   if(sel)assert.ok(won.pages.some(p=>/Sel stays down and lowers his hands, winded but awake\. The contract still lies open, and he can still answer for it\./.test(p)),won.fresh);
-  else assert.ok(won.pages.some(p=>/^Three bound skeletons go still\. Archivist Sel is unhurt\./.test(p)),won.fresh);
+  else assert.ok(won.pages.some(p=>p.startsWith('Three bound skeletons go still. Archivist Sel is unhurt.')),won.fresh);
   for(const choice of [0,1] as const){
    assert.ok(legalActions(won.s).some(a=>a.id===`exp_choice:${choice}`),`option ${choice} stays open after the win`);
    const after=applyAction(won.s,`exp_choice:${choice}`,high);

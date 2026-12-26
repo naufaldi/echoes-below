@@ -7,7 +7,7 @@ import {CrossingFloor,Arcade,Balustrade,WritingDesk,Candlelight} from './Crossin
 import * as Set3D from './SetPieces';
 import type {Journey} from '../../shared/journey';
 import {fixed,thin,wallRow,wallColumn,slabs} from './parts';
-import {useEffect,useMemo,useRef,type ReactNode} from 'react';
+import {useMemo,useRef,type ReactNode} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
 import {Solid,SolidKit,type RoomCtx,TintedKit,Light,cached,mapTint,Instances,KitInstances,Flame,chain,mat,decal,geo,noRaycast,rand,type Part,type RoomProps,type Vec3} from './kit';

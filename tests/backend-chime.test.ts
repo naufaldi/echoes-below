@@ -49,7 +49,7 @@ test('every way out of the first crossing arrives at the cart, following the bel
   return go(s,'chime:return');
  };
  const pages=new Map<string,string>();
- for(const [site,how,own,other] of [
+ for(const [site,how,own] of [
   ['belfry','people','lunch','Corin'],['belfry','proof','numbers','Corin'],['belfry','both','necklace','Corin'],['belfry','lost','net','Corin'],
   ['post','people','badge','Kes'],['post','proof','Return all mail unopened','Kes'],['post','both','teeth','Kes'],['post','lost','wax','Kes'],
   [null,null,'letter','Kes'],

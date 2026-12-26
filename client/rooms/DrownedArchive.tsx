@@ -11,7 +11,7 @@ import {fixed} from './parts';
 import {useEffect,useMemo,useRef,type ReactElement,type ReactNode} from 'react';
 import {useFrame} from '@react-three/fiber';
 import * as THREE from 'three';
-import {Solid,SolidKit,type RoomCtx,Instances,KitInstances,Flame,chain,mat,decal,geo,noRaycast,rand,type Part,type RoomProps} from './kit';
+import {Solid,SolidKit,Instances,KitInstances,Flame,chain,mat,decal,geo,noRaycast,rand,type Part,type RoomProps} from './kit';
 
 // Drowned Archive rooms (archive-1 … archive-8), #47: a flooded library. Each room is an island of floor in black water.
 // The play footprint (±5.4 m) carries only floors and decals; every solid piece stands outside it, tall pieces at −x/−z, and the
@@ -764,7 +764,7 @@ const stacks=Set3D.arrange(l=>{
  }
 });
 const slip=Set3D.arrange(l=>{
- const {timber,oak,brass}=Set3D;
+ const {timber,brass}=Set3D;
  for(const s of [-1,1]){
   l.stem(timber,-1.15+s*2.74,-.45,-2.14,.148,2.4);
   l.stem(brass,-1.15+s*2.74,.64,-2.14,.166,.096);

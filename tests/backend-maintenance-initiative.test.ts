@@ -6,7 +6,7 @@ import {buildApp} from '../server/app.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 
 /** NAU-511: "Use the maintenance entrance" promises advantage on party initiative. Reading the chain must pay off in both rulesets. */
-const high=(n:number)=>n,mid=(n:number)=>Math.ceil(n/2);
+const high=(n:number)=>n;
 /** Alternating d20 faces, so a one-die roll and a better-of-two roll are told apart: 4, 17, 4, 17… */
 const alternating=()=>{let i=0;return (sides:number)=>sides===20?(i++%2?17:4):Math.ceil(sides/2);};
 const make=(rules:'echo'|'curated')=>createSave({name:'Ash',classId:'adept',backgroundId:'envoy',appearanceId:'moon',rulesVersion:rules==='curated'?CURATED_RULES_VERSION:'echo-v1'});

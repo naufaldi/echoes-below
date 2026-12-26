@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {applyAction,legalActions,publicSave,type Save} from '../server/game.js';
+import {applyAction,legalActions,type Save} from '../server/game.js';
 import {previewSave} from '../server/dev-preview.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import type {CreateSaveRequest} from '../shared/types.js';

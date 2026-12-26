@@ -21,7 +21,7 @@ export async function passageTakes({text,role='',tollAt}:Passage,available:Reado
  if(!available.size||!line||line.length>1400)return [];
  const key=await recordingId(line,role);
  if(available.has(key.slice(0,16)))return [{slot:key,role,...(tollAt?{tollAt}:{})}];
- const parts=line.split(/(?<=[.!?…,;]["”’\)\]]?) /);
+ const parts=line.split(/(?<=[.!?…,;]["”’)\]]?) /);
  if(parts.length<2||parts.length>28)return [];
  const memo=new Map<number,Take[]>();
  async function match(start:number):Promise<Take[]>{

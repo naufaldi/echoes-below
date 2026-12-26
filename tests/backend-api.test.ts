@@ -16,7 +16,7 @@ test("creation, revision, command retry and peaceful six-scene ending survive re
       headers: { "x-csrf-token": token },
       payload,
     });
-  let res = await post("/api/saves", {
+  const res = await post("/api/saves", {
     name: "Ash",
     classId: "adept",
     backgroundId: "envoy",

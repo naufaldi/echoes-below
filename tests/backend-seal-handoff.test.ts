@@ -28,7 +28,7 @@ function lastBlow(s:Save,setup:(s:Save)=>void){
 const handoff=(frames:PresentationFrame[])=>frames.filter(f=>/brace/.test(f.log.text)&&/weight/.test(f.log.text));
 
 for(const [route,prep,dice] of [
- ['a direct fight',(s:Save)=>{},mid],
+ ['a direct fight',()=>{},mid],
  ['the maintenance entrance',(s:Save)=>{s.flags.maintenance=true;},mid],
  ['a failed parley',(s:Save)=>{s.flags.sealKnowledge=true;},()=>1],
 ] as const)test(`after ${route}, the last step before the aftermath shows you taking the brace's weight`,()=>{
