@@ -95,15 +95,16 @@ This repetition is correct. It keeps chapters independent, lets several people w
 
 ## 5. What is checked automatically and what needs review
 
-**Automatic.** The gates in [AGENTS.md](../AGENTS.md) catch these:
+**Automatic.** The gates in [AGENTS.md](../AGENTS.md) catch these. `npm run check` runs them all, and every pull request to `main` runs the same command:
 
 - lint: the pinned Oxlint with `.oxlintrc.json` catches correctness bugs, unused variables and imports, `let` that should be `const`, broken React hook order, and `any` in product code (`client/`, `server/`, `shared/`, `hosted/`, `db/`);
-- type errors (three strict tsconfigs: client, server, hosted);
+- size ceilings: lint fails any function with complexity over 40, blocks nested deeper than 5 or callbacks nested deeper than 4;
+- type errors (four strict tsconfigs: client, server, hosted, scripts);
 - broken rules and behavior (`tests/backend-*.test.ts`);
 - project rules written as tests, for example the copy guide (`backend-copy-guide`, `backend-client-copy`), honest odds (`backend-honest-odds`), asset provenance (`backend-asset-bundle`) and golden routes (`backend-golden-routes`);
 - the asset gate inside the build.
 
-Fix a lint finding rather than silencing it; AGENTS.md gives the one-line exception for a finding that is wrong. Lint does not judge KISS or DRY, so the review questions below still apply. Treat a check as a gate only when AGENTS.md lists it. Don't quote a command in a PR or doc unless it exists in `package.json`.
+Fix a lint finding rather than silencing it; AGENTS.md gives the one-line exception for a finding that is wrong. Only `oxlint-disable` comments count; `eslint-disable` comments are ignored. The 25 functions that were already over a ceiling each carry one `oxlint-disable-next-line` that names its size. That covers only that function, so new code in the same file is still checked, but lint cannot see an excepted function grow: review must catch it. The ceilings catch only the worst size, and lint does not judge DRY, so the review questions below still apply. Treat a check as a gate only when AGENTS.md lists it. Don't quote a command in a PR or doc unless it exists in `package.json`.
 
 When a rule specific to this project must never break, write it as a test in `tests/`, as the copy-guide tests do. A note in a doc is not enough.
 
@@ -113,6 +114,7 @@ When a rule specific to this project must never break, write it as a test in `te
 - [ ] Do any two copies of a rule or prompt need to agree? If so, are they shared?
 - [ ] Is any repetition intentional (chapter-local, or allowed to differ) and called out in the PR?
 - [ ] Does the change add an option, layer or abstraction no caller needs yet?
+- [ ] Does it add branches or nesting to a function with an `oxlint-disable-next-line` hotspot comment? Shrink it or split out the new part instead.
 - [ ] Do names describe game intent, and does the diff touch only the lines it needs?
 - [ ] If golden hashes moved, does the PR include the `scripts/golden-review.ts` report?
 
