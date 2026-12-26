@@ -1,6 +1,6 @@
 # Code standards
 
-How to keep Echoes Below simple, readable and safe to change. This page covers judgment: what to share, what to keep apart and how to name things. The current gates (tests, typechecks, build, any lint) are listed in [AGENTS.md](../AGENTS.md). Check there before you open a PR, because that list changes as tools land.
+How to keep Echoes Below simple, readable and safe to change. This page covers judgment: what to share, what to keep apart and how to name things. The current gates (lint, typechecks, tests and build) and how to run them are listed in [AGENTS.md](../AGENTS.md). Treat that list as the source of truth and check it before you open a PR.
 
 Read this together with:
 
@@ -81,7 +81,7 @@ This repetition is correct. It keeps chapters independent, lets several people w
 ## 3. Keep it simple
 
 - **Change the least code that fixes the cause.** Don't refactor next to a fix unless the fix needs it.
-- **Split a function only for a reason you can name:** a second caller, a decision you want to test on its own, or a complexity limit. Fewer lines is not a reason. `client/App.tsx` and `server/game.ts` hold the largest functions; reduce them in small, separate PRs that keep behavior the same, not as a side effect of a feature.
+- **Split a function only for a reason you can name:** a second caller, a decision you want to test on its own, or a gate in AGENTS.md that requires it. Fewer lines is not a reason. `client/App.tsx` and `server/game.ts` hold the largest functions; reduce them in small, separate PRs that keep behavior the same, not as a side effect of a feature.
 - **Prefer data over branches** when a choice is a lookup, such as the scene-prefix tables (`loaders`, `ROOMS`) in `client/rooms/registry.ts` or the mood tables in `*.mood.ts`.
 - **No speculative options.** Add a parameter when a caller needs it, not for a caller you imagine.
 
@@ -97,12 +97,13 @@ This repetition is correct. It keeps chapters independent, lets several people w
 
 **Automatic.** The gates in [AGENTS.md](../AGENTS.md) catch these:
 
+- lint: the pinned Oxlint with `.oxlintrc.json` catches correctness bugs, unused variables and imports, `let` that should be `const`, broken React hook order, and `any` in product code (`client/`, `server/`, `shared/`, `hosted/`, `db/`);
 - type errors (three strict tsconfigs: client, server, hosted);
 - broken rules and behavior (`tests/backend-*.test.ts`);
 - project rules written as tests, for example the copy guide (`backend-copy-guide`, `backend-client-copy`), honest odds (`backend-honest-odds`), asset provenance (`backend-asset-bundle`) and golden routes (`backend-golden-routes`);
 - the asset gate inside the build.
 
-Lint and complexity limits are planned but are **not** gates until AGENTS.md lists them. Don't cite a lint command in a PR before it exists in `package.json`.
+Fix a lint finding rather than silencing it; AGENTS.md gives the one-line exception for a finding that is wrong. Lint does not judge KISS or DRY, so the review questions below still apply. Treat a check as a gate only when AGENTS.md lists it. Don't quote a command in a PR or doc unless it exists in `package.json`.
 
 When a rule specific to this project must never break, write it as a test in `tests/`, as the copy-guide tests do. A note in a doc is not enough.
 
@@ -120,4 +121,4 @@ When a rule specific to this project must never break, write it as a test in `te
 - **Knowledge, not lines.** *The Pragmatic Programmer* defines DRY as "every piece of knowledge must have a single, unambiguous, authoritative representation". It is about rules that must agree, which is how the combat timeline and the tactical prompt are handled.
 - **Duplication over the wrong abstraction.** Sandi Metz, "The Wrong Abstraction" (2016), and the "rule of three" both say to wait for real callers before sharing. The chapter rooms take this further on purpose.
 - **No repo-wide formatter.** A December 2026 tooling audit measured every formatter tried (Prettier, Biome, Oxfmt) rewriting about 85% of lines in this codebase. Whitespace is already clean, so matching the file costs less than churning history.
-- **Tradeoff.** Judgment rules are slower to apply than a linter and reviewers can disagree. Section 5 keeps the judgment calls to a short checklist and moves every rule that can be checked into a test or a planned lint gate.
+- **Tradeoff.** Judgment rules are slower to apply than a linter and reviewers can disagree. Section 5 keeps the judgment calls to a short checklist and moves every rule that can be checked into a test or the lint config.
