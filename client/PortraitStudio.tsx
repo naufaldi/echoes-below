@@ -92,6 +92,7 @@ function Snapshot({job,asset,studio,paused}:{job:PortraitJob;asset:SnapshotAsset
   drawStudio(gl,studio,()=>{gl.setRenderTarget(studio.source);compiling=gl.compileAsync(studio.scene,studio.camera);});
   void Promise.resolve(compiling).catch(()=>undefined).then(()=>{if(cancelled)return;s.compileMs=performance.now()-t1;s.phase='compiled';
    // A first draw of a fresh clone sets up its skeleton texture, material uniforms and any texture not yet on the GPU. Do it in idle time so the snapshot frame only draws.
+   // oxlint-disable-next-line eslint/max-nested-callbacks -- existing hotspot (callback depth 5, limit 4); shrink it, never grow it
    cancel=idle(()=>{if(cancelled)return;const t2=performance.now();drawStudio(gl,studio,()=>{gl.setRenderTarget(studio.source);gl.clear();gl.render(studio.scene,studio.camera);studio.output.render(gl,studio.target,studio.source,0,false);});s.warmMs=performance.now()-t2;s.phase='ready';},3);
   });
  },4);return()=>{cancelled=true;cancel();if(s.phase!=='shot'){s.stage?.dispose(compiling);s.stage=undefined;}};},[gltf,job,asset,studio,gl]);

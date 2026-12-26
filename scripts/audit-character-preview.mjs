@@ -18,6 +18,7 @@ function dimensions(bytes){
   for(let i=2;i+8<bytes.length;){if(bytes[i++]!==255)break;const p=bytes[i++];if(p===255){i--;continue;}if(p===218)break;const n=bytes.readUInt16BE(i);if([192,193,194,195].includes(p))return [bytes.readUInt16BE(i+5),bytes.readUInt16BE(i+3)];if(n<2)break;i+=n;}
  }return null;
 }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 93, limit 40); shrink it, never grow it
 export function audit(file,{scenery=false,bytes=readFileSync(file),sha256}={}){
  const slot=basename(file,'.glb'),fail=[];
  if(bytes.length<20||bytes.toString('ascii',0,4)!=='glTF'||bytes.readUInt32LE(4)!==2||bytes.readUInt32LE(8)!==bytes.length||bytes.toString('ascii',16,20)!=='JSON')throw Error('Invalid GLB 2.0 header');

@@ -65,6 +65,7 @@ function Stride({walk,frame,onArrive}:{walk:Walk;frame:RefObject<Group|null>;onA
  useLayoutEffect(()=>()=>{frame.current?.position.set(...walk.path[walk.path.length-1]);if(frame.current)frame.current.rotation.y=walk.to;},[walk,frame]);
  return null;
 }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 77, limit 40); shrink it, never grow it
 export function StreetWitness({journey:j,speaking,reduced,Character}:{speaking?:boolean;journey:Journey;reduced:boolean;Character:ComponentType<Cast>}){
  const [resumed]=useState(j.stage==='result');
  const [rig,loaded]=useState('');

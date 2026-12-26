@@ -77,6 +77,7 @@ test('#66: a recap holds only what the player has read: no clue, companion line,
    const i=s.flags[`${room.id}:choice:0`]?0:1,played=playedRoom(s,room.id)!;
    const hidden=[room.clue,room.voice,firstSentence(room.clue),played.outcomes[1-i]!,firstSentence(played.outcomes[1-i]!)].filter(t=>t!==firstSentence(played.outcomes[i]!));
    const fork=roomFork(s,room.id);
+   // oxlint-disable-next-line eslint/max-depth -- existing hotspot (block depth 6, limit 5); shrink it, never grow it
    if(fork)for(const [key,v] of Object.entries(ROOM_FORKS.find(f=>f.room===room.id)!.variants))if(key!==fork.key)hidden.push(...v.choice.filter(c=>!played.choice.includes(c)),...v.outcomes.map(firstSentence).filter(t=>!played.outcomes.map(firstSentence).includes(t)));
    for(const text of all)for(const secret of hidden)assert.ok(!text.includes(secret)&&!secret.includes(text),`${profile} ${rules} ${room.id}: "${text}" reveals "${secret}"`);
   }

@@ -87,6 +87,7 @@ function TapRipple({action}:{action:THREE.AnimationAction}){
   <ringGeometry args={[.927,1,40]}/><meshBasicMaterial transparent depthWrite={false} blending={THREE.AdditiveBlending} color="#93fffe"/>
  </mesh>;
 }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 66, limit 40); shrink it, never grow it
 function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,selected,onSelect,reduced,labelMode='actor',cue,showHp=false,talking=false,pose,activity,face,onModel}:{onMotion?:(walking:boolean)=>void;onModel?:(url:string)=>void,pose?:Pose|StoryPose,activity?:Activity,talking?:boolean,url:string,customPreview?:boolean,face?:Point,enterFrom?:Point,actor:Actor,selected:boolean,onSelect:()=>void,reduced:boolean,labelMode?:'actor'|'entity'|'none',cue?:RunningCue,showHp?:boolean}){
   const gltf=useGLTF(url);const [hovered,setHovered]=useState(false);
   useEffect(()=>onModel?.(url),[url,onModel]);
@@ -150,6 +151,7 @@ function CharacterModel({url,customPreview=false,actor,enterFrom,onMotion,select
   },[actions,state,name,event,once,contactProbe,mixer,reduced,death,pose]);
   const facing=useRef(false),pace=useRef(0);
   const handle=state==='item'&&!customPreview&&name&&actions[name]?object.getObjectByName('handslotr'):undefined;
+  // oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 52, limit 40); shrink it, never grow it
   useFrame((_,delta)=>{
     const body=group.current;if(!body)return;
     if(import.meta.env.DEV&&contactLayer.current&&contactProbe){
@@ -245,6 +247,7 @@ function TitleParty({party,reduced}:{party:Actor[];reduced:boolean}){
   {party.map((a,i)=><Character key={a.id} actor={{...a,position:[[.42,-.61],[-1.27,.23],[1.85,.89]][i] as Point}} selected={false} onSelect={()=>{}} face={[1.1,-5]} reduced={reduced} labelMode="none"/>)}
  </>;
 }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 112, limit 40); shrink it, never grow it
 function Scene({onGuideMotion,conversation,epilogue,onAction,save:state,selected,onSelect,reduced,heroClass,heroRace,heroAppearance,companions,focus,roll,cue,display,closer,chapterView}:{onGuideMotion?:(walking:boolean)=>void;conversation?:Conversation;epilogue?:boolean;closer?:boolean;chapterView?:boolean;display?:Display;onAction?:(a:ActionOption)=>void;save:PublicSave|null,selected:string,onSelect:(id:string)=>void,reduced:boolean,heroClass:Actor['classId'],heroRace:Actor['raceId'],heroAppearance:string,companions:{mira:CompanionSetup;oren:CompanionSetup},focus:Speaker|null,roll?:WorldRoll|null,cue?:WorldCue|null}){
  const frameSamples=useRef<number[]>([]);useFrame((_,delta)=>{if(document.hidden||delta>.5)return;frameSamples.current.push(delta*1000);if(frameSamples.current.length>=180){const sorted=frameSamples.current.slice().sort((a,b)=>a-b);setFrameTime(sorted[Math.floor(sorted.length*.95)]);frameSamples.current=[];}});
  const save=useMemo(()=>tableView(state,cue?.changes),[state,cue]);

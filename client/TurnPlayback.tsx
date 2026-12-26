@@ -16,6 +16,7 @@ import {actorDisplayName} from '../shared/visual-identity';
 
 const cap=(s:string)=>s.charAt(0).toUpperCase()+s.slice(1);
 /** Presentation never rolls dice or writes game state. Its frames are committed server outcomes, shown in the story box one step at a time. */
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 43, limit 40); shrink it, never grow it
 export function TurnPlayback({before,after,reduced,autoAdvance,barks,onFrame,onRoll,onCue,onDone}:{before:PublicSave;after:PublicSave;reduced:boolean;autoAdvance:boolean;barks:BarkEvent[];onFrame:(save:PublicSave)=>void;onRoll:(roll:WorldRoll|null)=>void;onCue:(cue:WorldCue|null)=>void;onDone:()=>void}) {
  const gate=useRef<ReturnType<typeof startBeat>|null>(null);
  const panel=useRef<HTMLElement>(null);

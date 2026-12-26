@@ -72,6 +72,7 @@ export default function StoryBox(props:StoryBoxProps){
  return <StoryPages key={id} storyId={id} {...props}/>;
 }
 
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 51, limit 40); shrink it, never grow it
 function StoryPages({storyId,save,heardIntro,dialogue,reduced,autoAdvance,active,bark,onBacklog,voice,narrate,onRead,onExplore,holding}:StoryBoxProps&{storyId:string}){
  const box=useRef<HTMLElement>(null),still=reduced;
  const combat=!dialogue&&save.mode==='combat';

@@ -41,6 +41,7 @@ export function startBeat(delay:number,reveal:(settle:()=>void)=>void,next:()=>v
  return {land,advance,cancel};
 }
 
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 50, limit 40); shrink it, never grow it
 export function cueFor(key:string,actorId:string,kind:AnimationCue|undefined,text:string,before:Actor[],after:Actor[],check?:OutcomeCheck):WorldCue{
  const changes=after.flatMap(a=>{const old=before.find(b=>b.id===a.id);return old&&old.hp!==a.hp?[{actorId:a.id,delta:a.hp-old.hp}]:[];});
  const prev=before.find(a=>a.id===actorId),actor=after.find(a=>a.id===actorId)??prev;

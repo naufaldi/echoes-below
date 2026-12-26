@@ -10,6 +10,7 @@ export function raisedStage(scene:string){return ['market-7','depth-3','depth-6'
 export interface Shot{target:Vec;eye:Vec}
 /** A close-up uses the same dressed actor and room as play. Pick a subject
  * from public positions only. The automatic shot gives way to manual orbit. */
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 75, limit 40); shrink it, never grow it
 export function explorationShot(save:PublicSave|null,selected:string,width:number,height:number):Shot|undefined{
  if(!save||save.mode!=='explore'||(save.journey&&save.journey.stage!=='road'))return;
  const {id,entities}=save.scene;

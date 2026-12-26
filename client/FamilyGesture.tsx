@@ -49,6 +49,7 @@ export default function FamilyGesture({beat,reduced,resumed}:{beat:Beat;reduced:
  const action=useMemo(()=>prepare(resumed),[beat,resumed]);
  useLayoutEffect(()=>()=>{action.restore?.();action.restore=undefined;},[action]);
  const coat=beat==='wait'||beat==='coat',adult=beat==='coat'||beat==='supper';
+ // oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 41, limit 40); shrink it, never grow it
  useFrame(({scene},dt)=>{
   const body=marker.current?.parent;
   if(!body||!marker.current)return;

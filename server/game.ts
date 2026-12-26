@@ -252,6 +252,7 @@ function offeredActions(s:Save):ActionOption[]{
  const actions=[...baseActions(s,side),...checkInActions(s),...counterweightActions(s),...parleyActions(s),...scritActions(s),...indexActions(s),...infirmaryActions(s),...courierActions(s),...inkActions(s)];
  return s.tactical?[...actions.filter(a=>a.id!=='rest'&&a.id!=='exp_rest'&&!a.id.startsWith('campheal:')&&a.id!=='potion'),...logisticsActions(s),...advancementActions(s),...questActions(s),...side,...explorationHealingActions(s)]:actions;
 }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 192, limit 40); shrink it, never grow it
 function baseActions(s:Save,side:ActionOption[]):ActionOption[]{
  if(s.tactical&&s.mode==="combat")return tacticalActions(s);
  const a:ActionOption[]=[];
@@ -398,6 +399,7 @@ function movementAnchors(s:Save):[string,[number,number],string][]{
  for(const e of s.enemies.filter((x)=>x.hp>0))entries.push([e.id,[e.position[0],e.position[1]-1.2],`Approach ${e.name}`,]);
  return entries;
 }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 82, limit 40); shrink it, never grow it
 export function publicSave(s:Save):PublicSave{
  const{flags,attempts,sceneId,turnIndex,checkpointIds,plans,campaignId,chime,journal:_journal,...visible}=s;
  const scene=structuredClone(baseScenes[sceneId]);
@@ -735,6 +737,7 @@ function heal(s:Save,a:Actor,b:Actor,dice:Dice,potion=false){
  log(s,`${a.name} restores ${b.hp-before} health to ${b.name}.`,a.id,[r]);
 }
 function moveToward(a:Actor,b:Actor,max=6,stop=1.2){ const d=distance(a,b); if(d<=stop)return; const travel=Math.min(max,d-stop); a.position=[a.position[0]+((b.position[0]-a.position[0])/d)*travel,a.position[1]+((b.position[1]-a.position[1])/d)*travel,]; }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 52, limit 40); shrink it, never grow it
 function autoTurns(s:Save,dice:Dice,skipHero=false){
  let turns=0;
  while(s.mode==="combat"&&s.turn&&turns++<100){
@@ -837,6 +840,7 @@ function creditCheckXp(s:Save,original:Save){
  if(xp<=0||checks.length!==1||!checks[0]!.check!.success)return;
  for(const entry of[checks[0]!,...(s.presentation??[]).filter((frame)=>frame.log.id===checks[0]!.id).map((frame)=>frame.log)])entry.check!.xp=xp;
 }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 147, limit 40); shrink it, never grow it
 function applyLegacyAction(original:Save,id:string,dice:Dice):Save{
  const s=structuredClone(original);
  s.presentation=[];

@@ -9,6 +9,10 @@
   "categories": {
     "correctness": "error"
   },
+  "options": {
+    "respectEslintDisableDirectives": false,
+    "reportUnusedDisableDirectives": "error"
+  },
   "env": {
     "browser": true,
     "node": true,
@@ -46,7 +50,25 @@
     "react/use-memo": "off",
     "react/static-components": "off",
     "react/globals": "off",
-    "react/set-state-in-effect": "off"
+    "react/set-state-in-effect": "off",
+    "eslint/complexity": [
+      "error",
+      {
+        "max": 40
+      }
+    ],
+    "eslint/max-depth": [
+      "error",
+      {
+        "max": 5
+      }
+    ],
+    "eslint/max-nested-callbacks": [
+      "error",
+      {
+        "max": 4
+      }
+    ]
   },
   "overrides": [
     {
