@@ -30,6 +30,7 @@ export function confirmationFor(a:ActionOption):Confirmation{return freeAction(a
 
 /** Present only consequences the server has already disclosed. A protected
  * choice needn't be a threat. Never use the wording here to authorize a move. */
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 43, limit 40); shrink it, never grow it
 export function decisionNote(a:ActionOption){
  const {closes}=splitCloses(a.description);
  if(!closes)return;

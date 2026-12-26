@@ -22,6 +22,7 @@ async function execute(env:Env,store:Store,id:string,input:unknown){
  if(!body.companionPlans&&env.OPENAI_API_KEY&&wantsCompanionPlans(before,body.actionId))try{before.plans=await planningOnce(store,body.commandId,digest,()=>plans(env,store,before));}catch(error){if(error instanceof GameError&&['AI_PENDING','COMMAND_REUSED'].includes(error.code))throw error;log(before,'Companion AI is unavailable. The party uses protective tactical rules.');}
  const after=applyAction(before,body.actionId,cryptoDice);delete after.plans;return store.commit(before,after,body.commandId,digest);
 }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 78, limit 40); shrink it, never grow it
 export default {async fetch(request:Request,env:Env):Promise<Response>{
  const url=new URL(request.url),path=url.pathname;
  if(!path.startsWith('/api/'))return env.ASSETS.fetch(request);

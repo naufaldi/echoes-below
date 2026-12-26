@@ -52,6 +52,7 @@ import type {PublicSave,ClassId,BackgroundId,ActionOption,Dialogue,Preview,Speak
 
 const chapters=CHAPTER_ONE.map(r=>r.title);
 class SceneBoundary extends Component<{children:ReactNode},{error:boolean}>{state={error:false};static getDerivedStateFromError(){return{error:true};}render(){return this.state.error?<div className="scene-failure">The 3D scene could not load. Your save is safe. Reload the page to retry.</div>:this.props.children;}}
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 277, limit 40); shrink it, never grow it
 export default function App(){
  const[save,setSave]=useState<PublicSave|null>(null),[saves,setSaves]=useState<{id:string;name:string;sceneTitle:string;mode:string}[]>([]),[ready,setReady]=useState(false),[aiConfigured,setAIConfigured]=useState(false);
  const[hosted,setHosted]=useState(false);

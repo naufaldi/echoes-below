@@ -49,6 +49,7 @@ function attackCheck(s:Save,actorId:string,targetId:string):PublicCheck{
  const x=attackTerms(s,actorId,targetId),proficiency=s.tactical!.actors[actorId].proficiency;
  return{dc:x.target.defense,attribute:'attack',modifier:x.mod+proficiency,parts:[{label:x.enemyProfile?'Attack':x.ability[0].toUpperCase()+x.ability.slice(1),value:x.mod},{label:'Proficiency',value:proficiency}],...(attackHelped(s,actorId,targetId)?{advantage:'Help'}:{}),...(x.target.guard?{disadvantage:'Guarded'}:x.threatened?{disadvantage:'Threatened'}:{}),...(x.blessed?{bonusDie:4}:{}),critOn:x.critOn};
 }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 72, limit 40); shrink it, never grow it
 function optionsForActor(s:Save,id:string){
  const t=s.tactical!,a=members(s).find(a=>a.id===id)!,c=t.actors[id],result:ActionOption[]=[];
  if(c.hp<=0)return[option(c.death.stable?'tactical:end':'tactical:death',c.death.stable?'Skip unconscious turn':'Resolve death save','check',id)];
@@ -98,6 +99,7 @@ function savingRoll(s:Save,id:string,dice:Dice,ability:'dexterity'|'constitution
  const bless=(s.tactical!.effects??[]).some(e=>e.targets.includes(id)&&s.tactical!.actors[e.sourceId]?.concentration===e.id)?dice(4):0;
  return rollD20(dice,modifier(c.abilities[ability])+(trained?c.proficiency:0)+bless,purpose+(bless?` (Bless +${bless})`:''));
 }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 105, limit 40); shrink it, never grow it
 function resolve(s:Save,id:string,dice:Dice){
  const t=s.tactical!,actorId=s.turn!.actorId,a=members(s).find(a=>a.id===actorId)!;const c=t.actors[actorId];const [,kind,targetId,rankText]=id.split(':');const rank=Number((kind==='bless'?targetId:rankText)??1);
  const animation:AnimationCue|undefined=['missile','bless','cure','healing_word'].includes(kind)?'spell':['potion','second_wind'].includes(kind)?'item':kind==='dodge'?'dodge':kind==='attack'?(a.side==='party'?(['wizard','cleric'].includes(c.classId)?'spell':c.classId==='rogue'?'ranged':'melee'):(enemyRole(a)?.range??5)>10?'ranged':'melee'):undefined;

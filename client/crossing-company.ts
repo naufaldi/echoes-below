@@ -49,6 +49,7 @@ export function calledForward(save:PublicSave|null,turn:{before:PublicSave;after
 /** Keep the hero on the left. Companions who could answer are already here. One
  * steps forward when asked, then returns to the same spot once the choice is
  * settled. Witnesses use world coordinates, actors use [x, -z]. */
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 49, limit 40); shrink it, never grow it
 export function crossingCompany(party:readonly Actor[],j:Journey,witness:readonly [number,number,number]|null,rolling:boolean,site?:Pick<PublicSave,'tactical'>){
  const writing=j.stop==='roost',id=steppingIn(j),spots=waitingSpots(j);
  const helper=id&&party.find(a=>a.id===id&&a.id!==party[0].id);

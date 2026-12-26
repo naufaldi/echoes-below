@@ -20,6 +20,7 @@ export function recordCompany(s:Save){
  if(!['archive-5','archive-6','roots-4','roots-8','depth-3','depth-8'].includes(s.sceneId))return;
  for(const id of ['mira','oren'] as const)if(!living(s,id))s.flags[`${s.sceneId}:without:${id}`]=true;
 }
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 41, limit 40); shrink it, never grow it
 export function companyRoom(s:Save,room:ExpeditionRoom,lead?:string):ExpeditionRoom{
  const here=(id:Companion)=>!absentAt(s,room.id,id)&&(room.id!==s.sceneId&&s.flags[`${room.id}:resolved`]||living(s,id));
  const mira=here('mira'),oren=here('oren');

@@ -9,6 +9,7 @@ const gold='#eeab48',high='#ffe5a1',iron='#34344a',rust='#ae4a2c',hide='#522c28'
 
 /** The original figures use one head joint each. Bake a fitted piece once per
  * silhouette in joint space, sharing its vertices across the cast and portraits. */
+// oxlint-disable-next-line eslint/complexity -- existing hotspot (complexity 59, limit 40); shrink it, never grow it
 function sculpt(detail:Detail,role:Role){
  const vertices:number[]=[],ink:number[]=[],p=new THREE.Vector3(),tint=new THREE.Color();
  const add=(g:THREE.BufferGeometry,c:string,x:number,y:number,z:number,rx=0,ry=0,rz=0)=>{
