@@ -80,7 +80,7 @@ test('a real Curated goblin turn chains to the next actor and never past it',()=
  let steps=0;
  while(s.mode==='combat'&&steps<200){const options=legalActions(s),auto=options.find(a=>a.id==='tactical:auto');
   if(!auto){s=applyAction(s,(options.find(a=>a.id==='tactical:end')??options.find(a=>a.id==='tactical:death')??options[0]!).id,certain);steps++;continue;}
-  const actor=s.turn!.actorId;let before={mode:s.mode,turn:s.turn,activeReaction:undefined,actions:options} as never,links=0;
+  const actor=s.turn!.actorId;const before={mode:s.mode,turn:s.turn,activeReaction:undefined,actions:options} as never;let links=0;
   s=applyAction(s,'tactical:auto',certain);steps++;
   while(continuesTurn(before,{mode:s.mode,turn:s.turn,activeReaction:undefined,actions:legalActions(s)} as never)&&links<8){s=applyAction(s,'tactical:auto',certain);links++;steps++;}
   assert.ok(s.mode!=='combat'||s.turn!.actorId!==actor||!legalActions(s).some(a=>a.id==='tactical:auto'),'the chain stops only when the turn moves on');}

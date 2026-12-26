@@ -32,7 +32,7 @@ test('resting stays quiet when a ration would remain for Scrit or Scrit is alrea
  const after=at(tactical(),'aftermath');quiet(after,'camp:long');
 });
 test('after resting has spent the rations, later actions do not repeat a closure that already happened',()=>{
- let e=applyAction(applyAction(applyAction(echo(),'rest',win),'enter',win),'ledge',win);e.flags.tracks=true;
+ const e=applyAction(applyAction(applyAction(echo(),'rest',win),'enter',win),'ledge',win);e.flags.tracks=true;
  for(const id of ['fight','persuade','distract'])quiet(e,id);
  let t=at(applyAction(tactical(),'camp:long',win),'cookfire');t.flags.tracks=true;
  quiet(t,'fight');quiet(t,'distract');t=applyAction(t,'persuade',win);quiet(t,'prison');assert.ok(!action(t,'prison')!.dangerous);

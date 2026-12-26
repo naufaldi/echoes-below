@@ -21,7 +21,7 @@ test('preparation recovers a failed rushed attempt and keeps alternatives availa
  s.sceneId='archive-7';assert.ok(legalActions(s).some(a=>a.id==='exp_ally:apprentice-testimony'));
 });
 test('garden controls reject repeats, combat, completed rooms and legacy saves',()=>{
- let s=applyAction(garden(),'ink:ask',noDice);assert.throws(()=>applyAction(s,'ink:ask',noDice));
+ const s=applyAction(garden(),'ink:ask',noDice);assert.throws(()=>applyAction(s,'ink:ask',noDice));
  for(const variant of [{...s,mode:'combat' as const},{...s,tactical:undefined},{...s,flags:{...s.flags,'archive-2:resolved':true}}])assert.throws(()=>applyAction(variant,'ink:inspect',noDice));
  assert.ok(publicSave(garden()).scene.entities.some(e=>e.id==='ink-apprentice'&&e.kind==='npc'));
 });

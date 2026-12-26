@@ -20,7 +20,7 @@
       deltas.push(now - last); draws.push(stats.draws); tris.push(stats.tris);
       stats.draws = 0; stats.tris = 0; last = now;
       if (now < end) requestAnimationFrame(step); else {
-        const s = [...deltas.slice(1)].sort((x, y) => x - y);
+        const s = deltas.slice(1).sort((x, y) => x - y);
         const q = p => s[Math.min(s.length - 1, Math.floor(s.length * p))];
         const avg = a => a.slice(1).reduce((x, y) => x + y, 0) / Math.max(1, a.length - 1);
         resolve({ frames: s.length, medianMs: +q(.5).toFixed(2), p95Ms: +q(.95).toFixed(2), maxMs: +s[s.length - 1].toFixed(2), fps: +(1000 / avg(deltas)).toFixed(1), drawCallsPerFrame: Math.round(avg(draws)), trianglesPerFrame: Math.round(avg(tris)) });

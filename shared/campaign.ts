@@ -1,4 +1,4 @@
-import type {Actor,Scene} from './types.js';
+import type {Scene} from './types.js';
 export type ExpeditionId = `archive-${number}`|`market-${number}`|`roots-${number}`|`choir-${number}`|`depth-${number}`;
 export interface ExpeditionRoom {id:ExpeditionId;chapter:number;chapterName:string;title:string;description:string;clue:string;voice:string;choice:[string,string];outcomes:[string,string];enemy: 'skeleton'|'slime'|'spider'|'goblin'|'vark';challenge:'insight'|'agility'|'might'|'presence';dc:number;xp:number;}
 type RoomSeed = [string,string,string,string,[string,string],[string,string],ExpeditionRoom['enemy'],ExpeditionRoom['challenge']];

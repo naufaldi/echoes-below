@@ -9,7 +9,6 @@ import {storyPages} from '../client/story-pages.js';
 const win=(n:number)=>n,lose=()=>1;
 function echoAt(scene:SceneId){const s=createSave({name:'Vark QA',classId:'guardian',backgroundId:'delver',appearanceId:'ember'});s.sceneId=scene;return s;}
 const act=(s:Save,id:string)=>legalActions(s).find(a=>a.id===id);
-const story=(s:Save)=>publicSave(s).logs.map(l=>l.text).join('\n');
 for(const campaign of [undefined,'seventh-chime'] as const)for(const tracks of ['read','missed','skipped'])for(const askScrit of [false,true]){
  test(`${campaign??'classic'}, tracks ${tracks}, ${askScrit?'question Scrit':'bypass Scrit'}: the courier accounts for the caravans before the gate choice`,()=>{
   let s=createSave({name:'Wren',classId:'scout',appearanceId:'moon',backgroundId:'envoy',campaign,rulesVersion:askScrit?CURATED_RULES_VERSION:'echo-v1'});

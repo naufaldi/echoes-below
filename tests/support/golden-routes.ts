@@ -23,7 +23,7 @@ const scripts:Record<string,(string|[string,typeof high])[]>={
 export const goldenCases:GoldenCase[]=[];
 for(const rules of ['echo','curated'] as const){
  const make=()=>createSave({name:'Golden',classId:'adept',backgroundId:'envoy',appearanceId:'moon',rulesVersion:rules==='curated'?CURATED_RULES_VERSION:'echo-v1'});
- for(const [name,steps] of Object.entries(scripts))goldenCases.push({name:`${rules}/${name}`,title:`golden ${rules} ${name}`,replay:on=>route(`${rules}/${name}`,make(),act=>{for(const step of steps)typeof step==='string'?act(step):act(...step);},on)});
+ for(const [name,steps] of Object.entries(scripts))goldenCases.push({name:`${rules}/${name}`,title:`golden ${rules} ${name}`,replay:on=>route(`${rules}/${name}`,make(),act=>{for(const step of steps)if(typeof step==='string')act(step);else act(...step);},on)});
  for(const room of EXPEDITION)for(const choice of [0,1] as const)goldenCases.push({name:`${rules}/${room.id}/${choice}`,title:`golden ${rules} ${room.id} choice ${choice}`,replay:on=>route(`${rules}/${room.id}/${choice}`,previewSave(room.id,rules,choice),act=>{act(`exp_choice:${choice}`);},on)});
 }
 goldenCases.push({name:'tactical/fight',title:'golden tactical fight: hero movement, Help, spell and companion auto',replay:on=>{

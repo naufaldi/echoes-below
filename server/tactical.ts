@@ -3,8 +3,8 @@ import {opportunityAttackers,opportunityThreats,resolveOpportunity} from './oppo
 import {encounterTerrain} from '../shared/encounter-terrain.js';
 import {enemyRole} from '../shared/enemy-roles.js';
 import {ITEMS} from '../shared/logistics.js';
-import type {Actor,ActionOption,ClassId,AnimationCue,PublicCheck,Roll} from '../shared/types.js';
-import {CURATED_RULES_VERSION,CURATED_CLASS_IDS,classResources,resetTurnResources,makeCharacter,modifier,spendAction,spendSlot,takeDamage,heal,deathSave,type CuratedClass} from '../shared/curated-rules.js';
+import type {ActionOption,ClassId,AnimationCue,PublicCheck,Roll} from '../shared/types.js';
+import {CURATED_RULES_VERSION,CURATED_CLASS_IDS,classResources,resetTurnResources,makeCharacter,modifier,spendAction,spendSlot,takeDamage,heal,deathSave} from '../shared/curated-rules.js';
 import {findPath,reachable,lineOfSight,approachTarget,type Cell} from '../shared/tactical-grid.js';
 import {actorDisplayName} from '../shared/visual-identity.js';
 import type {CompanionDirective} from '../shared/tactical-state.js';
@@ -99,7 +99,7 @@ function savingRoll(s:Save,id:string,dice:Dice,ability:'dexterity'|'constitution
  return rollD20(dice,modifier(c.abilities[ability])+(trained?c.proficiency:0)+bless,purpose+(bless?` (Bless +${bless})`:''));
 }
 function resolve(s:Save,id:string,dice:Dice){
- const t=s.tactical!,actorId=s.turn!.actorId,a=members(s).find(a=>a.id===actorId)!;let c=t.actors[actorId];const [,kind,targetId,rankText]=id.split(':');const rank=Number((kind==='bless'?targetId:rankText)??1);
+ const t=s.tactical!,actorId=s.turn!.actorId,a=members(s).find(a=>a.id===actorId)!;const c=t.actors[actorId];const [,kind,targetId,rankText]=id.split(':');const rank=Number((kind==='bless'?targetId:rankText)??1);
  const animation:AnimationCue|undefined=['missile','bless','cure','healing_word'].includes(kind)?'spell':['potion','second_wind'].includes(kind)?'item':kind==='dodge'?'dodge':kind==='attack'?(a.side==='party'?(['wizard','cleric'].includes(c.classId)?'spell':c.classId==='rogue'?'ranged':'melee'):(enemyRole(a)?.range??5)>10?'ranged':'melee'):undefined;
  const record=(state:Save,text:string,speaker:string,rolls:Roll[]=[],outcome?:Outcome)=>{projectTactical(state);log(state,text,speaker,rolls,'rules',animation,undefined,outcome);};
 
@@ -129,7 +129,7 @@ function resolve(s:Save,id:string,dice:Dice){
  else if(kind==='missile'){t.actors[actorId]=spendSlot(spendAction(c,'action'),rank);t.actors[actorId].features={...classResources(c),slotSpent:true};const rolls=[];let damage=0;for(let dart=0;dart<rank+2;dart++){const r=damageRoll(dice,4,1,'Magic Missile dart');rolls.push(r);damage+=r.total;const victim=t.actors[targetId];let saveTotal:number|undefined;if(victim.concentration){const check=savingRoll(s,targetId,dice,'constitution','Concentration');rolls.push(check);saveTotal=check.total;}t.actors[targetId]=takeDamage(victim,r.total,false,saveTotal);}const target=members(s).find(x=>x.id===targetId)!;if(target.side==='enemy'&&t.actors[targetId].hp===0)t.actors[targetId].dead=true;record(s,`${a.name} casts Magic Missile (level ${rank} slot) at ${actorDisplayName(target,s.enemies)} for ${damage} force damage.`,actorId,rolls);}
  else if(kind==='help'){t.actors[actorId]=spendAction(c,'action');t.attackHelp=[...(t.attackHelp??[]).filter(e=>e.sourceId!==actorId||e.targetId!==targetId),{sourceId:actorId,targetId}];record(s,`${a.name} distracts ${actorDisplayName(members(s).find(x=>x.id===targetId)!,s.enemies)}. An ally’s next attack roll against that foe has advantage until ${a.name}’s next turn.`,actorId);}
  else if(kind==='dodge'){t.actors[actorId]=spendAction(c,'action');a.guard=true;record(s,`${a.name} dodges until their next turn.`,actorId);}
- else if(kind==='potion'||kind==='cure'||kind==='healing_word'){t.actors[actorId]=spendAction(c,kind==='healing_word'?'bonus':'action');let r=damageRoll(dice,kind==='cure'?8:4,kind!=='potion'?modifier(c.abilities.wisdom):2,'Healing');for(let i=1;i<(kind==='potion'?2:rank*2);i++){const extra=dice(r.sides);r.values.push(extra);r.kept+=extra;r.total+=extra;}if(kind!=='potion'&&c.classId==='cleric'&&c.level>=3){r.modifier+=2+rank;r.total+=2+rank;}
+ else if(kind==='potion'||kind==='cure'||kind==='healing_word'){t.actors[actorId]=spendAction(c,kind==='healing_word'?'bonus':'action');const r=damageRoll(dice,kind==='cure'?8:4,kind!=='potion'?modifier(c.abilities.wisdom):2,'Healing');for(let i=1;i<(kind==='potion'?2:rank*2);i++){const extra=dice(r.sides);r.values.push(extra);r.kept+=extra;r.total+=extra;}if(kind!=='potion'&&c.classId==='cleric'&&c.level>=3){r.modifier+=2+rank;r.total+=2+rank;}
   if(kind!=='potion'){t.actors[actorId]=spendSlot(t.actors[actorId],rank);t.actors[actorId].features={...classResources(c),slotSpent:true};}else a.potions--;t.actors[targetId]=heal(t.actors[targetId],r.total);if(kind!=='potion'&&c.classId==='cleric'&&c.level>=6&&targetId!==actorId)t.actors[actorId]=heal(t.actors[actorId],2+rank);record(s,`${a.name} heals ${members(s).find(x=>x.id===targetId)!.name} for ${r.total}${kind==='potion'?'':` using a level ${rank} slot`}.`,actorId,[r]);
  }else if(kind==='attack'&&a.side==='party'&&c.classId==='cleric'){
   t.actors[actorId]=spendAction(c,'action');const target=members(s).find(x=>x.id===targetId)!,victim=t.actors[targetId],r=savingRoll(s,targetId,dice,'dexterity','Sacred Flame · Dexterity save');const rolls=[r],dc=8+c.proficiency+modifier(c.abilities.wisdom);let damage=0;
