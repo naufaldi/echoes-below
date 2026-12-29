@@ -61,6 +61,47 @@ test('personal regroup skips planning and replays the same bare command after an
   current=s;await send(legacy,false);assert.deepEqual(requests.splice(0),['GET','POST']);assert.equal(posted,planned);
  }
 });
+test('personal Echo end turn with both companions down stays bare after another tab heals Mira',async t=>{
+ const {api}=await import(new URL('../client/api.ts?down',import.meta.url).href);
+ let game=createSave({name:'Aria',classId:'guardian',raceId:'elf',backgroundId:'envoy',appearanceId:'moon',companions:{mira:{classId:'scout',raceId:'elf',appearanceId:'moss'},oren:{classId:'scout',raceId:'dwarf',appearanceId:'ember'}}});
+ for(const action of ['enter','ledge','fight','end_turn','end_turn']){
+  let i=0;
+  game=applyAction(game,action,n=>action==='fight'?[15,1,1,20,20][i++]??n:i++===0?1:n);
+ }
+ const s=publicSave(game),mode=getAIMode(),path='/api/saves/'+s.id,requests:string[]=[];
+ assert.deepEqual(s.party.map(a=>a.hp),[24,0,0]);
+ assert.ok(!s.actions.some(a=>a.id==='cancel_regroup'));
+ const body={actionId:'end_turn',expectedRevision:s.revision,commandId:crypto.randomUUID()};
+ t.after(()=>{setOwnKey('');setAIMode(mode);});
+ setOwnKey('test-only');setAIMode('personal');
+ let current=s,posted='',lost=true;
+ t.mock.method(globalThis,'fetch',async(url:string,init:RequestInit)=>{
+  if(url==='/api/session')return Response.json({csrfToken:'test'});
+  if(url===path){requests.push('GET');return Response.json(current);}
+  if(url===path+'/actions'){requests.push('POST');posted=String(init.body);if(lost)throw new Error('lost response');return Response.json(current);}
+  requests.push('plan');
+  return Response.json({output:[{content:[{text:'{"mira":"guard"}'}]}]});
+ });
+ const send=(command:object,retry:boolean,save=s)=>api(path+'/actions',command,{save,retry});
+ await assert.rejects(send(body,false),{code:'OFFLINE'});
+ const first=requests.splice(0);
+ assert.deepEqual(JSON.parse(posted),body);
+ lost=false;
+ current=publicSave(applyAction(applyAction(game,'end_turn',()=>1),'heal:mira',()=>1));
+ await send(body,true);
+ assert.deepEqual(requests.splice(0),['GET','POST']);assert.deepEqual(JSON.parse(posted),body);
+ assert.deepEqual(first,['POST']);
+ await send({...body},true);assert.deepEqual(requests.splice(0),['GET','plan','POST']);
+ const standing={...body,commandId:crypto.randomUUID(),expectedRevision:current.revision};
+ await send(standing,false,current);assert.deepEqual(requests.splice(0),['GET','plan','POST']);
+ current=s;
+ for(const party of [s.party.slice(0,2),[...s.party,s.party[1]!],s.party.map(a=>a.id==='oren'?{...a,id:'mira'}:a)]){
+  await send({...body,commandId:crypto.randomUUID()},false,{...s,party});assert.deepEqual(requests.splice(0),['GET','POST']);
+ }
+ for(const command of [{...body},{...body,commandId:crypto.randomUUID(),companionPlans:{}},{...body,commandId:crypto.randomUUID(),actionId:'continue'}]){
+  await send(command,false);assert.deepEqual(requests.splice(0),['GET','POST']);
+ }
+});
 test('only a new personal command confirmed behind its own save skips buying a plan and still posts',async t=>{
  const {api}=await import(new URL('../client/api.ts?stale',import.meta.url).href);
  let game=createSave({name:'QA',classId:'cleric',raceId:'elf',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'curated-srd-5.2.1-v1'});
