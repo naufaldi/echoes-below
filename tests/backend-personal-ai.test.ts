@@ -1,9 +1,34 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {createSave,publicSave} from '../server/game.js';
+import {applyAction,createSave,publicSave} from '../server/game.js';
 import {ownDialogue,setOwnKey,ownStructured} from '../client/own-ai.js';
 import {getAIMode,setAIMode} from '../client/ai-mode.js';
 const save=()=>publicSave(createSave({name:'QA',classId:'adept',raceId:'human',backgroundId:'delver',appearanceId:'moon'}));
+test('a personal enemy step posts the offered command directly, but uncertain turns still check for plans',async t=>{
+ const {api}=await import(new URL('../client/api.ts?enemy',import.meta.url).href);
+ let game=createSave({name:'QA',classId:'cleric',raceId:'elf',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'curated-srd-5.2.1-v1'});
+ for(const action of ['enter','ledge','fight']){let i=0;game=applyAction(game,action,n=>action==='fight'&&++i<=3?1:n);}
+ const s=publicSave(game),mode=getAIMode(),path='/api/saves/'+s.id,requests:string[]=[];
+ const body={actionId:'tactical:auto',expectedRevision:s.revision,commandId:crypto.randomUUID()};
+ t.after(()=>{setOwnKey('');setAIMode(mode);});
+ setOwnKey('test-only');setAIMode('personal');
+ let rejected=false;
+ t.mock.method(globalThis,'fetch',async(url:string,init:RequestInit)=>{
+  if(url==='/api/session')return Response.json({csrfToken:'test'});
+  requests.push(init.method!);
+  if(url===path)return rejected?Response.json({error:'NOT_FOUND'},{status:404}):Response.json(s);
+  assert.equal(url,path+'/actions');assert.deepEqual(JSON.parse(String(init.body)),body);
+  assert.equal(new Headers(init.headers).get('x-echoes-ai-mode'),'personal');
+  return rejected?Response.json({error:'CSRF'},{status:403}):Response.json(s);
+ });
+ const send=(state:typeof s,retry=false)=>api(path+'/actions',body,{save:state,retry});
+ await send(s);assert.deepEqual(requests.splice(0),['POST']);
+ for(const state of [{...s,id:'other'},{...s,revision:s.revision+1},{...s,activeReaction:'hero'},{...s,tactical:{...s.tactical!,takeover:'mira'}},{...s,actions:[]},{...s,enemies:[]}]){
+  await send(state);assert.deepEqual(requests.splice(0),['GET','POST']);
+ }
+ await send(s,true);assert.deepEqual(requests.splice(0),['GET','POST']);
+ rejected=true;await assert.rejects(send(s),{code:'NOT_FOUND'});assert.deepEqual(requests,['POST','GET']);
+});
 test('a personal text preview already behind the save recovers without spending a model call or posting a preview',async t=>{
  const {api,movedOn,MOVED_ON_COPY}=await import(new URL('../client/api.ts?personal-preview',import.meta.url).href);
  const current=save(),mode=getAIMode(),path='/api/saves/'+current.id,requests:string[]=[];
