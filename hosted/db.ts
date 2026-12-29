@@ -1,5 +1,5 @@
 import {GameError,type Save,publicSave,sceneTitle,assertSaveVersion} from '../server/game.js';
-export interface Statement{bind(...values:unknown[]):Statement;first<T=Record<string,unknown>>():Promise<T|null>;all<T=Record<string,unknown>>():Promise<{results:T[]}>;run():Promise<{meta:{changes:number}}>}
+export interface Statement{bind(...values:unknown[]):Statement;first<T=Record<string,unknown>>():Promise<T|null>;all<T=Record<string,unknown>>():Promise<{results:T[]}>;run():Promise<{success?:boolean;error?:string;meta:{changes:number}}>}
 export interface Database{prepare(sql:string):Statement;batch(statements:Statement[]):Promise<Awaited<ReturnType<Statement['run']>>[]>}
 export const ADVENTURE_LIMIT=30;
 export class Store{
@@ -20,10 +20,11 @@ export class Store{
  async commit(before:Save,after:Save,commandId:string,hash:string){
   const checkpointId=after.sceneId!==before.sceneId?crypto.randomUUID():null;
   if(checkpointId)after.checkpointIds.push({id:checkpointId,label:sceneTitle(after.sceneId)});
-  const result=publicSave(after),body=JSON.stringify(after);
-  const statements=[this.db.prepare('INSERT INTO commands(owner,id,save_id,hash,result) SELECT ?,?,?,?,? FROM saves WHERE id=? AND owner=? AND revision=? ON CONFLICT(owner,id) DO NOTHING').bind(this.owner,commandId,after.id,hash,JSON.stringify(result),before.id,this.owner,before.revision),this.db.prepare('UPDATE saves SET revision=?,body=?,updated_at=? WHERE id=? AND owner=? AND revision=? AND EXISTS(SELECT 1 FROM commands WHERE owner=? AND id=? AND hash=?)').bind(after.revision,body,after.updatedAt,after.id,this.owner,before.revision,this.owner,commandId,hash)];
-  if(checkpointId)statements.push(this.db.prepare('INSERT INTO checkpoints(id,owner,save_id,body) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM commands WHERE owner=? AND id=? AND hash=? AND result=?)').bind(checkpointId,this.owner,after.id,body,this.owner,commandId,hash,JSON.stringify(result)));
-  await this.db.batch(statements);
+  const result=JSON.stringify(publicSave(after)),body=JSON.stringify(after);
+  const statements=[this.db.prepare('INSERT INTO commands(owner,id,save_id,hash,result) SELECT ?,?,?,?,? FROM saves WHERE id=? AND owner=? AND revision=? ON CONFLICT(owner,id) DO NOTHING').bind(this.owner,commandId,after.id,hash,result,before.id,this.owner,before.revision),this.db.prepare('UPDATE saves SET revision=?,body=?,updated_at=? WHERE id=? AND owner=? AND revision=? AND EXISTS(SELECT 1 FROM commands WHERE owner=? AND id=? AND hash=?)').bind(after.revision,body,after.updatedAt,after.id,this.owner,before.revision,this.owner,commandId,hash)];
+  if(checkpointId)statements.push(this.db.prepare('INSERT INTO checkpoints(id,owner,save_id,body) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM commands WHERE owner=? AND id=? AND hash=? AND result=?)').bind(checkpointId,this.owner,after.id,body,this.owner,commandId,hash,result));
+  const rows=await this.db.batch(statements);
+  if(Array.isArray(rows)&&rows.length===statements.length&&statements.every((_,i)=>rows[i]?.success===true&&rows[i].error===undefined&&rows[i].meta?.changes===1))return JSON.parse(result);
   const stored=await this.duplicate(commandId,hash);if(!stored)throw new GameError(409,'STALE_REVISION','Another choice landed first. Reload your adventure.');return stored;
  }
  /** caller has verified ownership by reading the save */
