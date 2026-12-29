@@ -29,7 +29,12 @@ async function enemyStep<T>(path:string,body:unknown,retry:boolean){
   throw e;
  }
 }
-export async function api<T>(path:string,body?:unknown,turn?:{save:PublicSave;retry:boolean}):Promise<T>{
+type SubmittedTurn={save:PublicSave;retry:boolean};
+function staleFirstSend(turn:SubmittedTurn|undefined,path:string,b:Record<string,unknown>,current:PublicSave){
+ return turn?.retry===false&&path===`/api/saves/${turn.save.id}/actions`&&current.id===turn.save.id&&
+  b.expectedRevision===turn.save.revision&&current.revision>turn.save.revision&&typeof b.commandId==='string'&&!planCache.has(b.commandId);
+}
+export async function api<T>(path:string,body?:unknown,turn?:SubmittedTurn):Promise<T>{
  if(isPaidEndpoint(path,body)&&(getAIMode()==='off'||getAIMode()==='personal'&&!ownKeyConfigured()))throw new Error('Choose who pays for live AI in Settings first. With live AI off, nothing is charged.');
  if(getAIMode()==='personal'&&ownKeyConfigured()&&body&&typeof body==='object'){
   const b=body as Record<string,unknown>,match=path.match(/^\/api\/saves\/([^/]+)\/dialogue$/);
@@ -43,11 +48,15 @@ export async function api<T>(path:string,body?:unknown,turn?:{save:PublicSave;re
   }
   if(/\/saves\/[^/]+\/actions$/.test(path)&&b.actionId==='tactical:auto'){
    if(turn&&offeredEnemyTurn(turn.save,path,b.expectedRevision))return enemyStep<T>(path,b,turn.retry);
-   const s=await raw<PublicSave>(path.replace(/\/actions$/,'')),request=tacticalRequest(s);
+   const s=await raw<PublicSave>(path.replace(/\/actions$/,''));
+   if(staleFirstSend(turn,path,b,s))return raw<T>(path,b);
+   const request=tacticalRequest(s);
    if(request){try{const companionPlans=planCache.get(b.commandId as string)??checkedTacticalPlan(s,await ownStructured(tacticalPrompt,request.context,request.schema));planCache.set(b.commandId as string,companionPlans);if(planCache.size>30)planCache.delete(planCache.keys().next().value!);return raw<T>(path,{...b,companionPlans});}catch{return raw<T>(path,b);}}
   }
   if(/\/saves\/[^/]+\/actions$/.test(path)&&['end_turn','continue'].includes(b.actionId as string)){
-   const s=await raw<PublicSave>(path.replace(/\/actions$/,'')),choices=companionOptions(s.party,s.enemies);
+   const s=await raw<PublicSave>(path.replace(/\/actions$/,''));
+   if(staleFirstSend(turn,path,b,s))return raw<T>(path,b);
+   const choices=companionOptions(s.party,s.enemies);
    if(Object.keys(choices).length){try{const companionPlans=planCache.get(b.commandId as string)??await ownStructured('Choose one offered action per companion. Oren heals downed allies first, otherwise attacks; Mira attacks vulnerable targets. Never invent targets or outcomes.',{party:s.party,enemies:s.enemies,choices},{type:'object',properties:Object.fromEntries(Object.entries(choices).map(([id,legal])=>[id,{type:'string',enum:legal}])),required:Object.keys(choices),additionalProperties:false});planCache.set(b.commandId as string,companionPlans);if(planCache.size>30)planCache.delete(planCache.keys().next().value!);return raw<T>(path,{...b,companionPlans});}catch{/* The authoritative engine has protective fallback tactics. */}}
   }
   if(path==='/api/transcriptions'){const bytes=Uint8Array.from(atob(b.audioBase64 as string),c=>c.charCodeAt(0)),form=new FormData();form.set('model','whisper-1');form.set('file',new Blob([bytes],{type:'audio/wav'}),'speech.wav');return await(await ownRequest('audio/transcriptions',form)).json() as T;}
