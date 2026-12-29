@@ -166,7 +166,6 @@ export async function buildApp(options:{database?:string;dice?:Dice;ai?:AIProvid
  });
  app.get("/api/usage",async(req)=>{
   const query=z.object({saveId:id}).strict().parse(req.query);
-  storage.read(query.saveId);
   return storage.usage(query.saveId);
  });
  registerDevPreview(app,storage);
