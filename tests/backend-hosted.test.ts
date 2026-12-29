@@ -5,6 +5,7 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {planningOnce} from '../hosted/planning-once.js';
 import worker from '../hosted/worker.js';
 import {Store,type Database,type Statement} from '../hosted/db.js';
+import {createSave,applyAction} from '../server/game.js';
 import {reserve} from '../hosted/ai.js';
 import {buildApp} from '../server/app.js';
 import {narrationEntries} from '../client/session.js';
@@ -13,10 +14,66 @@ import {runProfile} from '../scripts/playstyle-profiles.js';
 class DB implements Database{
  sql=new DatabaseSync(':memory:');constructor(){for(const file of readdirSync('drizzle').filter(f=>f.endsWith('.sql')).sort())this.sql.exec(readFileSync('drizzle/'+file,'utf8'));}
  prepare(query:string):Statement{let values:unknown[]=[];const {sql}=this;return {bind(...args){values=args;return this;},async first<T>(){return (sql.prepare(query).get(...values as never[])??null) as T|null;},async all<T>(){return{results:sql.prepare(query).all(...values as never[]) as T[]};},async run(){const result=sql.prepare(query).run(...values as never[]);return{meta:{changes:Number(result.changes)}};}};}
- async batch(statements:Statement[]){this.sql.exec('BEGIN');try{const r=[];for(const s of statements)r.push(await s.run());this.sql.exec('COMMIT');return r;}catch(e){this.sql.exec('ROLLBACK');throw e;}}
+ async batch(statements:Statement[]){this.sql.exec('BEGIN');try{const r=[];for(const s of statements)r.push({success:true,...await s.run()});this.sql.exec('COMMIT');return r;}catch(e){this.sql.exec('ROLLBACK');throw e;}}
 }
 async function client(db:DB,key?:string){const env={DB:db,OPENAI_API_KEY:key,ASSETS:{async fetch(){return new Response('game');}}};let cookie='',csrf='';return {async request(path:string,body?:unknown){const response=await worker.fetch(new Request('https://game.test'+path,{method:body===undefined?'GET':'POST',headers:{cookie,'Content-Type':'application/json','x-csrf-token':csrf,Origin:'https://game.test'},body:body===undefined?undefined:JSON.stringify(body)}),env);if(path==='/api/session'){cookie=response.headers.get('set-cookie')!.split(';')[0];const d=await response.clone().json() as {csrfToken:string};csrf=d.csrfToken;}return{status:response.status,data:await response.json() as any};}};}
 const input={name:'Aria',classId:'cleric',raceId:'elf',backgroundId:'envoy',appearanceId:'moon'};
+
+class CommitDB extends DB{
+ reads=0;
+ override prepare(query:string){
+  const statement=super.prepare(query),first=statement.first;
+  statement.first=<T>()=>{this.reads++;return first<T>();};
+  return statement;
+ }
+}
+test('hosted action and checkpoint winners return the stored public result without another read',async t=>{
+ const db=new CommitDB(),store=new Store(db,'owner');t.after(()=>db.sql.close());
+ let before=createSave(input as never);await store.create(before);
+ for(const id of ['tracks:hero','enter']){
+  const after=applyAction(before,id,n=>n),result=await store.commit(before,after,id,id);
+  const row=db.sql.prepare('SELECT result FROM commands WHERE id=?').get(id)!;
+  assert.deepEqual(result,JSON.parse(row.result as string));assert.ok(!('flags' in result)&&!('checkpointIds' in result));
+  assert.equal(db.reads,0,id);
+  before=after;
+ }
+});
+test('competing hosted rolls return only the committed roll, even on later replay',async t=>{
+ const db=new DB(),a=new Store(db,'owner'),b=new Store(db,'owner');t.after(()=>db.sql.close());
+ const before=createSave(input as never);await a.create(before);
+ const high=applyAction(before,'tracks:hero',n=>n),low=applyAction(before,'tracks:hero',()=>1);
+ assert.notDeepEqual(high.logs,low.logs);
+ const batch=db.batch.bind(db);
+ let queue:Promise<unknown>=Promise.resolve();
+ db.batch=statements=>{const next=queue.then(()=>batch(statements));queue=next;return next;};
+ const [winner,replay]=await Promise.all([a.commit(before,high,'cmd','hash'),b.commit(before,low,'cmd','hash')]);
+ assert.deepEqual(replay,winner);assert.deepEqual((await a.read(before.id)).logs,high.logs);
+ await assert.rejects(b.commit(before,low,'cmd','other'),{code:'COMMAND_REUSED'});
+ await assert.rejects(b.commit(before,low,'other','hash'),{code:'STALE_REVISION'});
+ await assert.rejects(new Store(db,'other').commit(before,low,'cmd','hash'),{code:'STALE_REVISION'});
+ await a.commit(high,applyAction(high,'enter',n=>n),'next','next');
+ assert.deepEqual(await b.duplicate('cmd','hash'),winner);
+});
+test('uncertain hosted batch results always reread the authoritative checkpoint winner',async t=>{
+ const db=new DB(),store=new Store(db,'owner');t.after(()=>db.sql.close());
+ const before=createSave(input as never);await store.create(before);
+ const commit=()=>store.commit(before,applyAction(before,'enter',n=>n),'cmd','hash');
+ const winner=await commit(),batch=db.batch.bind(db),ok={success:true,meta:{changes:1}};
+ const partial=[ok,ok,ok];delete partial[1];
+ for(const rows of [[ok,ok],partial,[ok,ok,ok,ok],[{success:true},ok,ok],[{meta:{changes:1}},ok,ok],[ok,{...ok,error:'aborted'},ok],[ok,{...ok,success:false},ok],[ok,ok,{success:true,meta:{changes:'1'}}]]){
+  db.batch=async statements=>{await batch(statements);return rows as typeof ok[];};
+  assert.deepEqual(await commit(),winner);
+ }
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM checkpoints').get()!.n,2);
+});
+test('a checkpoint abort rolls back the hosted action and command',async t=>{
+ const db=new DB(),store=new Store(db,'owner');t.after(()=>db.sql.close());
+ const before=createSave(input as never);await store.create(before);
+ db.sql.exec("CREATE TRIGGER abort_checkpoint BEFORE INSERT ON checkpoints BEGIN SELECT RAISE(ABORT,'checkpoint failed'); END");
+ await assert.rejects(store.commit(before,applyAction(before,'enter',n=>n),'cmd','hash'),/checkpoint failed/);
+ assert.equal(await store.duplicate('cmd','hash'),null);assert.equal((await store.read(before.id)).revision,0);
+ assert.equal(db.sql.prepare('SELECT count(*) n FROM checkpoints').get()!.n,1);
+});
 
 async function localClient(t:TestContext){
  const app=await buildApp({database:':memory:',ai:false,dice:n=>n});
