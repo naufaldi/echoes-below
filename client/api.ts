@@ -15,7 +15,21 @@ const dropped=()=>new ApiFailure(OFFLINE_COPY,0,'OFFLINE');
 const reach=(path:string,init?:RequestInit)=>fetch(path,init).catch(()=>{throw dropped();});
 async function establish(){if(csrf)return;if(!session)session=reach('/api/session').then(async r=>{if(!r.ok)throw dropped();csrf=(await r.json()).csrfToken;}).finally(()=>{session=null;});await session;}
 async function raw<T>(path:string,body?:unknown):Promise<T>{await establish();const r=await reach(path,{method:body===undefined?'GET':'POST',headers:body===undefined?{}:{'Content-Type':'application/json','x-csrf-token':csrf,'x-echoes-ai-mode':getAIMode()},body:body===undefined?undefined:JSON.stringify(body)});if(r.ok&&r.headers.get('content-type')?.startsWith('audio/'))return {url:URL.createObjectURL(await r.blob())} as T;const d=await r.json().catch(()=>{throw r.ok||r.status>=500?dropped():new ApiFailure('The request could not finish.',r.status);});if(!r.ok){if(r.status===403)csrf='';const code=typeof d.error==='string'?d.error:'';throw new ApiFailure(movedOn(new ApiFailure('',r.status,code))?MOVED_ON_COPY:d.message||'The request could not finish.',r.status,code);}return d;}
-export async function api<T>(path:string,body?:unknown):Promise<T>{
+function offeredEnemyTurn(s:PublicSave,path:string,revision:unknown){
+ const actor=s.turn?.actorId;
+ return path===`/api/saves/${s.id}/actions`&&s.revision===revision&&s.mode==='combat'&&s.tactical?.takeover===null&&!s.activeReaction&&!s.tacticalProposal&&
+  !!actor&&s.enemies.some(a=>a.id===actor&&a.side==='enemy')&&!s.party.some(a=>a.id===actor)&&s.actions.some(a=>a.id==='tactical:auto'&&a.actorId===actor);
+}
+async function enemyStep<T>(path:string,body:unknown,retry:boolean){
+ const savePath=path.replace(/\/actions$/,'');
+ if(retry)await raw(savePath);
+ try{return await raw<T>(path,body);}
+ catch(e){
+  if(!retry&&e instanceof ApiFailure&&e.status===403&&e.code==='CSRF')await raw(savePath);
+  throw e;
+ }
+}
+export async function api<T>(path:string,body?:unknown,turn?:{save:PublicSave;retry:boolean}):Promise<T>{
  if(isPaidEndpoint(path,body)&&(getAIMode()==='off'||getAIMode()==='personal'&&!ownKeyConfigured()))throw new Error('Choose who pays for live AI in Settings first. With live AI off, nothing is charged.');
  if(getAIMode()==='personal'&&ownKeyConfigured()&&body&&typeof body==='object'){
   const b=body as Record<string,unknown>,match=path.match(/^\/api\/saves\/([^/]+)\/dialogue$/);
@@ -28,6 +42,7 @@ export async function api<T>(path:string,body?:unknown):Promise<T>{
    return raw<T>(path,{saveId:s.id,expectedRevision:b.expectedRevision,actionId:value.actionId});
   }
   if(/\/saves\/[^/]+\/actions$/.test(path)&&b.actionId==='tactical:auto'){
+   if(turn&&offeredEnemyTurn(turn.save,path,b.expectedRevision))return enemyStep<T>(path,b,turn.retry);
    const s=await raw<PublicSave>(path.replace(/\/actions$/,'')),request=tacticalRequest(s);
    if(request){try{const companionPlans=planCache.get(b.commandId as string)??checkedTacticalPlan(s,await ownStructured(tacticalPrompt,request.context,request.schema));planCache.set(b.commandId as string,companionPlans);if(planCache.size>30)planCache.delete(planCache.keys().next().value!);return raw<T>(path,{...b,companionPlans});}catch{return raw<T>(path,b);}}
   }
