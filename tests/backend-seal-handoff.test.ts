@@ -2,9 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,createSave,legalActions,publicSave,type Save} from '../server/game.js';
 import {narrationFor} from '../client/session.js';
-import {runProfile} from '../scripts/playstyle-profiles.js';
-import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
-import type {PresentationFrame} from '../shared/types.js';
+import {handoff} from './support/seal-handoff.js';
 
 /** NAU-468 / STORY_BIBLE A-2: after a won bell fight, someone still standing takes the brace's weight on the story page before the aftermath. */
 const mid=(n:number)=>Math.ceil(n/2),high=(n:number)=>n;
@@ -25,7 +23,6 @@ function lastBlow(s:Save,setup:(s:Save)=>void){
  }
  throw Error('the fight never ended');
 }
-const handoff=(frames:PresentationFrame[])=>frames.filter(f=>/brace/.test(f.log.text)&&/weight/.test(f.log.text));
 
 for(const [route,prep,dice] of [
  ['a direct fight',()=>{},mid],
@@ -74,12 +71,4 @@ test('a successful parley keeps its own transfer and offers both guardians, with
  assert.equal(handoff(p.presentation!).length,0);
  assert.ok(p.presentation!.some(f=>/transfer the seal without breaking its ward/.test(f.log.prose??f.log.text)));
  assert.deepEqual(p.actions.map(a=>a.id).filter(id=>id==='secure'||id==='entrust'),['secure','entrust']);
-});
-
-for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)test(`the aggressive ${rules==='echo-v1'?'Echo':'Curated'} run shows the handoff once, right before the aftermath`,()=>{
- let shown:PresentationFrame[]|undefined;
- runProfile('aggressive',rules,'guardian',s=>{if(s.sceneId==='aftermath'&&s.mode==='explore'&&!shown)shown=publicSave(s).presentation;});
- assert.ok(shown,'the run reached the aftermath');
- assert.equal(handoff(shown).length,1);
- assert.equal(shown.at(-1)!.sceneId,'bell');
 });

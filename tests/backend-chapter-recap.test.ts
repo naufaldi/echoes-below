@@ -11,6 +11,9 @@ import {CHAPTER_PAGES,type ChapterRecap} from '../shared/chapter-pages.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import {runProfile,type ProfileRun} from '../scripts/playstyle-profiles.js';
 import {copyAudit} from './support/copy-audit.js';
+import {MIRA,OREN,same,tempDb,type Written} from './support/journal.js';
+import {handoff} from './support/seal-handoff.js';
+import type {GameLog,PresentationFrame} from '../shared/types.js';
 
 /** The Chapter I option each profile takes (scripts/playstyle-profiles.ts), by scene. */
 const CHAPTER_ONE_IDS={diplomatic:{cookfire:'offer',prison:'unlock',bell:'negotiate',aftermath:'entrust'},aggressive:{cookfire:'fight',prison:'force',bell:'fight',aftermath:'secure'}} as const;
@@ -18,29 +21,68 @@ const XP_LINE=/^The party gains (\d+) XP\.$/;
 const chapterOf=(sceneId:string)=>expeditionRoom(sceneId)?.chapter??1;
 const firstSentence=(text:string)=>text.match(/^.*?[.!?](?=\s|$)/)?.[0]??text;
 
-interface Observed {run:ProfileRun;copy:{found:string[];levelUps:number};xp:number[];labels:Record<string,Record<string,string>>;ledgers:Record<number,PlaystyleLedger>;shown:Record<number,string>;counts:number[];xpLines:{text:string;xp?:number}[];}
+interface Observed {run:ProfileRun;written:Written[];aftermath?:PresentationFrame[];copy:{found:string[];levelUps:number};xp:number[];labels:Record<string,Record<string,string>>;ledgers:Record<number,PlaystyleLedger>;shown:Record<number,string>;counts:number[];xpLines:{text:string;xp?:number}[];}
 /** Plays a profile and records, independently of the recap code, what the player was offered, the XP each chapter earned, the ledger as each chapter began, and each recap the first time it appeared. */
 const observed=new Map<string,Observed>();
 function observe(profile:'diplomatic'|'aggressive',rules:'echo-v1'|typeof CURATED_RULES_VERSION):Observed{
  const cached=observed.get(profile+rules);if(cached)return cached;
  const audit=copyAudit();
+ let aftermath:PresentationFrame[]|undefined,mode='explore';
  let o:Omit<Observed,'run'|'copy'>,seen:Set<string>,lastXp=0,saveId='';
  const look=(s:Save)=>{
   // The aggressive profile retries with another seed when a party falls; only the finished attempt counts.
-  if(s.id!==saveId){saveId=s.id;o={xp:[0,0,0,0,0,0,0],labels:{},ledgers:{},shown:{},counts:[],xpLines:[]};seen=new Set();lastXp=0;}
-  const {xp,labels,ledgers,shown,counts,xpLines}=o;
+  if(s.id!==saveId){saveId=s.id;mode='explore';o={written:[],xp:[0,0,0,0,0,0,0],labels:{},ledgers:{},shown:{},counts:[],xpLines:[]};seen=new Set();lastXp=0;}
+  const {written,xp,labels,ledgers,shown,counts,xpLines}=o;
   xp[chapterOf(s.sceneId)]+=(s.xp??0)-lastXp;lastXp=s.xp??0;
   for(const a of legalActions(s))(labels[s.sceneId]??={})[a.id]=a.label;
   const room=expeditionRoom(s.sceneId);if(room&&EXPEDITION.find(r=>r.chapter===room.chapter)===room&&!ledgers[room.chapter-1])ledgers[room.chapter-1]=playstyleLedger(s);
   const view=publicSave(s);audit.look(s,view);counts.push(view.chapterRecaps?.length??0);
+  if(s.sceneId==='aftermath'&&s.mode==='explore'&&!aftermath)aftermath=view.presentation;
   for(const recap of view.chapterRecaps??[])shown[recap.chapter]??=JSON.stringify(recap);
-  for(const l of s.logs)if(!seen.has(l.id)){seen.add(l.id);if(XP_LINE.test(l.text))xpLines.push({text:l.text,xp:l.xp});}
+  for(const l of s.logs)if(!seen.has(l.id)){seen.add(l.id);written.push({...structuredClone(l),inFight:mode==='combat'||s.mode==='combat'});if(XP_LINE.test(l.text))xpLines.push({text:l.text,xp:l.xp});}
+  mode=s.mode;
  };
  const run=runProfile(profile,rules,'guardian',look);
  o!.ledgers[6]=run.finalLedger;
- const result={run,copy:audit.result(),...o!};observed.set(profile+rules,result);return result;
+ const result={run,aftermath,copy:audit.result(),...o!};observed.set(profile+rules,result);return result;
 }
 const strings=(recaps:ChapterRecap[])=>recaps.flatMap(r=>[...r.changes,...r.choices.map(c=>c.choice)]);
+
+for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)test(`the aggressive ${rules==='echo-v1'?'Echo':'Curated'} run shows the handoff once, right before the aftermath`,()=>{
+ const shown=observe('aggressive',rules).aftermath;
+ assert.ok(shown,'the run reached the aftermath');
+ assert.equal(handoff(shown).length,1);
+ assert.equal(shown.at(-1)!.sceneId,'bell');
+});
+
+for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)test(`${rules}: after a long peaceful and a combat-heavy run, the reopened journal still holds the whole story in order`,async t=>{
+ const {database,reopen}=tempDb(t),runs=(['diplomatic','aggressive'] as const).map(profile=>{
+  const {run,written}=observe(profile,rules);
+  return {profile,save:structuredClone(run.save),written};
+ });
+ const store=new Storage(database);for(const r of runs)store.put(r.save);store.db.close();
+ const {story}=await reopen();
+ for(const {profile,save,written} of runs){
+  assert.ok(written.length>250,`${profile} writes more than the live window holds`);
+  const {save:view,missing,pages}=await story(save.id);
+  assert.ok(!('journal' in view),'the per-turn save does not carry the earlier pages');
+  assert.equal(missing,false,'a save that kept its pages never says some are missing');
+  // The opening exchange is the first thing the journal holds, in each speaker's own voice.
+  assert.deepEqual(pages.slice(0,2).map(p=>[p.speaker,p.source,p.text]),[['mira','authored',MIRA],['oren','authored',OREN]]);
+  // Every line outside a fight comes back verbatim and in the order it was written: narration, dialogue, checks, decisions, setbacks, XP.
+  let at=0;for(const line of written.filter(l=>!l.inFight)){const found=pages.findIndex((p,i)=>i>=at&&same(p,line));assert.ok(found>=0,`${profile}: lost or reordered "${line.text}"`);at=found+1;}
+  const checks=pages.filter(p=>!('battle' in p)&&(p as GameLog).check?.kind==='check');
+  assert.ok(checks.some(p=>!(p as GameLog).check!.success)===written.some(l=>l.check?.kind==='check'&&!l.check.success),'failed checks keep their verdict');
+  // A fight that left the live window is told as one battle record: its room and how many exchanges, never invented prose. Nothing vanishes silently.
+  const battles=pages.flatMap(p=>'battle' in p&&p.battle?[p.battle]:[]);
+  assert.equal(pages.length-battles.length+battles.reduce((n,b)=>n+b.exchanges,0),written.length,`${profile}: every written line is either kept or counted`);
+  if(profile==='diplomatic')assert.equal(battles.length,0);
+  else{assert.ok(battles.length>0);for(const b of battles){assert.ok(b.exchanges>0);assert.ok(b.title.length>0);}}
+  // Two adventures in one library never share pages.
+  const other=runs.find(r=>r.profile!==profile)!;
+  assert.ok(!pages.some(p=>p.text?.includes(other.save.party[0]!.name)),`${profile} journal holds only its own hero`);
+ }
+});
 
 for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)for(const profile of ['diplomatic','aggressive'] as const)
  test(`#64: a full ${profile} ${rules} run shows no system words, ticks or article errors`,()=>{
