@@ -16,7 +16,7 @@ const NOTICED='Every morning Nell puts on her yellow coat and walks the same six
 for(const background of ['delver','envoy','survivor'] as const)test(`NAU-518: playing as ${background}, you meet Nell as someone who only just noticed a street the maps lost long ago`,()=>{
  const page=nell(background);
  assert.equal(page.text,NOTICED);
- assert.doesNotMatch(page.text+' '+page.quote,/Pip|eleven|years? ago|\b1\d{3}\b/i);
+ assert.doesNotMatch(page.quote??'',/Pip|eleven|years? ago|\b1\d{3}\b/i);
 });
 
 test('NAU-518: the opening keeps its words and its narration, and asks where the Row is without dating it',async()=>{

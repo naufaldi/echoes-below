@@ -13,10 +13,7 @@ import {ENDINGS_FOUND_KEY,endingSlots,readFound,recordFound} from '../client/end
 import {endingParagraphs,recapRows} from '../client/ending-recap.js';
 import {CREDITS,SRD_NOTICE} from '../client/asset-credits-data.js';
 import {authorName,buildCredits,licenceLabel} from '../client/asset-credits.js';
-
-test('#69 the client knows every ending by id, and only by id',()=>{
- assert.deepEqual([...ENDING_IDS].sort(),Object.keys(ENDINGS).sort());
-});
+import {FREED,WATCH} from './support/heart-paragraphs.js';
 
 /** One run per profile; echo-v1 is the published campaign. */
 const runs=(['diplomatic','reserved','aggressive','breaker'] as const).map(p=>runProfile(p,'echo-v1'));
@@ -30,6 +27,8 @@ test('#69 the four playstyle profiles reach the four endings, and each finished 
   const [ending,...closing]=endingParagraphs(view,recap.title),last=closing.at(-1)!;
   assert.equal(ending,ENDINGS[recap.endingId].text);assert.ok(EXPEDITION.at(-1)!.outcomes.includes(last),'the final room closes the page');
   assert.equal(closing.length,recap.stance==='mercy'?2:1,'only a mercy ending adds the Heart Below before the morning (NAU-507)');
+  if(run.profile==='aggressive'||run.profile==='breaker')assert.ok(![ending,...closing].some(p=>p===FREED||p===WATCH),run.endingId);
+  if(run.profile==='diplomatic'||run.profile==='aggressive'){assert.doesNotMatch(view.ending!,/Larkspur|the Row|chime/i,run.profile);assert.equal(recap.row,undefined);}
   const rows=Object.fromEntries(recapRows(view,recap).map(r=>[r.key,r]));
   assert.equal(rows.rooms.tag,'Rooms cleared · 46 of 46');assert.equal(rows.choices.tag,`Choices · ${4+EXPEDITION.length}`,'Chapter I’s four decisions and every room (NAU-519)');
  }

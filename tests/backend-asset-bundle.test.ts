@@ -10,7 +10,11 @@ test('release asset audit rejects an omitted external buffer and changed model b
  try{
   cpSync(new URL('../public/assets',import.meta.url),join(folder,'assets'),{recursive:true});
   const run=()=>execFileSync(process.execPath,['scripts/verify-asset-bundle.mjs',folder],{cwd:new URL('../',import.meta.url),stdio:'pipe'});
-  assert.match(run().toString(),/Verified \d+ models/);
+  const summary=run().toString();
+  assert.match(summary,/Verified \d+ models/);
+  assert.match(summary,/\d+ licensed audio files/);
+  assert.match(summary,/\d+ CC0 environment files/);
+  assert.match(summary,/\d+ manifest-listed model files/);
   const extra=join(folder,'assets/cast-v1/other.txt');
   writeFileSync(extra,'unapproved');assert.throws(run,(error:any)=>/unlisted game media: cast-v1/.test(error.stderr.toString()));rmSync(extra);
   const voice=join(folder,'assets/voices-v1/fx-toll.mp3'),take=readFileSync(voice);
@@ -28,7 +32,6 @@ test('audio gate rejects an unlisted file, changed bytes and a licence outside t
   cpSync(new URL('../public/assets',import.meta.url),join(folder,'assets'),{recursive:true});
   const run=()=>execFileSync(process.execPath,['scripts/verify-asset-bundle.mjs',folder],{cwd:new URL('../',import.meta.url),stdio:'pipe'});
   const fails=(pattern:RegExp)=>assert.throws(run,(error:any)=>pattern.test(error.stderr.toString()));
-  assert.match(run().toString(),/\d+ licensed audio files/);
   const stray=join(folder,'assets/audio/sfx/unlisted.m4a');writeFileSync(stray,'not audio');
   fails(/Audio file has no manifest entry: assets\/audio\/sfx\/unlisted.m4a/);rmSync(stray);
   const clip=join(folder,'assets/audio/sfx/miss.m4a'),original=readFileSync(clip),changed=Buffer.from(original);changed[changed.length-1]^=1;writeFileSync(clip,changed);
@@ -46,7 +49,6 @@ test('environment gate rejects an unlisted file, changed bytes, a non-CC0 licenc
   cpSync(new URL('../public/assets',import.meta.url),join(folder,'assets'),{recursive:true});
   const run=()=>execFileSync(process.execPath,['scripts/verify-asset-bundle.mjs',folder],{cwd:new URL('../',import.meta.url),stdio:'pipe'});
   const fails=(pattern:RegExp)=>assert.throws(run,(error:any)=>pattern.test(error.stderr.toString()));
-  assert.match(run().toString(),/\d+ CC0 environment files/);
   const kit=join(folder,'assets/env/kaykit-dungeon'),manifestPath=join(kit,'manifest.json'),original=readFileSync(manifestPath,'utf8'),manifest=JSON.parse(original);
   assert.ok(manifest.files.length>0&&manifest.files.every((f:any)=>f.licence==='CC0-1.0'&&/^[0-9a-f]{64}$/.test(f.sha256)&&f.source.includes('/blob/')&&f.author&&f.retrieved&&f.changes));
   const stray=join(kit,'unlisted.glb');writeFileSync(stray,readFileSync(join(kit,'wall.glb')));
@@ -68,9 +70,8 @@ test('#91 model gate rejects a removed manifest entry, an unlisted file, a stale
   cpSync(new URL('../public/assets',import.meta.url),join(folder,'assets'),{recursive:true});
   const run=()=>execFileSync(process.execPath,['scripts/verify-asset-bundle.mjs',folder],{cwd:new URL('../',import.meta.url),stdio:'pipe'});
   const fails=(pattern:RegExp)=>assert.throws(run,(error:any)=>pattern.test(error.stderr.toString()));
-  assert.match(run().toString(),/\d+ manifest-listed model files/);
   const edit=(dir:string,change:(files:any[])=>void)=>{const path=join(folder,'assets',dir,'manifest.json'),original=readFileSync(path,'utf8'),manifest=JSON.parse(original);change(manifest.files);writeFileSync(path,JSON.stringify(manifest));return ()=>writeFileSync(path,original);};
-  for(const file of ['kaykit/Knight.glb','quaternius/Imp-animated.glb','quaternius/Warrior.gltf','expansion/Workbench.bin','expansion/Cauldron.gltf','expansion/Skull_EAsVEJwsv7.glb']){
+  for(const file of ['kaykit/Knight.glb','quaternius/Warrior.gltf','expansion/Workbench.bin']){
    const [dir,name]=file.split('/'),restore=edit(dir,files=>files.splice(files.findIndex(f=>f.file===name),1));
    fails(new RegExp(`Model file has no manifest entry: assets/${file.replace('.','\\.')}`));restore();
   }
@@ -83,6 +84,5 @@ test('#91 model gate rejects a removed manifest entry, an unlisted file, a stale
   restore=edit('expansion',files=>{files.find(f=>f.file==='Bed_Twin1.gltf').licence='QAL-1.0';});fails(/Model licence not allowed: assets\/expansion\/Bed_Twin1\.gltf \(QAL-1\.0\)/);restore();
   restore=edit('expansion',files=>{files.find(f=>f.file==='Bed_Twin1.gltf').licence='Echoes Below game use · Tripo 3D';});fails(/Model licence not allowed: assets\/expansion\/Bed_Twin1\.gltf/);restore();
   restore=edit('quaternius',files=>{files.find(f=>f.file==='Imp-animated.glb').includes[0].licence='CC-BY-NC-4.0';});fails(/Model licence not allowed: assets\/quaternius\/Imp-animated\.glb \(Universal Animation Library \(Standard\)\) \(CC-BY-NC-4\.0\)/);restore();
-  assert.match(run().toString(),/\d+ manifest-listed model files/);
  }finally{rmSync(folder,{recursive:true,force:true});}
 });

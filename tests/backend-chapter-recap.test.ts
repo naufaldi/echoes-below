@@ -10,6 +10,7 @@ import {EXPEDITION,expeditionRoom} from '../shared/campaign.js';
 import {CHAPTER_PAGES,type ChapterRecap} from '../shared/chapter-pages.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import {runProfile,type ProfileRun} from '../scripts/playstyle-profiles.js';
+import {copyAudit} from './support/copy-audit.js';
 
 /** The Chapter I option each profile takes (scripts/playstyle-profiles.ts), by scene. */
 const CHAPTER_ONE_IDS={diplomatic:{cookfire:'offer',prison:'unlock',bell:'negotiate',aftermath:'entrust'},aggressive:{cookfire:'fight',prison:'force',bell:'fight',aftermath:'secure'}} as const;
@@ -17,12 +18,13 @@ const XP_LINE=/^The party gains (\d+) XP\.$/;
 const chapterOf=(sceneId:string)=>expeditionRoom(sceneId)?.chapter??1;
 const firstSentence=(text:string)=>text.match(/^.*?[.!?](?=\s|$)/)?.[0]??text;
 
-interface Observed {run:ProfileRun;xp:number[];labels:Record<string,Record<string,string>>;ledgers:Record<number,PlaystyleLedger>;shown:Record<number,string>;counts:number[];xpLines:{text:string;xp?:number}[];}
+interface Observed {run:ProfileRun;copy:{found:string[];levelUps:number};xp:number[];labels:Record<string,Record<string,string>>;ledgers:Record<number,PlaystyleLedger>;shown:Record<number,string>;counts:number[];xpLines:{text:string;xp?:number}[];}
 /** Plays a profile and records, independently of the recap code, what the player was offered, the XP each chapter earned, the ledger as each chapter began, and each recap the first time it appeared. */
 const observed=new Map<string,Observed>();
 function observe(profile:'diplomatic'|'aggressive',rules:'echo-v1'|typeof CURATED_RULES_VERSION):Observed{
  const cached=observed.get(profile+rules);if(cached)return cached;
- let o:Omit<Observed,'run'>,seen:Set<string>,lastXp=0,saveId='';
+ const audit=copyAudit();
+ let o:Omit<Observed,'run'|'copy'>,seen:Set<string>,lastXp=0,saveId='';
  const look=(s:Save)=>{
   // The aggressive profile retries with another seed when a party falls; only the finished attempt counts.
   if(s.id!==saveId){saveId=s.id;o={xp:[0,0,0,0,0,0,0],labels:{},ledgers:{},shown:{},counts:[],xpLines:[]};seen=new Set();lastXp=0;}
@@ -30,15 +32,46 @@ function observe(profile:'diplomatic'|'aggressive',rules:'echo-v1'|typeof CURATE
   xp[chapterOf(s.sceneId)]+=(s.xp??0)-lastXp;lastXp=s.xp??0;
   for(const a of legalActions(s))(labels[s.sceneId]??={})[a.id]=a.label;
   const room=expeditionRoom(s.sceneId);if(room&&EXPEDITION.find(r=>r.chapter===room.chapter)===room&&!ledgers[room.chapter-1])ledgers[room.chapter-1]=playstyleLedger(s);
-  const view=publicSave(s);counts.push(view.chapterRecaps?.length??0);
+  const view=publicSave(s);audit.look(s,view);counts.push(view.chapterRecaps?.length??0);
   for(const recap of view.chapterRecaps??[])shown[recap.chapter]??=JSON.stringify(recap);
   for(const l of s.logs)if(!seen.has(l.id)){seen.add(l.id);if(XP_LINE.test(l.text))xpLines.push({text:l.text,xp:l.xp});}
  };
  const run=runProfile(profile,rules,'guardian',look);
  o!.ledgers[6]=run.finalLedger;
- const result={run,...o!};observed.set(profile+rules,result);return result;
+ const result={run,copy:audit.result(),...o!};observed.set(profile+rules,result);return result;
 }
 const strings=(recaps:ChapterRecap[])=>recaps.flatMap(r=>[...r.changes,...r.choices.map(c=>c.choice)]);
+
+for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)for(const profile of ['diplomatic','aggressive'] as const)
+ test(`#64: a full ${profile} ${rules} run shows no system words, ticks or article errors`,()=>{
+  const {found,levelUps}=observe(profile,rules).copy;
+  assert.deepEqual(found,[]);
+  assert.ok(levelUps>0,'level-ups carry the structured levelUp field');
+ });
+
+for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)test(`B-01/B-02 diplomatic and aggressive ${rules} runs reach different endings through different rooms`,()=>{
+ const a:ProfileRun=observe('diplomatic',rules).run,b:ProfileRun=observe('aggressive',rules).run;
+ for(const run of [a,b])assert.ok(run.ending);
+ assert.notEqual(a.ending,b.ending);assert.notEqual(a.endingId,b.endingId);
+ assert.equal(a.fights,0);assert.ok(b.fights>=20);
+ for(const chapter of [2,3,4,5,6]){
+  const fa=a.forks.find(f=>expeditionRoom(f.room)!.chapter===chapter)!,fb=b.forks.find(f=>expeditionRoom(f.room)!.chapter===chapter)!;
+  assert.equal(fa.room,fb.room);assert.notEqual(fa.description,fb.description,`chapter ${chapter} description`);assert.notDeepEqual(fa.choices,fb.choices,`chapter ${chapter} options`);
+ }
+});
+for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)test(`#57 diplomatic and aggressive ${rules} runs earn different companions and reach roots-4 with them`,()=>{
+ const a=observe('diplomatic',rules).run,b=observe('aggressive',rules).run;
+ assert.equal(a.finalLedger.companion,'mira');assert.equal(b.finalLedger.companion,'oren');
+ assert.ok(a.finalLedger.mira>b.finalLedger.mira,'the diplomatic run earns more of Mira’s trust');assert.ok(b.finalLedger.oren>a.finalLedger.oren,'the aggressive run earns more of Oren’s trust');
+ const roots=(run:ProfileRun)=>run.forks.find(f=>f.room==='roots-4')!;
+ assert.equal(roots(a).variant,'mira');assert.equal(roots(b).variant,'oren');
+});
+test('NAU-486: the force Choir of Stone also explains the six sockets before its choice',()=>{
+ const fork=observe('aggressive','echo-v1').run.forks.find(f=>f.room==='choir-4')!;
+ assert.equal(fork.variant,'force');
+ assert.match(fork.description,/\bweapons raised\b/);
+ assert.match(fork.description,/\bsix sockets?\b/i);assert.match(fork.description,/\bkeeper\b[^.]*\bstones\b|\bstones\b[^.]*\bkeeper\b/i);
+});
 
 for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)for(const profile of ['diplomatic','aggressive'] as const)
  test(`#66: a ${profile} ${rules} run ends with six chapter recaps that match its choices, ledger and XP`,()=>{

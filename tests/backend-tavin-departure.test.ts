@@ -90,7 +90,6 @@ test('Chime: when Mira promised to open the channel with Tavin, her letter keeps
 test('Chime: when Oren drew up the release schedule with Tavin, Mira’s letter does not call it her promise',()=>{
  const run=reach('seventh-chime','oren',0);run.to('roots-4');run.take('exp_choice:0');
  const letter=miraLetter(run.s());
- assert.doesNotMatch(letter,/promise/);
  assert.equal(letter,'Tavin keeps the schedule he and Oren drew up. A little launch takes families across the old prison channel on time, free of charge.');
 });
 test('Chime: Mira’s own correspondence still replaces the channel letter when she guided two crossings',()=>{

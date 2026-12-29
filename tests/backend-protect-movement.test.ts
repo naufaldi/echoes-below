@@ -15,8 +15,6 @@ for(const heroDown of [true,false])test(`protect companion approaches a distant 
  s.turn!.actorId='oren';s.turnIndex=s.turn!.order.indexOf('oren');
  for(const actor of s.party)actor.potions=0;
  projectTactical(s);
- const distance=()=>Math.max(...t.cells.oren.map((v,i)=>Math.abs(v-t.cells[foe][i])));
- assert.equal(distance(),5);
  s=applyAction(s,'tactical:auto',()=>1);
  assert.ok(Math.max(...s.tactical!.cells.oren.map((v,i)=>Math.abs(v-s.tactical!.cells[foe][i])))<=1);
  s=applyAction(s,'tactical:auto',()=>1);

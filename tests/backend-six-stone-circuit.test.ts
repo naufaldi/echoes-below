@@ -1,7 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {applyAction,createSave,legalActions,publicSave,type Save} from '../server/game.js';
-import {runProfile} from '../scripts/playstyle-profiles.js';
 import {EXPEDITION} from '../shared/campaign.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 
@@ -48,12 +47,6 @@ for(const run of RUNS)test(`NAU-486: a ${run.campaign} ${run.rules} party that s
  // Deeper history stays with a successful reading.
  assert.doesNotMatch(seen['depth-7']!,/later invention/);
  assert.doesNotMatch(seen['depth-7']!,/hidden this sequence/);
-});
-test('NAU-486: the force Choir of Stone also explains the six sockets before its choice',()=>{
- const fork=runProfile('aggressive','echo-v1').forks.find(f=>f.room==='choir-4')!;
- assert.equal(fork.variant,'force');
- assert.match(fork.description,/\bweapons raised\b/);
- assert.match(fork.description,/\bsix sockets?\b/i);assert.match(fork.description,/\bkeeper\b[^.]*\bstones\b|\bstones\b[^.]*\bkeeper\b/i);
 });
 test('NAU-486: a successful reading still reveals the deeper history and grants advantage',()=>{
  let s=createSave({name:'Close reader',classId:'guardian',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'echo-v1'});

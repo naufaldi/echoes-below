@@ -20,7 +20,6 @@ test('NAU-508 a silent vow after rescues names who went free and leaves everyone
  assert.equal(end.id,'open-relay');
  assert.equal(end.paragraphs.at(-1),LEAD+' Nell keeps a list of everyone you saw go free: Kes, Anja’s crew, Harl, Jory, the singers and the neighbours behind the kitchen wall. Everyone else on the Row is still looking for a way out.');
  assert.equal(end.paragraphs.at(-2),HOME,'the First Morning still closes the descent before the Row');
- assert.doesNotMatch(end.paragraphs.at(-1)!,/saved|rescued|lost|failed|ballot/i,'no verdict, and no ballots that were never sent');
  const takes=await Promise.all(end.paragraphs.map(text=>passageTakes({text})));
  assert.ok(takes.slice(0,-1).every(t=>t.length>0),'every paragraph from before keeps its narration');
  assert.deepEqual(takes.at(-1),[],'the new paragraph is never voiced by a recording of other words');
@@ -59,8 +58,7 @@ test('NAU-508 every ledger title stays reachable with the Row paragraph',()=>{
  assert.deepEqual([...titles].sort(),['broken-chain','iron-watch','long-way-home','open-relay']);
 });
 
-test('NAU-508 Classic, the other vows and a run that passed every crossing never mention the Row on the ending page',()=>{
- for(const profile of ['diplomatic','aggressive'] as const){const v=publicSave(runProfile(profile,'echo-v1').save);assert.doesNotMatch(v.ending!,/Larkspur|the Row|chime/i,profile);assert.equal(v.recap!.row,undefined);}
+test('NAU-508 the other vows and a run that passed every crossing never mention the Row on the ending page',()=>{
  const passed=publicSave(travel(input,{plan:'pass',side:0}));
  assert.doesNotMatch(passed.ending!,/Larkspur|the Row|chime stays/);assert.equal(passed.recap!.row,undefined);
  const house=page(go(travel(input,{plan:'people',side:0}),'chime:vow:house'));

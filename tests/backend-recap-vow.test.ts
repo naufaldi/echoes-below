@@ -56,8 +56,6 @@ test('NAU-519 the ending counts every choice the story retells, including Chapte
  const row=recapRows(view,view.recap!).find(r=>r.key==='choices')!;
  assert.equal(row.tag,`Choices · ${listed}`);
  assert.equal(row.line,'Each one is retold in your story, chapter by chapter.');
- const classic=publicSave(runProfile('diplomatic','echo-v1').save);
- assert.equal(recapRows(classic,classic.recap!).find(r=>r.key==='choices')!.tag,`Choices · ${4+EXPEDITION.length}`);
 });
 
 test('NAU-519 Classic and a run that passed every crossing invent no answer at the last bell',()=>{

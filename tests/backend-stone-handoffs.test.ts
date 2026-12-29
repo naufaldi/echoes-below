@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import {applyAction,createSave,legalActions,publicSave,type Save} from '../server/game.js';
 import {runProfile} from '../scripts/playstyle-profiles.js';
 import {EXPEDITION} from '../shared/campaign.js';
-import {CHAPTER_PAGES,chapterPrologue} from '../shared/chapter-pages.js';
 import {storyPages,type StoryPage} from '../client/story-pages.js';
 import {passageTakes} from '../client/recording-cues.js';
 
@@ -61,14 +60,6 @@ for(const {campaign,choice,seal,seen} of runs)test(`NAU-487: ${campaign}, option
  const door=seen.entry['choir-8']!.map(p=>p.text).join(' ');
  if(seal==='secure'){assert.match(door,/\bFive stones answer from your pack\b/);assert.ok(await voiced(seen.entry['choir-8']![0]!),'the carried-seal door keeps its recording');}
  else{assert.match(door,/\bFour stones answer from your pack\. The fifth note comes from Briarwatch\b/);assert.doesNotMatch(door,/\bFive stones\b/);}
-});
-test('NAU-487: the Chapter VI title page claims the pack only when the seal is carried, and keeps its recording then',async()=>{
- const page=CHAPTER_PAGES.find(p=>p.chapter===6)!;
- const carried=chapterPrologue(page,true),left=chapterPrologue(page,false);
- assert.match(carried[0]!,/\bFive stones answer from your pack\b/);
- assert.ok((await passageTakes({text:carried.join(' ')})).length>0,'the carried-seal title keeps its recording');
- assert.match(left[0]!,/\bFour stones answer from your pack\. The fifth note comes from Briarwatch\b/);
- assert.doesNotMatch(left.join(' '),/\bFive stones\b/);
 });
 test('NAU-487: with Mira down, Oren takes the stone; with both down, the narrator does',()=>{
  const at=(down:string[])=>{

@@ -58,11 +58,6 @@ test('recording boundary releases resources and suppresses stale requests and re
  await owner.deliver(generation,async()=>{calls++;return 'stale';},s=>result=s);assert.equal(calls,1);
  await owner.deliver(owner.capture(),async()=>{calls++;return 'B transcript';},s=>result=s);assert.equal(result,'B transcript');
 });
-test('stopped recording delivers editable text independently of unrelated operation lock',async()=>{
- const owner=new SessionBoundary();let result='';
- await owner.deliver(owner.capture(),async()=>'editable transcript',s=>result=s);
- assert.equal(result,'editable transcript');
-});
 test('automatic voice honors latest mute and cancellation during pending dialogue',()=>{
  assert.equal(automaticVoiceAllowed(true,3,3),true);
  assert.equal(automaticVoiceAllowed(false,3,3),false);

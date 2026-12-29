@@ -13,7 +13,7 @@ const rolled=(before:Save,after:Save)=>fresh(before,after).filter(l=>l.check);
 /** Prose is story: no roll against a DC, no verdict, no XP, no numbers at all. */
 function storyOnly(entry:GameLog){
  assert.ok(entry.prose,`prose missing on: ${entry.text}`);
- assert.doesNotMatch(entry.prose!,/\d+\s*vs\s*DC/i);assert.doesNotMatch(entry.prose!,/XP/);assert.doesNotMatch(entry.prose!,/succeeded|failed/);assert.doesNotMatch(entry.prose!,/\d/);
+ assert.doesNotMatch(entry.prose!,/XP/);assert.doesNotMatch(entry.prose!,/succeeded|failed/);assert.doesNotMatch(entry.prose!,/\d/);
 }
 /** Presentation frames are copies; they must carry the same record as the journal entry. */
 function framed(s:Save,entry:GameLog){const frame=s.presentation!.find(f=>f.log.id===entry.id);assert.ok(frame,'frame missing');assert.deepEqual(frame!.log.check,entry.check);assert.equal(frame!.log.prose,entry.prose);}
@@ -24,7 +24,7 @@ test('a successful companion check records the consequence as prose and the numb
  assert.equal(entry.text,`Mira: Read the tracks succeeded (${15+mira.attributes.insight} vs DC 10).`);
  assert.equal(entry.prose,'One set of bootprints falters between two steady trails. It looks like the guards marched a prisoner into the relay.');
  assert.deepEqual(entry.check,{kind:'check',actorId:'mira',skill:'insight',sides:20,natural:15,modifier:mira.attributes.insight,total:15+mira.attributes.insight,dc:10,success:true,xp:35});
- storyOnly(entry);framed(next,entry);
+ framed(next,entry);
  assert.equal(JSON.parse(JSON.stringify(next)).logs.find((l:GameLog)=>l.id===entry.id).check.xp,35);
  assert.deepEqual(publicSave(next).logs.find(l=>l.id===entry.id)!.check,entry.check);
 });
@@ -36,7 +36,7 @@ test('a failed check gets number-free prose and never the unearned clue',()=>{
  assert.equal(entry.text,`Aria: Pick the gate failed (${1+h.attributes.agility} vs DC 13).`);
  assert.equal(entry.prose,'The lock jams. You can still break the gate.');
  assert.deepEqual(entry.check,{kind:'check',actorId:'hero',skill:'agility',sides:20,natural:1,modifier:h.attributes.agility,total:1+h.attributes.agility,dc:13,success:false});
- storyOnly(entry);framed(next,entry);
+ framed(next,entry);
 });
 test('a natural 20 keeps the natural die separate from the total',()=>{
  const s=echo(),h=s.party[0];const next=applyAction(s,'tracks:hero',()=>20),[entry]=rolled(s,next);
@@ -44,7 +44,7 @@ test('a natural 20 keeps the natural die separate from the total',()=>{
 });
 test('a trap failure strips the damage number from prose but keeps it in text',()=>{
  const s=echo();s.sceneId='hall';s.flags.plate=true;const next=applyAction(s,'disarm:hero',()=>1),[entry]=rolled(s,next);
- assert.equal(entry.check!.success,false);storyOnly(entry);
+ assert.equal(entry.check!.success,false);
  assert.ok(fresh(s,next).some(l=>/A dart strikes Aria for \d+ damage/.test(l.text)));assert.equal(entry.prose,'The plate drops. A dart strikes you. The chain crashes; the mechanism is spent.');
 });
 test('expedition room checks record the challenge and evidence advantage',()=>{
