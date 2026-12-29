@@ -43,7 +43,7 @@ import type {WorldCue} from './CombatCues';
 import {TurnPlayback} from './TurnPlayback';
 import {useGameAudio,playNatural} from './audio';
 import SettingsPanel from './SettingsPanel';
-import DebugPanel from './DebugPanel';
+import DebugPanel,{debugView} from './DebugPanel';
 import Onboarding from './Onboarding';
 import {guideDue,guideSeen,markGuideSeen,oddsSample} from './guide';
 import {useReading} from './use-reading';
@@ -108,7 +108,7 @@ export default function App(){
  // Local scene preview (#46): /?scene=archive-3&rules=curated on 127.0.0.1 opens a throwaway save in that room. The hosted Worker has no such route.
  const scenePreview=useRef(false);
  useEffect(()=>{const q=new URLSearchParams(location.search),scene=q.get('scene');if(!ready||hosted||!scene||scenePreview.current||location.hostname!=='127.0.0.1')return;scenePreview.current=true;void run('Opening the scene preview',async()=>{adopt(await api<PublicSave>(`/api/dev/preview/${encodeURIComponent(scene)}?rules=${q.get('rules')==='curated'?'curated':'echo'}&choice=${q.get('choice')==='0'?0:1}`,{}));});},[ready,hosted]);
- useEffect(()=>{let current=true;if(save)api<{campaignUsd:number}>('/api/usage?saveId='+save.id).then(u=>{if(current)setUsage(u.campaignUsd);}).catch(()=>{});return()=>{current=false;};},[save?.id,save?.revision,dialogue,speaking,settings]);
+ useEffect(()=>{let current=true;if(save&&debugView())api<{campaignUsd:number}>('/api/usage?saveId='+save.id).then(u=>{if(current)setUsage(u.campaignUsd);}).catch(()=>{});return()=>{current=false;};},[save?.id,save?.revision,dialogue,speaking,settings]);
  const[mapOpen,setMapOpen]=useState(false);useMapKey(!!save,mapOpen,setMapOpen);
  useEffect(()=>{const key=(e:KeyboardEvent)=>{if(e.key==='Escape'&&!lock.current){reconsider();setSettings(false);setJournal(false);stopVoice();}
   // J opens and closes the journal (the backlog) unless a field has the keyboard. Digits belong to the action panel, M to the map.
