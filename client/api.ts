@@ -36,11 +36,23 @@ function heroAloneStanding(s:PublicSave){
   s.party.length===3&&s.party.every(a=>a.side==='party'&&!s.enemies.some(e=>e.id===a.id))&&s.party.some(a=>a.id==='hero'&&a.hp>0)&&
   s.party.some(a=>a.id==='mira'&&a.hp===0)&&s.party.some(a=>a.id==='oren'&&a.hp===0);
 }
+function unconsciousCompanionTurn(s:PublicSave){
+ const id=s.turn?.actorId;
+ if(s.rulesVersion!=='curated-srd-5.2.1-v1'||(id!=='mira'&&id!=='oren')||s.tactical?.takeover!==null||s.activeReaction||s.tacticalProposal)return false;
+ const actor=s.tactical.actors?.[id],members=s.party.filter(a=>a.id===id);
+ return actor?.hp===0&&actor.dead===false&&members.length===1&&members[0].side==='party'&&members[0].hp===0&&
+  !s.enemies.some(a=>a.id===id)&&s.actions.some(a=>a.id==='tactical:auto'&&a.actorId===id);
+}
 function bareTurn({save:s,retry}:SubmittedTurn,path:string,b:Record<string,unknown>){
  if(path!==`/api/saves/${s.id}/actions`||b.expectedRevision!==s.revision||typeof b.commandId!=='string'||!b.commandId||'companionPlans' in b||planCache.has(b.commandId))return false;
  if(retry===true)return bareTurns.has(b);
- if(retry!==false||s.mode!=='combat'||s.tactical||!s.actions.some(a=>a.id===b.actionId))return false;
- if(!s.actions.some(a=>a.id==='cancel_regroup')&&!(b.actionId==='end_turn'&&heroAloneStanding(s)))return false;
+ if(retry!==false||s.mode!=='combat')return false;
+ if(b.actionId==='tactical:auto'){
+  if(!unconsciousCompanionTurn(s))return false;
+ }else{
+  if(s.tactical||!s.actions.some(a=>a.id===b.actionId))return false;
+  if(!s.actions.some(a=>a.id==='cancel_regroup')&&!(b.actionId==='end_turn'&&heroAloneStanding(s)))return false;
+ }
  bareTurns.add(b);
  return true;
 }
@@ -61,7 +73,7 @@ export async function api<T>(path:string,body?:unknown,turn?:SubmittedTurn):Prom
    return raw<T>(path,{saveId:s.id,expectedRevision:b.expectedRevision,actionId:value.actionId});
   }
   if(/\/saves\/[^/]+\/actions$/.test(path)&&b.actionId==='tactical:auto'){
-   if(turn&&offeredEnemyTurn(turn.save,path,b.expectedRevision))return unplannedStep<T>(path,b,turn.retry);
+   if(turn&&(offeredEnemyTurn(turn.save,path,b.expectedRevision)||bareTurn(turn,path,b)))return unplannedStep<T>(path,b,turn.retry);
    const s=await raw<PublicSave>(path.replace(/\/actions$/,''));
    if(staleFirstSend(turn,path,b,s))return raw<T>(path,b);
    const request=tacticalRequest(s);
