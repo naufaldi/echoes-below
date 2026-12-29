@@ -20,7 +20,13 @@ export async function api<T>(path:string,body?:unknown):Promise<T>{
  if(getAIMode()==='personal'&&ownKeyConfigured()&&body&&typeof body==='object'){
   const b=body as Record<string,unknown>,match=path.match(/^\/api\/saves\/([^/]+)\/dialogue$/);
   if(match){const s=await raw<PublicSave>('/api/saves/'+match[1]);const history=await raw<{history:unknown[]}>('/api/saves/'+s.id+'/dialogue?speaker='+b.speaker);const reply=await ownDialogue(s,b.speaker as Speaker,b.text as string,history.history);return raw<T>(`/api/saves/${s.id}/dialogue/local`,{...b,reply});}
-  if(path==='/api/actions/preview'&&b.text){const s=await raw<PublicSave>('/api/saves/'+b.saveId);const value=await ownStructured('Choose one offered action matching the request, or null when unsupported. Never resolve an action.',{context:narrativeContext(s),options:s.actions,text:b.text},{type:'object',properties:{actionId:{type:['string','null']}},required:['actionId'],additionalProperties:false});if(!s.actions.some(a=>a.id===value.actionId))throw new Error('That request does not match a supported action. Choose a contextual option.');return raw<T>(path,{saveId:s.id,expectedRevision:b.expectedRevision,actionId:value.actionId});}
+  if(path==='/api/actions/preview'&&b.text){
+   const s=await raw<PublicSave>('/api/saves/'+b.saveId);
+   if(s.revision!==b.expectedRevision)throw new ApiFailure(MOVED_ON_COPY,409,'STALE_REVISION');
+   const value=await ownStructured('Choose one offered action matching the request, or null when unsupported. Never resolve an action.',{context:narrativeContext(s),options:s.actions,text:b.text},{type:'object',properties:{actionId:{type:['string','null']}},required:['actionId'],additionalProperties:false});
+   if(!s.actions.some(a=>a.id===value.actionId))throw new Error('That request does not match a supported action. Choose a contextual option.');
+   return raw<T>(path,{saveId:s.id,expectedRevision:b.expectedRevision,actionId:value.actionId});
+  }
   if(/\/saves\/[^/]+\/actions$/.test(path)&&b.actionId==='tactical:auto'){
    const s=await raw<PublicSave>(path.replace(/\/actions$/,'')),request=tacticalRequest(s);
    if(request){try{const companionPlans=planCache.get(b.commandId as string)??checkedTacticalPlan(s,await ownStructured(tacticalPrompt,request.context,request.schema));planCache.set(b.commandId as string,companionPlans);if(planCache.size>30)planCache.delete(planCache.keys().next().value!);return raw<T>(path,{...b,companionPlans});}catch{return raw<T>(path,b);}}

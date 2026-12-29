@@ -2,7 +2,22 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createSave,publicSave} from '../server/game.js';
 import {ownDialogue,setOwnKey,ownStructured} from '../client/own-ai.js';
+import {getAIMode,setAIMode} from '../client/ai-mode.js';
+import {api,movedOn,MOVED_ON_COPY} from '../client/api.js';
 const save=()=>publicSave(createSave({name:'QA',classId:'adept',raceId:'human',backgroundId:'delver',appearanceId:'moon'}));
+test('a personal text preview already behind the save recovers without spending a model call or posting a preview',async t=>{
+ const current=save(),mode=getAIMode(),path='/api/saves/'+current.id,requests:string[]=[];
+ t.after(()=>{setOwnKey('');setAIMode(mode);});
+ setOwnKey('test-only');setAIMode('personal');
+ t.mock.method(globalThis,'fetch',async(url:string)=>{
+  if(url==='/api/session')return Response.json({csrfToken:'test'});
+  requests.push(url);
+  if(url===path)return Response.json({...current,revision:current.revision+1});
+  return Response.json({status:'completed',output:[{content:[{text:'{"actionId":null}'}]}]});
+ });
+ await assert.rejects(api('/api/actions/preview',{saveId:current.id,expectedRevision:current.revision,text:'Inspect the path'}),e=>movedOn(e)&&e instanceof Error&&e.message===MOVED_ON_COPY);
+ assert.deepEqual(requests,[path]);
+});
 test('opening narration explicitly permits zero discovery references and constrains generated IDs',async()=>{
  const original=globalThis.fetch;setOwnKey('test-only');
  globalThis.fetch=async(_url,init)=>{const body=JSON.parse(init!.body as string);assert.equal(body.text.format.schema.properties.factIds.maxItems,0);assert.match(body.instructions,/factIds/);return Response.json({status:'completed',output:[{content:[{type:'output_text',text:JSON.stringify({text:'Rain gathers beside the cart.',factIds:[]})}]}]});};
