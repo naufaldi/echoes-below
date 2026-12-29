@@ -29,6 +29,38 @@ test('a personal enemy step posts the offered command directly, but uncertain tu
  await send(s,true);assert.deepEqual(requests.splice(0),['GET','POST']);
  rejected=true;await assert.rejects(send(s),{code:'NOT_FOUND'});assert.deepEqual(requests,['POST','GET']);
 });
+test('personal regroup skips planning and replays the same bare command after another tab cancels',async t=>{
+ const {api}=await import(new URL('../client/api.ts?regroup',import.meta.url).href);
+ let game=createSave({name:'QA',classId:'cleric',raceId:'elf',backgroundId:'envoy',appearanceId:'moon'});
+ for(const action of ['enter','ledge','fight','move:center','regroup'])game=applyAction(game,action,()=>1);
+ const mode=getAIMode(),path='/api/saves/'+game.id,requests:string[]=[];
+ t.after(()=>{setOwnKey('');setAIMode(mode);});
+ setOwnKey('test-only');setAIMode('personal');
+ let current=publicSave(game),lost=false,posted='';
+ t.mock.method(globalThis,'fetch',async(url:string,init:RequestInit)=>{
+  if(url==='/api/session')return Response.json({csrfToken:'test'});
+  if(url===path){requests.push('GET');return Response.json(current);}
+  if(url===path+'/actions'){requests.push('POST');posted=String(init.body);if(lost)throw new Error('lost response');return Response.json(current);}
+  requests.push('plan');
+  const options=JSON.parse(String(init.body)).text.format.schema.properties;
+  const plan=Object.fromEntries(Object.keys(options).map(k=>[k,options[k].enum[0]]));
+  return Response.json({output:[{content:[{text:JSON.stringify(plan)}]}]});
+ });
+ for(const actionId of ['end_turn','continue']){
+  if(actionId==='continue')game.party[0].hp=0;
+  const s=current=publicSave(game),body={actionId,expectedRevision:s.revision,commandId:crypto.randomUUID()};
+  const send=(command:object,retry:boolean)=>api(path+'/actions',command,{save:s,retry});
+  lost=true;await assert.rejects(send(body,false),{code:'OFFLINE'});
+  assert.deepEqual(requests.splice(0),['POST']);assert.deepEqual(JSON.parse(posted),body);
+  current=publicSave(applyAction(game,'cancel_regroup',()=>1));
+  lost=false;await send(body,true);
+  assert.deepEqual(requests.splice(0),['GET','POST']);assert.deepEqual(JSON.parse(posted),body);
+  const legacy={...body,commandId:crypto.randomUUID()};
+  await send(legacy,true);assert.deepEqual(requests.splice(0),['GET','plan','POST']);
+  const planned=posted;assert.ok(JSON.parse(planned).companionPlans);
+  current=s;await send(legacy,false);assert.deepEqual(requests.splice(0),['GET','POST']);assert.equal(posted,planned);
+ }
+});
 test('only a new personal command confirmed behind its own save skips buying a plan and still posts',async t=>{
  const {api}=await import(new URL('../client/api.ts?stale',import.meta.url).href);
  let game=createSave({name:'QA',classId:'cleric',raceId:'elf',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'curated-srd-5.2.1-v1'});
