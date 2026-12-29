@@ -29,6 +29,51 @@ test('a personal enemy step posts the offered command directly, but uncertain tu
  await send(s,true);assert.deepEqual(requests.splice(0),['GET','POST']);
  rejected=true;await assert.rejects(send(s),{code:'NOT_FOUND'});assert.deepEqual(requests,['POST','GET']);
 });
+test('personal Curated auto replays an unconscious turn without buying a later companion’s plan',async t=>{
+ const {api}=await import(new URL('../client/api.ts?unconscious',import.meta.url).href);
+ let game=createSave({name:'Aria',classId:'cleric',raceId:'elf',backgroundId:'envoy',appearanceId:'moon',rulesVersion:'curated-srd-5.2.1-v1'});
+ for(const action of ['enter','ledge','fight']){let i=0;game=applyAction(game,action,n=>action==='fight'&&++i<=3?1:n);}
+ for(let i=0;i<5;i++)game=applyAction(game,'tactical:auto',n=>n);
+ const s=publicSave(game),mode=getAIMode(),path='/api/saves/'+s.id,requests:string[]=[];
+ assert.equal(s.turn?.actorId,'mira');assert.equal(s.tactical!.actors.mira.hp,0);
+ const body={actionId:'tactical:auto',expectedRevision:s.revision,commandId:crypto.randomUUID()};
+ t.after(()=>{setOwnKey('');setAIMode(mode);});
+ setOwnKey('test-only');setAIMode('personal');
+ let current=s,posted='',lost=true;
+ t.mock.method(globalThis,'fetch',async(url:string,init:RequestInit)=>{
+  if(url==='/api/session')return Response.json({csrfToken:'test'});
+  if(url===path){requests.push('GET');return Response.json(current);}
+  if(url===path+'/actions'){requests.push('POST');posted=String(init.body);if(lost)throw new Error('lost response');return Response.json(current);}
+  requests.push('plan');
+  const actionId=current.tacticalProposal!.actions[0].id;
+  return Response.json({output:[{content:[{text:JSON.stringify({actionId})}]}]});
+ });
+ const send=(command:object,retry:boolean,save=s)=>api(path+'/actions',command,{save,retry});
+ await assert.rejects(send(body,false),{code:'OFFLINE'});
+ const first=requests.splice(0);
+ assert.deepEqual(JSON.parse(posted),body);
+ lost=false;
+ current=publicSave(applyAction(applyAction(game,'tactical:auto',n=>n),'tactical:death',n=>n));
+ assert.equal(current.tacticalProposal?.actorId,'oren');
+ await send(body,true);assert.deepEqual(requests.splice(0),['GET','POST']);assert.deepEqual(JSON.parse(posted),body);
+ assert.deepEqual(first,['POST']);
+ await send({...body},true);assert.deepEqual(requests.splice(0),['GET','plan','POST']);assert.ok(JSON.parse(posted).companionPlans.oren);
+ await send({...body,commandId:crypto.randomUUID(),expectedRevision:current.revision},false,current);
+ assert.deepEqual(requests.splice(0),['GET','plan','POST']);
+ current=s;
+ for(const command of [{...body},{...body,commandId:crypto.randomUUID(),companionPlans:{}}]){
+  await send(command,false);assert.deepEqual(requests.splice(0),['GET','POST']);
+ }
+ const tactical=s.tactical!,mira=tactical.actors.mira;
+ const withMira=(actor:typeof mira)=>({...s,tactical:{...tactical,actors:{...tactical.actors,mira:actor}}});
+ for(const save of [
+  {...s,party:[...s.party,s.party[1]]},{...s,enemies:[...s.enemies,s.party[1]]},{...s,actions:[]},
+  {...s,turn:{...s.turn!,actorId:'hero'},actions:s.actions.map(a=>({...a,actorId:'hero'}))},
+  {...s,activeReaction:'hero'},{...s,tactical:{...tactical,takeover:'mira'}},withMira({...mira,hp:1}),withMira({...mira,dead:true})
+ ]){
+  await send({...body,commandId:crypto.randomUUID()},false,save);assert.deepEqual(requests.splice(0),['GET','POST']);
+ }
+});
 test('personal regroup skips planning and replays the same bare command after another tab cancels',async t=>{
  const {api}=await import(new URL('../client/api.ts?regroup',import.meta.url).href);
  let game=createSave({name:'QA',classId:'cleric',raceId:'elf',backgroundId:'envoy',appearanceId:'moon'});
