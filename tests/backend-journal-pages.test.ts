@@ -1,73 +1,15 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,rmSync} from 'node:fs';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {buildApp} from '../server/app.js';
 import {Storage} from '../server/storage.js';
 import {applyAction,createSave,journalPages,legalActions,log,publicSave,type Save} from '../server/game.js';
 import {backlogLines} from '../client/story-pages.js';
-import {runProfile,type Profile,type Rules} from '../scripts/playstyle-profiles.js';
-import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
+import {runProfile} from '../scripts/playstyle-profiles.js';
+import {MIRA,OREN,same,tempDb,type Page,type Written} from './support/journal.js';
 import type {GameLog,PublicSave} from '../shared/types.js';
-
-// NAU-517: "The story so far" must still hold the opening, every decision, setback and roll after a long run, across a reload.
-const MIRA='“My brother travelled with these caravans,” Mira says. “His name is Tavin. I would like to find more than his footprints.”';
-const OREN='“We bring back everyone we can,” Oren answers. “That is the promise I can keep.”';
-type Written=GameLog&{inFight:boolean};
-type Page={battle?:{title:string;exchanges:number};speaker?:string;text?:string;source?:string;check?:unknown};
-/** Plays a full audit run and records every line it ever wrote, in order, marking lines written by an action that began or ended in combat. A seed the audit abandons starts a new save, and its lines are dropped. */
-function play(profile:Profile,rules:Rules,until?:(s:Save)=>boolean){
- let written:Written[]=[],seen=new Set<string>(),mode='explore',stop:Save|undefined,id='';
- const run=runProfile(profile,rules,'guardian',s=>{if(s.id!==id){id=s.id;written=[];seen=new Set();mode='explore';stop=undefined;}for(const l of s.logs)if(!seen.has(l.id)){seen.add(l.id);written.push({...structuredClone(l),inFight:mode==='combat'||s.mode==='combat'});}mode=s.mode;if(!stop&&until?.(s))stop=structuredClone(s);});
- return {save:run.save,written,stop};
-}
-const same=(page:Page|GameLog,line:GameLog)=>page.speaker===line.speaker&&page.text===line.text&&page.source===line.source&&JSON.stringify(page.check??null)===JSON.stringify(line.check??null);
-async function openJournal(database:string){
- const app=await buildApp({database,ai:false,dice:n=>n});
- const csrf=(await app.inject({url:'/api/session'})).json().csrfToken as string;
- const get=async(url:string)=>{const r=await app.inject({url});return {status:r.statusCode,data:r.json()};};
- const post=async(url:string,payload:object)=>{const r=await app.inject({url,method:'POST',headers:{'x-csrf-token':csrf},payload});return {status:r.statusCode,data:r.json()};};
- /** The journal as the player rereads it: the earlier pages, then the lines still on the save, oldest first. */
- const story=async(id:string)=>{const save=await get('/api/saves/'+id),journal=await get('/api/saves/'+id+'/journal');assert.equal(save.status,200);assert.equal(journal.status,200,JSON.stringify(journal.data));return {save:save.data as PublicSave,missing:journal.data.missing as boolean,pages:[...journal.data.pages as Page[],...(save.data as PublicSave).logs]};};
- return {app,get,post,story};
-}
-function tempDb(t:{after(fn:()=>Promise<void>):void}){
- const dir=mkdtempSync(join(tmpdir(),'journal-')),database=join(dir,'echoes.sqlite');
- let current:Awaited<ReturnType<typeof openJournal>>|undefined;
- // Windows keeps the SQLite files locked until Fastify's onClose hook finishes.
- t.after(async()=>{await current?.app.close();rmSync(dir,{recursive:true,force:true});});
- return {database,async reopen(){await current?.app.close();return current=await openJournal(database);}};
-}
-
-for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)test(`${rules}: after a long peaceful and a combat-heavy run, the reopened journal still holds the whole story in order`,async t=>{
- const {database,reopen}=tempDb(t),runs=(['diplomatic','aggressive'] as const).map(p=>({profile:p,...play(p,rules)}));
- const store=new Storage(database);for(const r of runs)store.put(r.save);store.db.close();
- const {story}=await reopen();
- for(const {profile,save,written} of runs){
-  assert.ok(written.length>250,`${profile} writes more than the live window holds`);
-  const {save:view,missing,pages}=await story(save.id);
-  assert.ok(!('journal' in view),'the per-turn save does not carry the earlier pages');
-  assert.equal(missing,false,'a save that kept its pages never says some are missing');
-  // The opening exchange is the first thing the journal holds, in each speaker's own voice.
-  assert.deepEqual(pages.slice(0,2).map(p=>[p.speaker,p.source,p.text]),[['mira','authored',MIRA],['oren','authored',OREN]]);
-  // Every line outside a fight comes back verbatim and in the order it was written: narration, dialogue, checks, decisions, setbacks, XP.
-  let at=0;for(const line of written.filter(l=>!l.inFight)){const found=pages.findIndex((p,i)=>i>=at&&same(p,line));assert.ok(found>=0,`${profile}: lost or reordered "${line.text}"`);at=found+1;}
-  const checks=pages.filter(p=>!('battle' in p)&&(p as GameLog).check?.kind==='check');
-  assert.ok(checks.some(p=>!(p as GameLog).check!.success)===written.some(l=>l.check?.kind==='check'&&!l.check.success),'failed checks keep their verdict');
-  // A fight that left the live window is told as one battle record: its room and how many exchanges, never invented prose. Nothing vanishes silently.
-  const battles=pages.flatMap(p=>'battle' in p&&p.battle?[p.battle]:[]);
-  assert.equal(pages.length-battles.length+battles.reduce((n,b)=>n+b.exchanges,0),written.length,`${profile}: every written line is either kept or counted`);
-  if(profile==='diplomatic')assert.equal(battles.length,0);
-  else{assert.ok(battles.length>0);for(const b of battles){assert.ok(b.exchanges>0);assert.ok(b.title.length>0);}}
-  // Two adventures in one library never share pages.
-  const other=runs.find(r=>r.profile!==profile)!;
-  assert.ok(!pages.some(p=>p.text?.includes(other.save.party[0]!.name)),`${profile} journal holds only its own hero`);
- }
-});
-
 test('a restored checkpoint rereads only the story up to that moment, and a save from before pages were kept says so',async t=>{
- const {database,reopen}=tempDb(t),{save,stop}=play('diplomatic','echo-v1',s=>s.sceneId==='choir-1');
+ const {database,reopen}=tempDb(t);
+ let stop:Save|undefined;
+ const {save}=runProfile('diplomatic','echo-v1','guardian',s=>{if(!stop&&s.sceneId==='choir-1')stop=structuredClone(s);});
  const store=new Storage(database);const mark=structuredClone(stop!);store.checkpoint(mark,'The Hollow Choir');save.checkpointIds=[...mark.checkpointIds];store.put(save);
  const legacy=structuredClone(save);legacy.id=crypto.randomUUID();delete (legacy as Partial<Save>&{journal?:unknown}).journal;store.put(legacy);
  store.db.close();

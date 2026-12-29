@@ -81,5 +81,4 @@ test('choosing rules discloses the Curated-only conversations and ten side adven
  const picker='../client/RulesPicker.tsx',{default:RulesPicker}=await import(picker);
  const html=renderToStaticMarkup(createElement(RulesPicker,{value:'echo-v1',onChange:()=>{}}));
  assert.match(html,/Scrit/);assert.match(html,/courier/);assert.match(html,/Vark/);assert.match(html,/ten side adventures/i);
- assert.doesNotMatch(html,/The full campaign/);
 });

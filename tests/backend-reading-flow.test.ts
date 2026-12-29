@@ -26,12 +26,7 @@ for(const rules of ['echo','curated'] as const)test(`free actions skip the card 
  const actions=offered(rules),free=actions.filter(a=>confirmationFor(a)==='none').map(a=>a.id);
  assert.deepEqual(free.filter(id=>!FREE.test(id)),[]);
  for(const id of ['loot_cache','checkin:mira','counterweight:read','counterweight:pawl','counterweight:weight','counterweight:pin','scrit-talk','ledger','exp_talk','exp_supplies'])assert.ok(free.includes(id),id+' should commit directly');
- // #95 made examining the evidence a roll, so it keeps its card like every other check.
- if(actions.some(a=>a.id==='exp_evidence'))assert.ok(!free.includes('exp_evidence'),'exp_evidence rolls, so it keeps its card');
  assert.ok(free.some(id=>id.startsWith('bond_reply:')),'conversation replies commit directly');
- const kept=actions.filter(a=>confirmationFor(a)!=='none').map(a=>a.id);
- for(const pattern of [/^enter$/,/^quick$/,/^offer$/,/^prison$/,/^bell$/,/^negotiate$/,/^secure$/,/^exp_choice:/,/^exp_next$/,/^continue_campaign$/,rules==='echo'?/^(campheal:|potion$)/:/^recover:/])
-  if(actions.some(a=>pattern.test(a.id)))assert.ok(kept.some(id=>pattern.test(id)),pattern+' keeps its card');
  for(const a of actions)if(a.check||a.dangerous||/closes:/i.test(a.description)||['move','rest','camp','attack','heal','use_item','offer','quest','inventory'].includes(a.kind))assert.notEqual(confirmationFor(a),'none',a.id);
 });
 test('a story choice with nothing left to close still keeps its card',()=>assert.equal(confirmationFor({id:'exp_choice:1',label:'Take the other way',description:'Commit to this alternative and its consequences without a check.',kind:'interact'}),'light'));

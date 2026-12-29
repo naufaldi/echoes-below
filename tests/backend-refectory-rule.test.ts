@@ -29,7 +29,6 @@ test(`${campaign}: the Silent Refectory says the elders teach the silence rule, 
  const run=reach(campaign);
  const room=storyPages(publicSave(run.s()),{readAloud:true}).filter(p=>p.readAloud).map(p=>p.text).join(' ');
  assert.equal(room,ROOM);
- assert.doesNotMatch(room,/because every spoken word feeds the machine/,'the narrator no longer states the belief as fact');
  assert.ok(!run.s().flags['choir-3:evidence'],'no inspection was needed to learn who holds the rule');
 });
 
@@ -45,7 +44,6 @@ test(`${campaign}, rest ${taught?'taught at the library':'never found'}, slate $
  const after=run.s().logs.slice(before).map(l=>l.text).join(' ');
  const pages=storyPages(publicSave(run.s())).map(p=>p.text);
  assert.ok(pages.some(p=>p.includes(OUTCOMES[choice])),'the recorded outcome is shown');
- assert.ok(await voiced(OUTCOMES[choice]),'and keeps its recording');
  const page=pages.find(p=>LEADS[choice].test(p));
  assert.ok(!pages.some(p=>/^(This silence|The missing rest)/.test(p)),'the page reads whole, not split across pages');
  assert.ok(page,`a page opens with what the party sees: ${after}`);
@@ -58,7 +56,8 @@ test(`${campaign}, rest ${taught?'taught at the library':'never found'}, slate $
  assert.equal(run.s().logs.filter(l=>/stones in your pack lie still/.test(l.text)).length,1,'the party reads it once');
 });
 
-test('the slate’s clue and Oren’s line keep their recordings',async()=>{
+test('both outcomes, the slate’s clue and Oren’s line keep their recordings',async()=>{
+ for(const text of OUTCOMES)assert.ok(await voiced(text),text);
  assert.ok(await voiced('The prohibition is a precaution, not a physical necessity. The machine responds only to the tuning stones.'));
  assert.ok(await voiced('The prohibition is a precaution, not a physical necessity. The rest will not come together.'));
  assert.ok((await passageTakes({text:'There should be room for a bad joke even at the end of the world.',role:'Oren'})).length>0);

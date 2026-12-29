@@ -15,14 +15,13 @@ const EXPECTED:Record<string,Verb>={
  'counterweight:pawl':'Act','counterweight:pin':'Act','counterweight:reset':'Act','counterweight:weight':'Act','infirmary:brace':'Act','ink:sleeve':'Act','ink:wick':'Act',
 };
 const family=(id:string)=>EXPECTED[id.split(':').slice(0,2).join(':')]!==undefined&&!/:(hero|mira|oren)$/.test(id.split(':').slice(0,2).join(':'))?id.split(':').slice(0,2).join(':'):id.split(':')[0]!;
-const exploring=(s:Save)=>legalActions(s).filter(a=>s.mode!=='combat'&&a.kind!=='inventory'&&a.kind!=='quest');
 test('every exploration action the engine offers sits under its intended verb',()=>{
  const seen=new Map<string,ActionOption>();
- const note=(s:Save)=>exploring(s).forEach(a=>seen.set(family(a.id),a));
+ const note=(s:Save)=>{const actions=legalActions(s);if(s.mode!=='combat')for(const a of actions)if(a.kind!=='inventory'&&a.kind!=='quest')seen.set(family(a.id),a);return actions;};
  let rng=3;const rand=()=>{rng=(rng*1103515245+12345)%2147483648;return rng/2147483648;};
  for(const rulesVersion of ['echo-v1','curated-srd-5.2.1-v1'] as const)for(let seed=0;seed<8;seed++){
   rng=seed+5;let s=createSave({name:'Verbs',classId:(['guardian','scout','adept','cleric'] as const)[seed%4],backgroundId:(['delver','envoy','survivor'] as const)[seed%3],appearanceId:'moon',rulesVersion});
-  for(let step=0;step<160;step++){note(s);const actions=legalActions(s);if(!actions.length)break;const a=actions[Math.floor(rand()*actions.length)]!;try{s=applyAction(s,a.id,sides=>1+Math.floor(rand()*sides));}catch{}}
+  for(let step=0;step<160;step++){const actions=note(s);if(!actions.length)break;const a=actions[Math.floor(rand()*actions.length)]!;try{s=applyAction(s,a.id,sides=>1+Math.floor(rand()*sides));}catch{}}
  }
  for(const rules of ['echo','curated'] as const)for(const room of EXPEDITION)for(const choice of [0,1] as const)note(previewSave(room.id,rules,choice));
  for(const [name,a] of seen){assert.ok(name in EXPECTED,`classify the new action family "${name}" (${a.id}, ${a.kind}: ${a.label})`);assert.equal(verbFor(a),EXPECTED[name],`${a.id} (${a.label})`);}

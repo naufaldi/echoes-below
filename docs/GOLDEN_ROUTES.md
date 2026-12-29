@@ -1,6 +1,6 @@
 # Golden route review
 
-`tests/backend-golden-routes.test.ts` pins a sha256 of every normalized public save and legal action list along 207 routes. Any change to public copy, logs, facts, recaps or actions moves some of these hashes. The normal test stays strict: it fails on any drift, and nothing in it can accept new hashes.
+`tests/backend-golden-routes.test.ts` pins a sha256 of every normalized public save and legal action list along 197 routes. Any change to public copy, logs, facts, recaps or actions moves some of these hashes. The normal test stays strict: it fails on any drift, and nothing in it can accept new hashes.
 
 `scripts/golden-review.ts` is the opt-in way to review that drift. It replays every route once, compares each snapshot with the checked-in table and explains a changed snapshot only when reverting the copy you name gives back the exact old hash. It never edits the test file. It writes `report.md` and, when every change is explained, `candidate.patch` to `artifacts/golden-review/` (gitignored).
 

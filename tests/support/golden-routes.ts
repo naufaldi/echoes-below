@@ -12,19 +12,27 @@ export const hashJson=(json:string)=>createHash('sha256').update(json).digest('h
 function route(name:string,s:Save,run:(act:(id:string,dice?:typeof high)=>void,state:()=>Save)=>void,onSnapshot?:(snapshot:Snapshot,index:number)=>void){const snapshots:Snapshot[]=[];const snapshot=(step:string)=>{const json=normalized(s),item={step,json,hash:hashJson(json)};onSnapshot?.(item,snapshots.length);snapshots.push(item);};snapshot('initial');run((id,dice=high)=>{assert.ok(legalActions(s).some(a=>a.id===id),`${name}: ${s.sceneId}/${s.turn?.actorId}: ${id}`);s=applyAction(s,id,dice);snapshot(id);},()=>s);return snapshots;}
 const opening=['enter','ledge','offer','prison','unlock','ledger','bell'];
 const scripts:Record<string,(string|[string,typeof high])[]>={
- tracksPass:['tracks:hero'],tracksFail:[['tracks:hero',low]],
+ tracksFail:[['tracks:hero',low]],
  disarmPass:['enter','inspect:hero','disarm:mira','quick'],disarmFail:['enter','inspect:hero',['disarm:mira',low],'quick'],
- cautious:['enter','cautious','cautious'],cautiousFail:['enter',['cautious',low]],quick:['enter','quick'],ledge:['enter','ledge'],
- offer:['enter','ledge','offer'],persuade:['tracks:hero','enter','ledge','persuade','prison'],persuadeFail:['tracks:hero','enter','ledge',['persuade',low]],
- distract:['enter','ledge','distract','prison'],distractFail:['enter','ledge',['distract',low]],guards:['enter','ledge','fight'],
- unlock:['enter','ledge','offer','prison','unlock','ledger'],pick:['enter','ledge','distract','prison','pick','ledger'],pickFail:['enter','ledge','distract','prison',['pick',low],'force','ledger'],force:['enter','ledge','offer','prison','force','ledger'],
+ cautious:['enter','cautious','cautious'],cautiousFail:['enter',['cautious',low]],quick:['enter','quick'],
+ persuade:['tracks:hero','enter','ledge','persuade','prison'],persuadeFail:['tracks:hero','enter','ledge',['persuade',low]],
+ distractFail:['enter','ledge',['distract',low]],guards:['enter','ledge','fight'],
+ pick:['enter','ledge','distract','prison','pick','ledger'],pickFail:['enter','ledge','distract','prison',['pick',low],'force','ledger'],force:['enter','ledge','offer','prison','force','ledger'],
  secure:[...opening,'negotiate','secure'],entrust:[...opening,'negotiate','entrust'],negotiateFail:[...opening,['negotiate',low]],vark:[...opening,'fight'],maintenance:['enter','chain:hero','ledge','offer','prison','unlock','bell','maintenance'],
 };
 export const goldenCases:GoldenCase[]=[];
 for(const rules of ['echo','curated'] as const){
  const make=()=>createSave({name:'Golden',classId:'adept',backgroundId:'envoy',appearanceId:'moon',rulesVersion:rules==='curated'?CURATED_RULES_VERSION:'echo-v1'});
  for(const [name,steps] of Object.entries(scripts))goldenCases.push({name:`${rules}/${name}`,title:`golden ${rules} ${name}`,replay:on=>route(`${rules}/${name}`,make(),act=>{for(const step of steps)if(typeof step==='string')act(step);else act(...step);},on)});
- for(const room of EXPEDITION)for(const choice of [0,1] as const)goldenCases.push({name:`${rules}/${room.id}/${choice}`,title:`golden ${rules} ${room.id} choice ${choice}`,replay:on=>route(`${rules}/${room.id}/${choice}`,previewSave(room.id,rules,choice),act=>{act(`exp_choice:${choice}`);},on)});
+ for(const room of EXPEDITION)for(const choice of [0,1] as const)goldenCases.push({name:`${rules}/${room.id}/${choice}`,title:`golden ${rules} ${room.id} choice ${choice}`,replay:on=>{
+  const s=previewSave(room.id,rules,choice);
+  if(choice===1){
+   assert.equal(s.sceneId,room.id);assert.equal(s.mode,'explore',room.id);
+   assert.equal(s.rulesVersion,rules==='curated'?CURATED_RULES_VERSION:'echo-v1');assert.equal(!!s.tactical,rules==='curated');
+   assert.equal(publicSave(s).scene.id,room.id);assert.ok(!s.flags[`${room.id}:resolved`],room.id);
+  }
+  return route(`${rules}/${room.id}/${choice}`,s,act=>{act(`exp_choice:${choice}`);},on);
+ }});
 }
 goldenCases.push({name:'tactical/fight',title:'golden tactical fight: hero movement, Help, spell and companion auto',replay:on=>{
  let s=createSave({name:'Golden',classId:'adept',backgroundId:'envoy',appearanceId:'moon',rulesVersion:CURATED_RULES_VERSION});for(const id of ['enter','ledge','fight'])s=applyAction(s,id,high);

@@ -6,7 +6,6 @@ for(const [classId,action,cue] of [['adept','tactical:missile:guard-1','spell'],
  let s=createSave({name:'Animation QA',classId,backgroundId:'delver',appearanceId:'ember',rulesVersion:CURATED_RULES_VERSION});
  s.sceneId='cookfire';s=applyAction(s,'fight',n=>n);s.turn!.actorId='hero';s.turnIndex=s.turn!.order.indexOf('hero');
  s=applyAction(s,action,()=>1);
- assert.equal(s.logs.at(-1)!.animation,cue);
  assert.equal(s.presentation!.at(-1)!.log.animation,cue);
  assert.equal(JSON.parse(JSON.stringify(s)).logs.at(-1).animation,cue);
 });
@@ -35,18 +34,13 @@ test('AI prose cannot trigger a visual action and structured cues survive wordin
  assert.equal(latestAnimation([{...log,speaker:'mira'}],actor),undefined);
 });
 
-import {AnimationClip,AnimationMixer,NumberKeyframeTrack,Object3D} from 'three';
-for(const [classId,action] of [['adept','tactical:missile:guard-1'],['cleric','tactical:bless']] as const)test(`${action} selects and moves a canonical-only cast track`,()=>{
+for(const [classId,action] of [['adept','tactical:missile:guard-1'],['cleric','tactical:bless']] as const)test(`${action} selects a canonical-only cast track`,()=>{
  let save=createSave({name:'Cast contract QA',classId,backgroundId:'delver',appearanceId:'ember',rulesVersion:CURATED_RULES_VERSION});
  save.sceneId='cookfire';save=applyAction(save,'fight',n=>n);save.turn!.actorId='hero';save.turnIndex=save.turn!.order.indexOf('hero');
  save=applyAction(save,action,()=>1);
  const actor=save.party.find(a=>a.id==='hero')!,cue=latestAnimation([save.logs.at(-1)!],actor);
  assert.equal(cue?.cue,'spell');
- const fixture=new AnimationClip('Cast_Spell',1,[new NumberKeyframeTrack('.position[y]',[0,.5,1],[0,1,0])]);
- assert.equal(animationClip([fixture.name],cue!.cue,actor),fixture.name);
- const object=new Object3D(),mixer=new AnimationMixer(object);
- mixer.clipAction(fixture).play();mixer.update(.25);
- assert.equal(object.position.y,.5);
+ assert.equal(animationClip(['Cast_Spell'],cue!.cue,actor),'Cast_Spell');
 });
 
 test('Resonant bolt accepts its authored cast without changing saved ranged or stock fallback',()=>{

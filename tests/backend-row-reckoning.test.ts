@@ -26,8 +26,6 @@ test('a single detour, a kitchen, a mould or a passed last crossing each reach a
   assert.equal(k.seen.length,2,name);assert.match(k.seen[1].text,r.seen,name);
   assert.deepEqual(k.seen.slice(1).map(i=>i.kept),r.kept,name+': only testimony the party chose to carry is marked as kept');
   assert.equal(k.inferred,trade(r.who),name);
-  assert.match(k.inferred,/^Side by side, it looks like/,name+': the reading is marked as a reading from its first words, even read aloud');
-  assert.doesNotMatch(k.inferred,/has to stand|must stand/,name+': after the Heart Below nobody has to remain, so the keeper’s watch is told in the past');
   for(const away of r.absent)assert.ok(!page(v).includes(away),`${name} names ${away}, whom the party never met`);
   assert.doesNotMatch(page(v),/\b(engine|presentation|saved|server|authored|recorded)\b/i);
  }

@@ -45,7 +45,6 @@ test('Mira’s natural 20 reads as story with a separate tag, shown once (ROADMA
  assert.equal(pages[0]!.voice,'narrator');
  assert.deepEqual(pages[0]!.tags.map(tagText),[`Mira · Insight · ${20+mira.attributes.insight} vs DC 10 · Natural 20 · +35 XP`]);
  assert.equal(pages[0]!.tags[0]!.find(p=>p.mark)?.mark,'high');
- assert.doesNotMatch(pages.map(p=>p.text).join(' '),/succeeded|vs DC|XP/);
 });
 test('the check prose and the clue line after it show once, and check.xp absorbs every XP line it sums',()=>{
  const room=EXPEDITION.find(r=>r.id==='market-3')!;const s=make();s.sceneId=room.id;

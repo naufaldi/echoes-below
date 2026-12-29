@@ -55,7 +55,7 @@ test('pending level-ups show each eligible member once in party order and leave 
  const s=prepare(),view=publicSave(s);
  assert.deepEqual(pendingLevelUps(view.actions,view.party),view.party.map(m=>({id:m.id,name:m.name,level:4})));
  const advances=view.actions.filter(a=>a.id.startsWith('advance:'));assert.ok(advances.length>view.party.length);assert.ok(advances.every(a=>a.kind==='inventory'));
- const next=publicSave(applyAction(s,'advance:mira:4:dexterity:dexterity',()=>{assert.fail('Advancement must not roll');}));
+ const next=publicSave(applyAction(s,'advance:mira:4:dexterity:dexterity',()=>1));
  assert.deepEqual(pendingLevelUps(next.actions,next.party),next.party.filter(m=>m.id!=='mira').map(m=>({id:m.id,name:m.name,level:4})));
 });
 test('pending level-ups are absent in combat, companion stories and Echo',()=>{

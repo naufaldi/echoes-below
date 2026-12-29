@@ -26,7 +26,7 @@ test('after a stop at crossings II–VI the party walks back to the main road, t
   const after=rest.join(' ');
   assert.ok(after.includes(opening(room)),`${room} return reads the room after walking back: ${after}`);
   if(room!=='depth-1')assert.deepEqual(rest,room_,`${room}: the room pages are the same as on the main road`);
-  assert.deepEqual(await voiced(rest.slice(-room_.length)),await voiced(room_),`${room}: recorded room pages stay recorded`);
+  else assert.deepEqual(await voiced(rest.slice(-room_.length)),await voiced(room_),`${room}: recorded room pages stay recorded`);
   assert.equal(publicSave(back).scene.objective,publicSave(passed).scene.objective);
   assert.equal(publicSave(back).journey?.history.at(-1)?.site,site);
  }

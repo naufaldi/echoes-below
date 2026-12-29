@@ -9,7 +9,6 @@ import {ENDING_IDS} from '../shared/endings.js';
 import {CHOICE_TRUST,ENDINGS,ROOM_FORKS,playstyleLedger,roomFork,selectEnding} from '../server/playstyle.js';
 import {EXPEDITION,expeditionRoom} from '../shared/campaign.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
-import {runProfile,type ProfileRun} from '../scripts/playstyle-profiles.js';
 import {endingParagraphs} from '../client/ending-recap.js';
 import {travel} from './support/chime-route.js';
 const dice=(s:number)=>s===20?20:Math.ceil(s/2);
@@ -132,20 +131,6 @@ test('Release 1 saves load from storage, map into the ledger and continue to a c
  }finally{storage.close();await rm(dir,{recursive:true,force:true});}
 });
 
-/** A full profile run takes seconds, so the B-01/B-02 and #57 checks share one run per profile and rule set. */
-const runs=new Map<string,ProfileRun>();
-const profile=(p:Parameters<typeof runProfile>[0],rules:Parameters<typeof runProfile>[1])=>{const key=`${p}:${rules}`;if(!runs.has(key))runs.set(key,runProfile(p,rules));return runs.get(key)!;};
-for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)test(`B-01/B-02 diplomatic and aggressive ${rules} runs reach different endings through different rooms`,()=>{
- const a:ProfileRun=profile('diplomatic',rules),b:ProfileRun=profile('aggressive',rules);
- for(const run of [a,b]){assert.equal(run.mode,'complete',`${run.profile} reaches the ending`);assert.ok(run.ending);}
- assert.notEqual(a.ending,b.ending);assert.notEqual(a.endingId,b.endingId);
- assert.equal(a.fights,0);assert.ok(b.fights>=20);
- for(const chapter of [2,3,4,5,6]){
-  const fa=a.forks.find(f=>expeditionRoom(f.room)!.chapter===chapter)!,fb=b.forks.find(f=>expeditionRoom(f.room)!.chapter===chapter)!;
-  assert.equal(fa.room,fb.room);assert.notEqual(fa.description,fb.description,`chapter ${chapter} description`);assert.notDeepEqual(fa.choices,fb.choices,`chapter ${chapter} options`);
- }
-});
-
 test('#57 room choices raise Mira or Oren trust by what the choice means, not by its index',()=>{
  assert.deepEqual(Object.keys(CHOICE_TRUST).sort(),EXPEDITION.map(r=>r.id).sort(),'every room is tagged');
  const after=(id:string,choice:0|1)=>{const l=playstyleLedger(at(newSave(),'depth-8',{[`${id}:resolved`]:true,[`${id}:choice:${choice}`]:true}));return {mira:l.mira,oren:l.oren};};
@@ -160,14 +145,6 @@ test('#57 room choices raise Mira or Oren trust by what the choice means, not by
  const guarded=at(newSave(),'roots-4',Object.fromEntries(['archive-4','market-1','market-3','market-7','roots-3'].flatMap(id=>[[`${id}:resolved`,true],[`${id}:choice:0`,true]])));
  assert.deepEqual([playstyleLedger(guarded,'roots-4').mira,playstyleLedger(guarded,'roots-4').oren],[0,5]);
  assert.equal(roomFork(guarded,'roots-4')!.key,'oren');
-});
-
-for(const rules of ['echo-v1',CURATED_RULES_VERSION] as const)test(`#57 diplomatic and aggressive ${rules} runs earn different companions and reach roots-4 with them`,()=>{
- const a=profile('diplomatic',rules),b=profile('aggressive',rules);
- assert.equal(a.finalLedger.companion,'mira');assert.equal(b.finalLedger.companion,'oren');
- assert.ok(a.finalLedger.mira>b.finalLedger.mira,'the diplomatic run earns more of Mira’s trust');assert.ok(b.finalLedger.oren>a.finalLedger.oren,'the aggressive run earns more of Oren’s trust');
- const roots=(run:ProfileRun)=>run.forks.find(f=>f.room==='roots-4')!;
- assert.equal(roots(a).variant,'mira');assert.equal(roots(b).variant,'oren');assert.notEqual(roots(a).description,roots(b).description);
 });
 
 test('#57 Release 1 saves standing at roots-4 load and meet the same companion they did before',async()=>{

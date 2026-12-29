@@ -5,12 +5,10 @@ import {EXPEDITION} from '../shared/campaign.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
 import {endingParagraphs} from '../client/ending-recap.js';
 import {passageTakes} from '../client/recording-cues.js';
-import {runProfile} from '../scripts/playstyle-profiles.js';
+import {FREED,WATCH} from './support/heart-paragraphs.js';
 import {travel} from './support/chime-route.js';
 
 /** NAU-507: the ending page says what the Heart Below settled, between the ending and the First Morning, unless the ending already says it. */
-const FREED='The circuit closes. Neris steps free, and the hungry force recedes behind a boundary that needs no living prisoner.';
-const WATCH='The core is sealed under a rotating, voluntary watch with the completed circuit bearing its weight. No one is bound to remain.';
 const HOME='Mira visits her brother. Oren returns the names of the dead. Your party walks into morning with work still worth doing, and no dungeon demanding it.';
 const BELOW='Your party helps rebuild the routes below. Doors remain open, watches have endings, and the story of the descent becomes a warning against easy sacrifices.';
 const input={name:'Wren',classId:'scout',raceId:'elf',appearanceId:'moss',backgroundId:'envoy'} as const;
@@ -60,11 +58,9 @@ test('NAU-507 a vow ending that leaves the core unsaid tells the Heart Below wha
  }
 });
 
-test('NAU-507 the Broken Chain, the Iron Watch and the Seventh Door already settle the Heart and are not told it twice',()=>{
+test('NAU-507 the Seventh Door already settles the Heart and is not told it twice',()=>{
  const door=page(go(travel(input,{plan:'roll',side:0}),'chime:vow:door'));
  assert.equal(door.id,'seventh-door');
- for(const end of [door,...(['aggressive','breaker'] as const).map(p=>page(runProfile(p,'echo-v1').save))]){
-  assert.equal(end.paragraphs.length,2,end.id);
-  assert.ok(!end.paragraphs.includes(FREED)&&!end.paragraphs.includes(WATCH),end.id);
- }
+ assert.equal(door.paragraphs.length,2);
+ assert.ok(!door.paragraphs.includes(FREED)&&!door.paragraphs.includes(WATCH));
 });

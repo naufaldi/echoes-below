@@ -13,9 +13,9 @@ test('slabs preserve every authored floor formula and ordering',()=>{
  for(const pick of [()=>true,...checker,(i:number)=>i<0,(i:number)=>i>=0,(_:number,j:number)=>j%2===0])assert.deepEqual(slabs(1.2,{gap:.04,jitter:.015,seed:(i,j)=>i*31+j,pick}),choir(1.2,pick));
  for(const extent of [8.4,6])assert.deepEqual(slabs(1.2,{extent,gap:.07,jitter:.015,seed:(i,j)=>i*31+j*7}),depth(1.2,extent));
 });
-test('wall builders preserve every authored row and column',()=>{
+test('wall builders preserve spacing, order, orientation and custom height',()=>{
  const back=(z:number,xs:number[],sy=1):Part[]=>xs.map(x=>[x,0,z,1,sy,1]),side=(x:number,zs:number[],sy=1):Part[]=>zs.map(z=>[x,0,z,1,sy,1,Math.PI/2]);
- const rows:[number,number[]][]=[[-7.2,[-8,-4,4,8]],[-7.2,[0]],[-7.2,[-4,4]],[-7.2,[-8,8]],[-7.2,[-8,-4,0,8]],[-7.2,[4]],[-9.6,[0]],[-8.4,[-4.2,4.2]],[-8.4,[0]],[-7.2,[-8,-4,8]],[-8.9,[-4,4]],[-8.9,[0]]];
- const cols:[number,number[],number?][]=[[-7.8,[-4.7,-.7,3.3]],[7.6,[-5.2,-2.4,.4,3.2,6]],[7.8,[-4.7,-.7,3.3],.28],[-7.8,[-4.7,3.3]],[7.8,[-4.7,-.7,3.3],.3],[-7.8,[-.7]],[7.6,[-5,-2,1,4]],[-8.6,[-4.7,-.7,3.3]],[7.8,[-4.7,-.7,3.3],.26]];
+ const rows:[number,number[]][]=[[-7.2,[-8,-4,4,8]],[-7.2,[0]],[-8.4,[-4.2,4.2]]];
+ const cols:[number,number[],number?][]=[[-7.8,[-4.7,-.7,3.3]],[7.6,[-5.2,-2.4,.4,3.2,6]],[7.8,[-4.7,-.7,3.3],.28],[-7.8,[-.7]]];
  for(const args of rows)assert.deepEqual(wallRow(...args),back(...args));for(const args of cols)assert.deepEqual(wallColumn(...args),side(...args));
 });

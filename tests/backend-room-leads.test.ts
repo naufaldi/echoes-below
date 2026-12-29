@@ -153,11 +153,11 @@ test(`${campaign}, Keeper of Debts after the apprentice offers her copy: the par
  assert.ok(!added(s,after).some(p=>!p.name&&/crossed|struck/i.test(p.text)),'no page repeats the discovery');
 });
 
-for(const campaign of ['classic','seventh-chime'] as const)for(const r of ROOMS.filter(r=>r.found!==undefined))
+for(const campaign of ['classic','seventh-chime'] as const)for(const r of ROOMS.filter(r=>r.found!==undefined&&r.line))
 test(`${campaign}, ${r.id}: a save that took the uncovering choice before this change still knows what it found`,()=>{
  const s=applyAction(room(campaign,r.id),`exp_choice:${r.found}`,high);
  delete s.flags[`${r.id}:found`];
- if(r.line){const later=applyAction(s,'exp_talk',high);assert.equal(pages(later).at(-1)!.text,r.line[1],'the companion still says what the party found');}
+ const later=applyAction(s,'exp_talk',high);assert.equal(pages(later).at(-1)!.text,r.line![1],'the companion still says what the party found');
 });
 
 for(const r of ROOMS.filter(r=>r.line))

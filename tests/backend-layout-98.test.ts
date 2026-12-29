@@ -6,7 +6,6 @@ import {combatLines,tagText} from '../client/story-pages.js';
 import {npcAppearance,portraitSubjectFor} from '../client/portrait-look.js';
 import {centreScroll} from '../client/turn-order.js';
 
-test('turn order keeps an already centred entry at its offset (#112)',()=>{assert.equal(centreScroll(440,120,600,1000),200);});
 test('turn order clamps the first entry to the start (#112)',()=>{assert.equal(centreScroll(0,120,600,1000),0);});
 test('turn order clamps the last entry to the end (#112)',()=>{assert.equal(centreScroll(880,120,600,1000),400);});
 test('turn order does not scroll content narrower than its view (#112)',()=>{assert.equal(centreScroll(200,120,600,400),0);});

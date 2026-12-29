@@ -13,13 +13,15 @@ import {ENDINGS_FOUND_KEY,endingSlots,readFound,recordFound} from '../client/end
 import {endingParagraphs,recapRows} from '../client/ending-recap.js';
 import {CREDITS,SRD_NOTICE} from '../client/asset-credits-data.js';
 import {authorName,buildCredits,licenceLabel} from '../client/asset-credits.js';
-
-test('#69 the client knows every ending by id, and only by id',()=>{
- assert.deepEqual([...ENDING_IDS].sort(),Object.keys(ENDINGS).sort());
-});
+import {FREED,WATCH} from './support/heart-paragraphs.js';
+import {go,input,LEAD,silent} from './support/silent-vow.js';
+import {travel} from './support/chime-route.js';
 
 /** One run per profile; echo-v1 is the published campaign. */
-const runs=(['diplomatic','reserved','aggressive','breaker'] as const).map(p=>runProfile(p,'echo-v1'));
+const hearts=new Map<string,Save>();
+const runs=(['diplomatic','reserved','aggressive','breaker'] as const).map(p=>runProfile(p,'echo-v1','guardian',s=>{
+ if(p!=='diplomatic'&&!hearts.has(p)&&s.sceneId==='depth-8'&&!s.flags['depth-8:resolved'])hearts.set(p,structuredClone(s));
+}));
 test('#69 the four playstyle profiles reach the four endings, and each finished save carries its recap',()=>{
  assert.deepEqual(runs.map(r=>r.endingId),['open-relay','long-way-home','iron-watch','broken-chain']);
  for(const run of runs){
@@ -30,10 +32,25 @@ test('#69 the four playstyle profiles reach the four endings, and each finished 
   const [ending,...closing]=endingParagraphs(view,recap.title),last=closing.at(-1)!;
   assert.equal(ending,ENDINGS[recap.endingId].text);assert.ok(EXPEDITION.at(-1)!.outcomes.includes(last),'the final room closes the page');
   assert.equal(closing.length,recap.stance==='mercy'?2:1,'only a mercy ending adds the Heart Below before the morning (NAU-507)');
+  if(run.profile==='aggressive'||run.profile==='breaker')assert.ok(![ending,...closing].some(p=>p===FREED||p===WATCH),run.endingId);
+  if(run.profile==='diplomatic'||run.profile==='aggressive'){assert.doesNotMatch(view.ending!,/Larkspur|the Row|chime/i,run.profile);assert.equal(recap.row,undefined);}
   const rows=Object.fromEntries(recapRows(view,recap).map(r=>[r.key,r]));
   assert.equal(rows.rooms.tag,'Rooms cleared · 46 of 46');assert.equal(rows.choices.tag,`Choices · ${4+EXPEDITION.length}`,'Chapter I’s four decisions and every room (NAU-519)');
  }
  assert.deepEqual(runs.map(r=>publicSave(r.save).recap!.scrit),['guardian','stranger','scattered','scattered']);
+});
+
+test('NAU-508 every ledger title stays reachable with the Row paragraph',()=>{
+ const titles=new Set<string>();
+ const mercy=travel(input,{plan:'people',side:0,stops:[{side:0,plan:'people'},'pass','pass','pass','pass','pass']});
+ titles.add(silent(mercy).id);
+ for(const profile of ['reserved','aggressive','breaker'] as const){
+  const s=structuredClone(hearts.get(profile)!);s.chime={visits:[{site:'belfry',result:'people'},null,null,null,null,null]};
+  let at=go(s,'exp_choice:0');if(!at.flags['depth-8:resolved'])at=go(at,'exp_choice:1');
+  const end=silent(at);titles.add(end.id);
+  assert.equal(end.paragraphs.at(-1),LEAD+' Nell keeps a list of everyone you saw go free: Kes. Everyone else on the Row is still looking for a way out.',profile);
+ }
+ assert.deepEqual([...titles].sort(),['broken-chain','iron-watch','long-way-home','open-relay']);
 });
 
 test('#174 The Long Way Home remembers hearing Scrit without making him an ally',()=>{

@@ -3,16 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync,readdirSync} from 'node:fs';
 import {buildApp} from '../server/app.js';
 import {previewSave} from '../server/dev-preview.js';
-import {publicSave} from '../server/game.js';
 import {roomFork} from '../server/playstyle.js';
-import {EXPEDITION} from '../shared/campaign.js';
 import {CURATED_RULES_VERSION} from '../shared/curated-rules.js';
-test('scene preview reaches every Chapter II–VI room in both rule sets through legal actions',()=>{
- for(const rules of ['echo','curated'] as const)for(const room of EXPEDITION){
-  const s=previewSave(room.id,rules);assert.equal(s.sceneId,room.id);assert.equal(s.mode,'explore',room.id);
-  assert.equal(s.rulesVersion,rules==='curated'?CURATED_RULES_VERSION:'echo-v1');assert.equal(!!s.tactical,rules==='curated');
-  assert.equal(publicSave(s).scene.id,room.id);assert.ok(!s.flags[`${room.id}:resolved`],room.id);
- }
+test('scene preview defaults to the second choice in both rule sets',()=>{
+ for(const rules of ['echo','curated'] as const)assert.equal(roomFork(previewSave('roots-4',rules),'roots-4')!.key,'oren');
 });
 test('the preview choice path flips a companion fork, so both variants of that room can be previewed',()=>{
  assert.equal(roomFork(previewSave('roots-4','echo',0),'roots-4')!.key,'mira');assert.equal(roomFork(previewSave('roots-4','echo',1),'roots-4')!.key,'oren');
@@ -32,6 +26,6 @@ test('local preview route creates a listed save at the room, needs the CSRF toke
   assert.equal((await app.inject({url:'/api/dev/preview/archive-1'})).statusCode,404);
  }finally{await app.close();}
 });
-test('hosted sources never import or name the local preview route',()=>{
- for(const file of readdirSync('hosted').filter(f=>f.endsWith('.ts'))){const text=readFileSync('hosted/'+file,'utf8');assert.ok(!text.includes('dev-preview')&&!text.includes('/api/dev'),file);}
+test('hosted sources never import the local preview module',()=>{
+ for(const file of readdirSync('hosted').filter(f=>f.endsWith('.ts'))){const text=readFileSync('hosted/'+file,'utf8');assert.ok(!text.includes('dev-preview'),file);}
 });

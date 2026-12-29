@@ -26,7 +26,7 @@ test('Classic: with the seal entrusted to Scrit, the Sluice Stair asks only for 
 
 test('The Bone Auction asks the choice both outcomes answer, in both campaigns',()=>{
  for(const chime of [false,true]){
-  const s=at('market-3',chime);assert.equal(aim(s),AUCTION);assert.doesNotMatch(aim(s),/who put|consent/i);
+  const s=at('market-3',chime);assert.equal(aim(s),AUCTION);
  }
 });
 

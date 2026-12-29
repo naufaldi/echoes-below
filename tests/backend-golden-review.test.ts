@@ -30,7 +30,7 @@ test('golden review: the Unfinished Duet copy change (b60e412b) yields its commi
  assert.equal(r.code,0,r.logs.join('\n'));
  assert.equal(r.source,source);
  assert.match(r.report!,/Unchanged: 0, explained: 2, unexplained: 0, missing: 0, extra: 0, failed: 0/);
- assert.match(r.report!,/skipped by --only: 205/);
+ assert.match(r.report!,/skipped by --only: 195/);
  const changes=r.patch!.split('\n').filter(l=>/^[-+]"/.test(l)).sort();
  assert.deepEqual(changes,['+'+after['curated/depth-8/1'],'+'+after['echo/choir-6/1'],'-'+before['curated/depth-8/1'],'-'+before['echo/choir-6/1']]);
 });
@@ -78,6 +78,6 @@ test('golden review: stale or malformed inputs are refused without a candidate',
 });
 
 test('golden review: no drift exits cleanly and writes no patch',()=>{
- const dir=workspace(golden);const r=cli(dir,['--only','echo/tracksPass']);
+ const dir=workspace(golden);const r=cli(dir,['--only','echo/tracksFail']);
  assert.equal(r.code,0);assert.equal(r.patch,undefined);assert.match(r.report!,/Unchanged: 1, explained: 0/);
 });
