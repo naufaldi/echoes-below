@@ -5,6 +5,7 @@ import {ownKeyConfigured,ownDialogue,ownStructured,ownRequest} from './own-ai';
 import {narrativeContext} from '../shared/ai-context';
 import type {PublicSave,Speaker} from '../shared/types';
 const planCache=new Map<string,Record<string,string>>();
+const bareRegroups=new WeakSet<object>();
 let csrf='',session:Promise<void>|null=null;
 export class ApiFailure extends Error {constructor(message:string,public status:number,public code=''){super(message);}}
 /** #94: story-safe copy. After a dropped connection the same command id is retried, so a choice that did land is never applied twice; a stale revision means another tab acted first. */
@@ -20,7 +21,7 @@ function offeredEnemyTurn(s:PublicSave,path:string,revision:unknown){
  return path===`/api/saves/${s.id}/actions`&&s.revision===revision&&s.mode==='combat'&&s.tactical?.takeover===null&&!s.activeReaction&&!s.tacticalProposal&&
   !!actor&&s.enemies.some(a=>a.id===actor&&a.side==='enemy')&&!s.party.some(a=>a.id===actor)&&s.actions.some(a=>a.id==='tactical:auto'&&a.actorId===actor);
 }
-async function enemyStep<T>(path:string,body:unknown,retry:boolean){
+async function unplannedStep<T>(path:string,body:unknown,retry:boolean){
  const savePath=path.replace(/\/actions$/,'');
  if(retry)await raw(savePath);
  try{return await raw<T>(path,body);}
@@ -30,6 +31,13 @@ async function enemyStep<T>(path:string,body:unknown,retry:boolean){
  }
 }
 type SubmittedTurn={save:PublicSave;retry:boolean};
+function bareRegroup({save:s,retry}:SubmittedTurn,path:string,b:Record<string,unknown>){
+ if(path!==`/api/saves/${s.id}/actions`||b.expectedRevision!==s.revision||typeof b.commandId!=='string'||!b.commandId||'companionPlans' in b||planCache.has(b.commandId))return false;
+ if(retry===true)return bareRegroups.has(b);
+ if(retry!==false||s.mode!=='combat'||s.tactical||!s.actions.some(a=>a.id===b.actionId)||!s.actions.some(a=>a.id==='cancel_regroup'))return false;
+ bareRegroups.add(b);
+ return true;
+}
 function staleFirstSend(turn:SubmittedTurn|undefined,path:string,b:Record<string,unknown>,current:PublicSave){
  return turn?.retry===false&&path===`/api/saves/${turn.save.id}/actions`&&current.id===turn.save.id&&
   b.expectedRevision===turn.save.revision&&current.revision>turn.save.revision&&typeof b.commandId==='string'&&!planCache.has(b.commandId);
@@ -47,13 +55,14 @@ export async function api<T>(path:string,body?:unknown,turn?:SubmittedTurn):Prom
    return raw<T>(path,{saveId:s.id,expectedRevision:b.expectedRevision,actionId:value.actionId});
   }
   if(/\/saves\/[^/]+\/actions$/.test(path)&&b.actionId==='tactical:auto'){
-   if(turn&&offeredEnemyTurn(turn.save,path,b.expectedRevision))return enemyStep<T>(path,b,turn.retry);
+   if(turn&&offeredEnemyTurn(turn.save,path,b.expectedRevision))return unplannedStep<T>(path,b,turn.retry);
    const s=await raw<PublicSave>(path.replace(/\/actions$/,''));
    if(staleFirstSend(turn,path,b,s))return raw<T>(path,b);
    const request=tacticalRequest(s);
    if(request){try{const companionPlans=planCache.get(b.commandId as string)??checkedTacticalPlan(s,await ownStructured(tacticalPrompt,request.context,request.schema));planCache.set(b.commandId as string,companionPlans);if(planCache.size>30)planCache.delete(planCache.keys().next().value!);return raw<T>(path,{...b,companionPlans});}catch{return raw<T>(path,b);}}
   }
   if(/\/saves\/[^/]+\/actions$/.test(path)&&['end_turn','continue'].includes(b.actionId as string)){
+   if(turn&&bareRegroup(turn,path,b))return unplannedStep<T>(path,b,turn.retry);
    const s=await raw<PublicSave>(path.replace(/\/actions$/,''));
    if(staleFirstSend(turn,path,b,s))return raw<T>(path,b);
    const choices=companionOptions(s.party,s.enemies);
