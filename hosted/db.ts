@@ -2,9 +2,26 @@ import {GameError,type Save,publicSave,sceneTitle,assertSaveVersion} from '../se
 export interface Statement{bind(...values:unknown[]):Statement;first<T=Record<string,unknown>>():Promise<T|null>;all<T=Record<string,unknown>>():Promise<{results:T[]}>;run():Promise<{success?:boolean;error?:string;meta:{changes:number}}>}
 export interface Database{prepare(sql:string):Statement;batch(statements:Statement[]):Promise<Awaited<ReturnType<Statement['run']>>[]>}
 export const ADVENTURE_LIMIT=30;
+type StoredCommand={hash:string;result:string};
+function decodeSave(body:string|null){
+ if(body===null)throw new GameError(404,'NOT_FOUND','That adventure is not available on this device.');
+ const save=JSON.parse(body) as Save;assertSaveVersion(save);return save;
+}
+function replay(row:StoredCommand,hash:string){
+ if(row.hash!==hash)throw new GameError(409,'COMMAND_REUSED','This action identifier already belongs to another request.');
+ return JSON.parse(row.result);
+}
 export class Store{
  constructor(public db:Database,public owner:string){}
- async read(id:string){const row=await this.db.prepare('SELECT body FROM saves WHERE id=? AND owner=?').bind(id,this.owner).first<{body:string}>();if(!row)throw new GameError(404,'NOT_FOUND','That adventure is not available on this device.');const save=JSON.parse(row.body) as Save;assertSaveVersion(save);return save;}
+ async read(id:string){const row=await this.db.prepare('SELECT body FROM saves WHERE id=? AND owner=?').bind(id,this.owner).first<{body:string}>();return decodeSave(row?.body??null);}
+ async readAction(saveId:string,commandId:string,hash:string){
+  const row=await this.db.prepare(`SELECT c.hash,c.result,
+   CASE WHEN c.id IS NULL THEN (SELECT body FROM saves WHERE id=? AND owner=?) END AS body
+   FROM (SELECT 1) LEFT JOIN commands c ON c.owner=? AND c.id=?`)
+   .bind(saveId,this.owner,this.owner,commandId).first<StoredCommand|{hash:null;body:string|null}>();
+  if(row&&row.hash!==null)return {duplicate:replay(row,hash)};
+  return {before:decodeSave(row?.body??null)};
+ }
  async create(s:Save){
   const first={id:crypto.randomUUID(),label:sceneTitle(s.sceneId)},body=JSON.stringify({...s,checkpointIds:[...s.checkpointIds,first]});
   // A restored path consumes a library slot too. Check and insert in one write,
@@ -16,7 +33,7 @@ export class Store{
   if(!created?.meta.changes)throw new GameError(429,'SAVE_LIMIT',`All ${ADVENTURE_LIMIT} adventure slots are full. Continue an existing adventure.`);
   s.checkpointIds.push(first);return publicSave(s);
  }
- async duplicate(id:string,hash:string){const row=await this.db.prepare('SELECT hash,result FROM commands WHERE owner=? AND id=?').bind(this.owner,id).first<{hash:string;result:string}>();if(!row)return null;if(row.hash!==hash)throw new GameError(409,'COMMAND_REUSED','This action identifier already belongs to another request.');return JSON.parse(row.result);}
+ async duplicate(id:string,hash:string){const row=await this.db.prepare('SELECT hash,result FROM commands WHERE owner=? AND id=?').bind(this.owner,id).first<StoredCommand>();return row?replay(row,hash):null;}
  async commit(before:Save,after:Save,commandId:string,hash:string){
   const checkpointId=after.sceneId!==before.sceneId?crypto.randomUUID():null;
   if(checkpointId)after.checkpointIds.push({id:checkpointId,label:sceneTitle(after.sceneId)});

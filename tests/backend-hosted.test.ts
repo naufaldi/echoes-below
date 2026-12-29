@@ -21,12 +21,37 @@ const input={name:'Aria',classId:'cleric',raceId:'elf',backgroundId:'envoy',appe
 
 class CommitDB extends DB{
  reads=0;
+ afterRead?:()=>Promise<void>;
  override prepare(query:string){
   const statement=super.prepare(query),first=statement.first;
-  statement.first=<T>()=>{this.reads++;return first<T>();};
+  statement.first=async <T>()=>{this.reads++;const row=await first<T>();await this.afterRead?.();return row;};
   return statement;
  }
 }
+test('a hosted retry landing just after the first read replays the winner instead of going stale',async t=>{
+ const db=new CommitDB(),{request}=await client(db);t.after(()=>db.sql.close());
+ await request('/api/session');
+ const save=(await request('/api/saves',input)).data,path=`/api/saves/${save.id}/actions`;
+ const command={commandId:crypto.randomUUID(),expectedRevision:0,actionId:'tracks:hero'};
+ let winner;
+ db.afterRead=async()=>{delete db.afterRead;winner=await request(path,command);};
+ const original=await request(path,command);
+ assert.equal(original.status,200);assert.deepEqual(original,winner);
+ assert.equal(db.sql.prepare('SELECT revision FROM saves WHERE id=?').get(save.id)!.revision,1);
+});
+test('hosted actions read one snapshot and scope both command and save to the session',async t=>{
+ const db=new CommitDB(),a=await client(db),b=await client(db);t.after(()=>db.sql.close());
+ await a.request('/api/session');await b.request('/api/session');
+ const save=(await a.request('/api/saves',input)).data,other=(await a.request('/api/saves',input)).data;
+ const path=`/api/saves/${save.id}/actions`,command={commandId:crypto.randomUUID(),expectedRevision:0,actionId:'enter'};
+ const winner=await a.request(path,command);
+ assert.equal(winner.status,200);assert.equal(db.reads,1);
+ assert.equal((await b.request(path,command)).status,404);
+ assert.equal((await a.request(`/api/saves/${other.id}/actions`,command)).data.error,'COMMAND_REUSED');
+ db.sql.prepare("UPDATE saves SET body='invalid' WHERE id=?").run(save.id);
+ assert.deepEqual(await a.request(path,command),winner);
+ assert.equal((await a.request(path,{...command,commandId:crypto.randomUUID()})).status,503);
+});
 test('hosted action and checkpoint winners return the stored public result without another read',async t=>{
  const db=new CommitDB(),store=new Store(db,'owner');t.after(()=>db.sql.close());
  let before=createSave(input as never);await store.create(before);
